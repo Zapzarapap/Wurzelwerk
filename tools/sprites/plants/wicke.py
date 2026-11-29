@@ -128,7 +128,7 @@ def draw(stage: int) -> Sprite:
         frame(sp, st, 18)
         leaflets(sp, 15, 26, -150, 0.8)
         leaflets(sp, 16, 24, -35, 0.8)
-        tendril(sp, 16, 22, 1, 0)
+        cluster(sp, 16, 23, 1, ["S"])
         return sp
     if stage == 2:
         st = [(15, 15)]
@@ -137,7 +137,8 @@ def draw(stage: int) -> Sprite:
         leaflets(sp, 14, 27, -160, 0.9)
         leaflets(sp, 17, 24, -25, 0.95)
         leaflets(sp, 14, 20, -150, 0.85)
-        tendril(sp, 17, 18, 1)
+        cluster(sp, 16, 19, 1, ["M"])
+        cluster(sp, 14, 23, -1, ["S"])
         return sp
     if stage == 3:
         st = [(11, 15), (20, 15)]
@@ -151,7 +152,8 @@ def draw(stage: int) -> Sprite:
         leaflets(sp, 15, 28, -95, 0.85)
         tendril(sp, 12, 12, -1)
         tendril(sp, 19, 14, 1, 0)
-        cluster(sp, 19, 18, 1, ["M"])
+        cluster(sp, 19, 19, 1, ["L"])
+        cluster(sp, 12, 17, -1, ["M", "S"])
         return sp
     if stage == 4:
         st = [(9, 15), (22, 16)]

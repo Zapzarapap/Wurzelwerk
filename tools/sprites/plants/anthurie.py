@@ -3,7 +3,7 @@
 Dunkelgrüne, glänzende, länglich-herzförmige Blätter auf langen Stielen.
 Darüber auf eigenen, dünnen Stielen die wachsartig glänzenden, herzförmigen
 Hochblätter (Spatha, in petal_red → VARIANTS) mit dem aufrecht stehenden,
-cremegelben Kolben (Spadix). Stufe 3 erste Blüte, Stufe 5 drei Blüten.
+cremegelben Kolben (Spadix). Schon Stufe 1 zeigt eine kleine Knospe-Spatha, Stufe 2 die erste Blüte, Stufe 5 drei Blüten.
 """
 REGION = "pflanzenhandlung"
 
@@ -22,15 +22,16 @@ VARIANTS = {
 # Blätter: (Stielfuß x, Ansatz x, y, Winkel, Länge, halbe Breite, Biegung, Stielbiegung)
 # Blüten: (Stielfuß x, Ansatz x, y, Winkel der Spatha-Spitze, Länge, halbe Breite, Kolbenrichtung, Stielbiegung)
 STAGES = {
-    1: dict(leaves=[(15.5, 14.5, 19.5, -105, 5.0, 2.4, 0, 0)],
-            flowers=[]),
-    2: dict(leaves=[(15, 12.5, 17.5, -128, 6.5, 2.9, -6, 0.5),
-                    (16.5, 19, 18.5, -55, 5.5, 2.5, 6, -0.5)],
-            flowers=[]),
-    3: dict(leaves=[(14.5, 11.5, 16, -135, 8.0, 3.4, -8, 1),
-                    (17, 20.5, 17, -45, 7.5, 3.2, 10, -1),
+    1: dict(leaves=[(15.5, 14, 19.5, -108, 5.5, 2.6, 0, 0)],
+            flowers=[(16.5, 18.5, 18.5, 70, 3.4, 2.0, -75, 0.3)]),
+    2: dict(leaves=[(15, 12, 16.5, -130, 7.5, 3.2, -6, 0.5),
+                    (16.5, 20, 18, -50, 6.0, 2.7, 6, -0.5)],
+            flowers=[(16, 17, 11.5, 70, 4.6, 2.7, -75, 0.5)]),
+    3: dict(leaves=[(14.5, 11.5, 15, -135, 8.0, 3.4, -8, 1),
+                    (17, 20.5, 16, -45, 7.5, 3.2, 10, -1),
                     (15.5, 14.5, 19.5, -100, 5.0, 2.3, 0, 0)],
-            flowers=[(16, 18, 10.5, 70, 5.0, 2.9, -75, 0.5)]),
+            flowers=[(16, 17, 9, 70, 5.4, 3.0, -75, 0.5),
+                     (14, 9.5, 16, 105, 3.6, 2.2, -105, 0)]),
     4: dict(leaves=[(14.5, 10.5, 14, -140, 9.0, 3.7, -10, 1),
                     (17, 21.5, 15.5, -40, 8.5, 3.6, 12, -1),
                     (15.5, 14.5, 13, -95, 7.0, 3.0, -4, 0.5),
@@ -78,7 +79,7 @@ def flower(sp, bx, by, ang, L, W, sang):
     # Kolben: aus der Herzbucht schräg nach oben, 3–4 px, eigene Ebene mit Outline
     k = sp.layer("ph_anth_spadix")
     s = math.radians(sang)
-    n = 4 if L >= 5 else 3
+    n = 4 if L >= 5 else (3 if L >= 4 else 2)
     for i in range(n):
         k.px(math.floor(bx + math.cos(s) * (i + 0.5)), math.floor(by + math.sin(s) * (i + 0.5)))
     tip = sp.layer("ph_anth_spadix", outline=False, shading=False)

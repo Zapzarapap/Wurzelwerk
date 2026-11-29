@@ -9,12 +9,13 @@ from parts_pflanzenhandlung import leaf, stem
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung, Unterseite sichtbar?, Stielbiegung)
 STAGES = {
-    1: [(15.5, 15.5, 19.5, -90, 5.5, 1.4, 0, False, 0)],
-    2: [(14.5, 13.5, 17, -110, 8.5, 1.7, -8, False, 1),
-        (16.5, 18, 19, -72, 6, 1.4, 6, False, -1)],
-    3: [(14, 12, 14.5, -106, 10.5, 2.0, -10, False, 1),
-        (16.5, 19.5, 15.5, -70, 10, 1.9, 16, False, -1),
-        (15.5, 15.5, 19, -88, 6.5, 1.5, 0, False, 0)],
+    1: [(15.5, 15.5, 19.5, -90, 6.5, 1.6, 0, False, 0)],
+    2: [(14, 12.5, 15.5, -108, 10, 2.0, -8, False, 1),
+        (16.5, 19, 17, -70, 8, 1.7, 8, False, -1)],
+    3: [(14, 12, 14, -106, 10.5, 2.0, -10, False, 1),
+        (16.5, 19.5, 15, -70, 10, 1.9, 16, False, -1),
+        (15.5, 15.5, 18, -90, 8, 1.7, 0, False, 0),
+        (14.5, 10.5, 19.5, -158, 6, 1.4, -20, False, 0)],
     4: [(13.5, 11.5, 12, -106, 12, 2.1, -14, False, 1),
         (17, 20, 13, -66, 11.5, 2.0, 28, False, -1),
         (14.5, 11, 15, -158, 11, 1.8, -80, True, 1.5),
@@ -41,7 +42,7 @@ def draw(stage: int) -> Sprite:
             down = 1 if math.cos(am) > 0 else -1
             overlays.append(("ph_cal_purple", lambda c, d=down: (BASE if c.vn > 0.5 else SHADE)
                              if c.v * d > 0 and c.vn > 0.25 and 0.3 < c.t < 0.97 else None))
-        if L >= 8:
+        if L >= 6:
             gap = 3.0
 
             def spots(c, L=L, gap=gap):
@@ -49,7 +50,7 @@ def draw(stage: int) -> Sprite:
                     return None
                 k = round((c.u - 0.16 * L) / gap)
                 uk = 0.16 * L + k * gap
-                if abs(c.u - uk) <= 1.1 and 0.6 <= abs(c.v) <= 1.7 and (c.v > 0) == (k % 2 == 0):
+                if abs(c.u - uk) <= 1.3 and 0.5 <= abs(c.v) <= 1.9 and (c.v > 0) == (k % 2 == 0):
                     return SHADE
                 return None
             overlays.append(("ph_cal_spot", spots))

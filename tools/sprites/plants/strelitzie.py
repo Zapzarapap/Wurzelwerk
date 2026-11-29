@@ -17,9 +17,9 @@ VARIANTS = {
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung, Stielbiegung)
 STAGES = {
-    1: [(15.5, 15.5, 20, -86, 6, 1.4, 6, 0)],
-    2: [(15, 13.5, 17.5, -110, 8, 1.9, -10, 0),
-        (16, 18, 19.5, -62, 6, 1.6, 10, 0)],
+    1: [(15.5, 15.5, 20, -86, 7, 1.6, 6, 0)],
+    2: [(15, 13.5, 16.5, -110, 9.5, 2.2, -10, 0),
+        (16, 18, 19, -62, 7, 1.8, 10, 0)],
     3: [(15, 13, 15, -106, 10, 2.3, -10, 0.5),
         (16.5, 20, 16.5, -54, 8.5, 2.1, 16, -0.5),
         (15.5, 15.5, 19, -84, 6.5, 1.8, 4, 0)],
@@ -34,6 +34,15 @@ STAGES = {
         (16, 17, 15, -84, 9, 2.3, 6, 0)],
 }
 
+# Blütenstände: (Stielfuß x, Ansatz x, y, Größe 1..4, Stielbiegung)
+FLOWERS = {
+    1: [],
+    2: [(17.5, 20, 12.5, 1, 0.5)],
+    3: [(17.5, 21, 9.5, 2, 0.5)],
+    4: [(13.5, 12, 8, 3, 1)],
+    5: [(13.5, 11, 13, 4, 1), (18, 27, 8, 2, 1)],
+}
+
 
 def blade(sp, bx, by, ang, L, W, bend):
     veins = rib(BASE, 0.5, 0.02, 0.92) if L >= 6 else (lambda c: None)
@@ -41,40 +50,52 @@ def blade(sp, bx, by, ang, L, W, bend):
          overlays=[("ph_strel_rib", veins)])
 
 
-def bird(sp, x, y):
+# Vogelkopf-Blüte in vier Größen. Je Größe: Schnabel-Länge, Spitzen des orangen Schopfs,
+# Pfeilzunge. Schnabel zeigt nach links.
+BIRD = {
+    1: dict(beak=4, under=0, spikes=[[(-1, -1), (-1, -2)], [(-2, -1), (-3, -2)]], blue=[]),
+    2: dict(beak=6, under=3, spikes=[[(-4, -1), (-5, -2)], [(-2, -1), (-2, -2), (-2, -3)], [(0, -1), (1, -2)]],
+            blue=[(-3, -1)]),
+    3: dict(beak=7, under=4, spikes=[[(-4, -1), (-5, -2), (-5, -3), (-6, -4)],
+                                     [(-2, -1), (-2, -2), (-2, -3), (-2, -4), (-1, -5)],
+                                     [(0, -1), (1, -2), (2, -3)]],
+            blue=[(-3, -1), (-4, -2)]),
+    4: dict(beak=8, under=4, spikes=[[(-5, -1), (-6, -2), (-6, -3), (-7, -4), (-7, -5), (-8, -6)],
+                                     [(-3, -1), (-3, -2), (-3, -3), (-3, -4), (-2, -5), (-2, -6), (-2, -7)],
+                                     [(-1, -1), (0, -2), (1, -3), (2, -4), (3, -4)]],
+            blue=[(-4, -1), (-5, -2), (-5, -3)]),
+}
+
+
+def bird(sp, x, y, size=4):
     """Vogelkopf-Blüte. (x, y) = Ansatz der Scheide am Stiel (Schnabel zeigt nach links)."""
-    # Blütenscheide (Schnabel): lang, spitz zulaufend, leicht nach oben gebogen
+    d = BIRD[size]
+    x, y = int(x), int(y)
     sh = sp.layer("ph_strel_spathe")
-    sh.rect(x - 8, y, x, y)
-    sh.rect(x - 4, y + 1, x, y + 1)
-    sh.px(x - 9, y - 1)
-    # orange Federschopf: drei spitze Kelchblätter, nach hinten oben gestellt (je eigene Ebene)
-    spikes = [
-        [(-5, -1), (-6, -2), (-6, -3), (-7, -4), (-7, -5), (-8, -6)],
-        [(-3, -1), (-3, -2), (-3, -3), (-3, -4), (-2, -5), (-2, -6), (-2, -7)],
-        [(-1, -1), (0, -2), (1, -3), (2, -4), (3, -4)],
-    ]
-    for pts in spikes:
+    sh.rect(x - d["beak"], y, x, y)
+    if d["under"]:
+        sh.rect(x - d["under"], y + 1, x, y + 1)
+    sh.px(x - d["beak"] - 1, y - 1)
+    for pts in d["spikes"]:
         cr = sp.layer("petal_red")
         for (dx, dy) in pts:
             cr.px(x + dx, y + dy)
-    # blaue Pfeilzunge, zeigt schräg nach vorn
-    bl = sp.layer("petal_blue")
-    bl.px(x - 4, y - 1)
-    bl.px(x - 5, y - 2)
-    bl.px(x - 5, y - 3)
+    if d["blue"]:
+        bl = sp.layer("petal_blue")
+        for (dx, dy) in d["blue"]:
+            bl.px(x + dx, y + dy)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     pot(sp)
     plan = STAGES[stage]
-    if stage == 5:
-        # Blütenstiel hinter dem vorderen Blatt
-        stem(sp, 13.5, SOIL_Y, 11, 13, bend=1, ramp="ph_strel", thick=1)
+    for (sx, bx, by, size, sb) in FLOWERS[stage]:
+        # Blütenstiel hinter den Blättern
+        stem(sp, sx, SOIL_Y, bx, by, bend=sb, ramp="ph_strel", thick=1)
     for i, (sx, bx, by, ang, L, W, bend, sb) in enumerate(plan):
         stem(sp, sx, SOIL_Y, bx, by, bend=sb, ramp="ph_strel", thick=2 if L >= 8 else 1)
         blade(sp, bx, by, ang, L, W, bend)
-    if stage == 5:
-        bird(sp, 11, 13)
+    for (sx, bx, by, size, sb) in FLOWERS[stage]:
+        bird(sp, bx, by, size)
     return sp

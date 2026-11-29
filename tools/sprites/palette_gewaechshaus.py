@@ -40,6 +40,7 @@ EXTRA = {
     # Erdbeere
     "gh_strawberry":     ["#4a0e1a", "#a01a26", "#dc2c30", "#f45a48", "#fca088"],
     "gh_strawberry_raw": ["#4a5a2a", "#98ac58", "#d0dc96", "#ecf2c4", "#fafde6"],  # unreif, weißlich-grün
+    "gh_strawberry_half": ["#5a2024", "#b8503c", "#ee7e5a", "#fba286", "#fed4bc"],  # halbreif, rosig-orange
 
     # Paprika (glänzend, sehr helle Glanzlichter)
     "gh_paprika_red":    ["#4a0c12", "#9a1a1e", "#d8302a", "#f26446", "#fec4a8"],

@@ -74,13 +74,15 @@ def arm(sp, x0, y_elbow, x1, top, rx=1.6):
     sk.px(int(x1), int(top + rx + 4), HIGHLIGHT)
 
 
-def flower(sp, cx, cy):
+def flower(sp, cx, cy, s=1.0):
+    """Rosa Kaktusblüte (s < 1: kleine, noch fast geschlossene Knospe)."""
     p = sp.layer("petal_pink")
-    p.ellipse(cx, cy, 2.5, 1.6)
-    p.erase(int(cx - 0.5), int(cy - 1.6))
-    c = sp.layer("petal_yellow", outline=False, shading=False)
-    c.px(int(cx - 0.5), int(cy - 0.5), BASE)
-    c.px(int(cx + 0.5), int(cy - 0.5), LIGHT)
+    p.ellipse(cx, cy, 2.5 * s, 1.6 * s)
+    if s >= 0.9:
+        p.erase(int(cx - 0.5), int(cy - 1.6))
+        c = sp.layer("petal_yellow", outline=False, shading=False)
+        c.px(int(cx - 0.5), int(cy - 0.5), BASE)
+        c.px(int(cx + 0.5), int(cy - 0.5), LIGHT)
 
 
 def draw(stage: int) -> Sprite:
@@ -88,20 +90,25 @@ def draw(stage: int) -> Sprite:
     pot(sp)
     if stage == 1:
         col = sp.layer("ph_cactus")
-        col.ellipse(CX, 22.0, 2.7, 2.3)
+        col.ellipse(CX, 21.5, 2.7, 2.7)
         rb = sp.layer("ph_cactus", outline=False, shading=False)
-        rb.px(15, 21, SHADE); rb.px(15, 22, SHADE); rb.px(15, 20, LIGHT)
+        rb.px(15, 20, SHADE); rb.px(15, 21, SHADE); rb.px(15, 22, SHADE); rb.px(15, 19, LIGHT)
         sk = sp.layer("cream", outline=False, shading=False)
         sk.px(12, 21, HIGHLIGHT); sk.px(19, 22, HIGHLIGHT)
     elif stage == 2:
-        column(sp, CX, 17, 2.5, ribs=(-0.5, 0.45))
+        column(sp, CX, 14, 2.8, ribs=(-0.5, 0.45))
+        flower(sp, CX, 12.4, 0.75)       # erste, deutlich rosa Knospe
     elif stage == 3:
-        column(sp, CX, 13, 3.0)
+        column(sp, CX, 11, 3.1)
+        flower(sp, CX, 9.4)              # erste offene Blüte
     elif stage == 4:
-        arm(sp, 17, 19, 22, 16, rx=1.3)  # kleiner Seitentrieb (Ansatz)
+        arm(sp, 17, 19, 22, 15, rx=1.3)  # Seitentrieb
         column(sp, CX, 8, 3.3)
+        flower(sp, CX, 6.4)
+        flower(sp, 22.5, 13.3, 0.7)      # Knospe am Seitenarm
     else:
         arm(sp, 17, 19, 24, 11, rx=1.6)
         column(sp, CX, 6, 3.5)
         flower(sp, CX, 4.6)
+        flower(sp, 24.5, 8.6)
     return sp

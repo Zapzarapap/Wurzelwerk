@@ -26,12 +26,12 @@ CUSHION = {
 }
 # Blütendolden: (x, y, Anzahl Blüten); Knospen (x, y)
 CLUSTERS = {
-    2: [],
-    3: [(12, 21, 2), (19, 20, 3)],
+    2: [(12, 22, 2), (19, 21, 3)],
+    3: [(9, 21, 3), (15, 18, 4), (21, 20, 3)],
     4: [(9, 21, 3), (15, 17, 4), (21, 19, 3), (25, 24, 2), (6, 25, 2)],
     5: [(7, 20, 3), (12, 15, 4), (18, 13, 4), (23, 17, 4), (26, 23, 2), (4, 25, 2), (16, 21, 3), (21, 24, 2)],
 }
-BUDS = {2: [(13, 25), (18, 24), (15, 23)], 3: [(15, 24), (10, 25), (20, 25)], 4: [(12, 23), (18, 22)], 5: [(9, 24), (24, 21), (14, 25)]}
+BUDS = {2: [(15, 24), (9, 26), (22, 26)], 3: [(12, 24), (18, 24), (25, 25), (5, 26)], 4: [(12, 23), (18, 22)], 5: [(9, 24), (24, 21), (14, 25)]}
 # Lage der Einzelblüten in einer Dolde (Pluszeichen 3×3, berühren sich zu einem Büschel)
 OFFS = [(0, 0), (2, 1), (-2, 1), (1, -2), (-1, 3)]
 
@@ -91,7 +91,9 @@ def draw(stage: int) -> Sprite:
     meadow_ground(sp, w=7 if stage < 4 else 9)
     rx, h, nl = CUSHION[stage]
     if stage == 1:
+        stalk(sp, 16, BY - 2, 16, 24, ramp="leaf", tone=BASE)
         sprout(sp)
+        cluster(sp, 16, 22, 1)
         return sp
     for (x, y, n) in CLUSTERS[stage]:
         stalk(sp, x, y + 2, 15.5 + (x - 15.5) * 0.5, BY - 2, ramp="leaf", tone=BASE)

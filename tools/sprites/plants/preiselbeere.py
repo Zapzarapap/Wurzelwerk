@@ -88,14 +88,14 @@ def bells(sp, x, y, offs):
         f.px(bx - 1, by + 2, LIGHT)     # ausgestellter Saum
 
 
-def cluster(sp, x, y, spots):
+def cluster(sp, x, y, spots, ripe=2):
     """Dichte Beerentraube. spots: (dx, dy) – jede Beere 2×2 + Outline = runde Kugel,
     eigene Ebene, damit sich Beeren gegenseitig überlappen; Glanzpunkt oben links."""
     st = sp.layer("wood", outline=False, shading=False)
     for (dx, dy) in spots:
         st.line(x, y, x + dx, y + dy - 1, tone=SHADE)
     for (dx, dy) in sorted(spots, key=lambda s: s[1]):
-        b = sp.layer(BERRY, shading=False)
+        b = sp.layer({0: "petal_white", 1: "petal_pink", 2: BERRY}[ripe], shading=False)
         bx, by = x + dx, y + dy
         b.px(bx, by, HIGHLIGHT)
         b.px(bx + 1, by, BASE)
@@ -108,14 +108,21 @@ def draw(stage: int) -> Sprite:
     forest_ground(sp, w=(12 if stage >= 4 else 10 if stage == 3 else 8))
     if stage == 1:
         shoot(sp, 15, 15, 24, 2)
+        bells(sp, 15, 24, [(1, 1)])
     elif stage == 2:
         shoot(sp, 14, 13, 22, 3, lean=-6)
         shoot(sp, 17, 18, 23, 2, lean=8)
+        bells(sp, 13, 21, [(-2, 1), (1, 1)])
+        bells(sp, 18, 22, [(2, 1)])
     elif stage == 3:
         shoot(sp, 10, 8, 21, 3, lean=-10)
         shoot(sp, 20, 22, 20, 3, lean=10)
         shoot(sp, 15, 14, 17, 4, lean=-4)
         shoot(sp, 17, 18, 22, 2, lean=5)
+        bells(sp, 14, 16, [(-2, 1), (1, 1), (0, 3)])
+        bells(sp, 22, 19, [(2, 1), (-1, 3)])
+        bells(sp, 8, 20, [(-2, 1)])
+        cluster(sp, 18, 22, [(1, 1)], ripe=0)
     elif stage == 4:
         shoot(sp, 6, 4, 20, 3, lean=-14)
         shoot(sp, 25, 27, 19, 3, lean=12)
@@ -129,6 +136,9 @@ def draw(stage: int) -> Sprite:
         bells(sp, 4, 19, [(-1, 1), (2, 2)])
         bells(sp, 10, 14, [(-3, 2)])
         bells(sp, 27, 18, [(1, 1)])
+        cluster(sp, 17, 20, [(1, 1)], ripe=1)
+        cluster(sp, 8, 21, [(-1, 1)], ripe=1)
+        cluster(sp, 24, 20, [(1, 1)], ripe=0)
     else:
         shoot(sp, 5, 2, 19, 3, lean=-16)
         shoot(sp, 26, 29, 18, 3, lean=14)

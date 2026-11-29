@@ -142,25 +142,33 @@ def offset(x, y, flip=False):
 
 
 def stage1():
+    # kleine Rosette (früher Stufe 2)
     return [(t_W, 10, 21, OUT, False), (mir(t_W), 17, 21, OUT, True),
-            (s_N, 14, 19, MID, False), (CORE_S, 14, 21, MID, False)]
+            (m_NW, 9, 18, OUT, False), (mir(m_NW), 17, 18, OUT, True),
+            (t_S, 14, 22, OUT, False),
+            (s_N, 14, 17, MID, False),
+            (s_S, 13, 20, MID, False), (CORE_S, 14, 19, MID, False)]
 
 
 def stage2():
-    return [(m_NW, 9, 17, OUT, False), (mir(m_NW), 17, 17, OUT, True),
-            (t_W, 8, 20, OUT, False), (mir(t_W), 19, 21, OUT, True),
-            (t_S, 14, 22, OUT, False),
-            (s_N, 14, 16, MID, False),
-            (s_S, 13, 20, MID, False), (CORE_S, 14, 18, MID, False)]
-
-
-def stage3():
+    # volle kleine Echeverie (früher Stufe 3)
     return [(m_NW, 7, 14, OUT, False), (mir(m_NW), 19, 13, OUT, True),
             (m_W, 5, 18, OUT, False), (mir(m_W), 20, 18, OUT, True),
             (m_SW, 8, 21, OUT, False), (mir(m_SW), 18, 21, OUT, True),
             (m_S, 13, 22, OUT, False),
             (s_N, 14, 12, MID, False),
             (s_NW, 10, 14, MID, False), (mir(s_NW), 17, 14, MID, True),
+            (s_S, 13, 19, MID, False), (CORE, 14, 15, MID, False)]
+
+
+def stage3():
+    # große Außenblätter, innen noch kleine Blätter
+    return [(L_NW, 6, 12, OUT, False), (mir(L_NW), 18, 11, OUT, True),
+            (L_W, 3, 17, OUT, False), (mir(L_W), 20, 17, OUT, True),
+            (m_SW, 8, 21, OUT, False), (mir(m_SW), 18, 21, OUT, True),
+            (m_S, 13, 22, OUT, False),
+            (s_N, 14, 11, MID, False),
+            (s_NW, 10, 13, MID, False), (mir(s_NW), 17, 13, MID, True),
             (s_S, 13, 19, MID, False), (CORE, 14, 15, MID, False)]
 
 

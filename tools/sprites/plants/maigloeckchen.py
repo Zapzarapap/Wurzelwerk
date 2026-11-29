@@ -71,11 +71,12 @@ def draw(stage: int) -> Sprite:
         blade_leaf(sp, LEAF, [(16, 28), (16, 25), (17, 21)], 1.4, base_w=0.9, rib=False)
         sheath(sp, 16.5, 27.2, 1.7)
     elif stage == 2:
-        blade_leaf(sp, LEAF, [(16, 28), (17, 22), (19, 16)], 2.2, base_w=0.6)
-        blade_leaf(sp, LEAF, [(15, 28), (15, 23), (14, 19)], 1.6, base_w=0.8, rib=False)
+        raceme(sp, [(17, 27), (19, 20), (23, 18), (25, 21)], [(22, 1), (24, 1), (25, 0)])
+        blade_leaf(sp, LEAF, [(16, 28), (15, 22), (13, 16)], 2.4, base_w=0.6, veins=1)
+        blade_leaf(sp, LEAF, [(15, 28), (11, 24), (8, 21)], 1.9, base_w=0.7, rib=False)
         sheath(sp, 16, 27.4, 1.7)
     elif stage == 3:
-        raceme(sp, [(16, 27), (17, 20), (20, 17)], [(19, 0), (20, 0)])
+        raceme(sp, [(16, 27), (17, 17), (22, 14), (26, 18)], [(20, 1), (23, 2), (25, 1), (26, 0)])
         blade_leaf(sp, LEAF, [(16, 28), (16, 21), (14, 13)], 2.9, base_w=0.5, veins=1)
         blade_leaf(sp, LEAF, [(15, 28), (12, 22), (8, 17)], 2.8, base_w=0.5, veins=1)
     elif stage == 4:

@@ -14,12 +14,14 @@ def draw(stage: int) -> Sprite:
     if stage == 1:
         crozier(sp, R, 15.5, 28, 16, 22, 2.2, direction=1, bend=-1)
     elif stage == 2:
-        crozier(sp, R, 14, 28, 12, 20, 2.3, direction=-1, bend=1)
-        crozier(sp, R, 17, 28, 19, 22, 2.0, direction=1, bend=-1)
+        pinnate_frond(sp, R, [(15, 28), (14, 22), (15, 16), (19, 14)], 2.8, depth=0, bare=0.22)
+        crozier(sp, R, 17, 28, 21, 22, 2.0, direction=1, bend=-1)
+        crozier(sp, R, 13, 28, 10, 23, 1.8, direction=-1, bend=1)
     elif stage == 3:
-        crozier(sp, R, 13, 28, 9, 18, 2.4, direction=-1, bend=-2)
-        pinnate_frond(sp, R, [(16, 28), (18, 19), (23, 14), (26, 17)], 3.0, depth=0, bare=0.2)
-        crozier(sp, R, 15, 28, 15, 15, 2.2, direction=1, bend=1)
+        pinnate_frond(sp, R, [(14, 28), (10, 21), (6, 17), (4, 20)], 3.0, depth=2, bare=0.2, sag=0.3)
+        pinnate_frond(sp, R, [(16, 28), (18, 19), (23, 14), (26, 17)], 3.0, depth=1, bare=0.2)
+        pinnate_frond(sp, R, [(15, 28), (14, 20), (15, 14), (18, 12)], 3.0, depth=0, bare=0.2)
+        crozier(sp, R, 17, 28, 20, 21, 2.0, direction=1, bend=1)
     elif stage == 4:
         pinnate_frond(sp, R, [(14, 28), (9, 20), (4, 16), (2, 21)], 3.4, depth=2, sag=0.3)
         pinnate_frond(sp, R, [(15, 28), (13, 18), (14, 9), (18, 8)], 3.4, depth=1)

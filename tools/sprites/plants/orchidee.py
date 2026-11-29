@@ -73,37 +73,45 @@ def root(sp, pts, steps=30):
 
 # Blätter: (Ansatz x, y, Winkel, Länge, halbe Breite, Biegung) – hinten -> vorn
 LEAVES = {
-    1: [(15, 22.5, -160, 4.5, 1.5, -10), (16.5, 22.5, -25, 4, 1.4, 14)],
-    2: [(15.5, 22, -110, 4.5, 1.6, -12), (14.5, 22.5, -168, 6.5, 2.0, -12), (16.5, 22.5, -14, 6.5, 2.0, 14)],
-    3: [(15.5, 22, -112, 5, 1.8, -14), (16.5, 22.5, -12, 8.5, 2.3, 16), (14.5, 22.5, -170, 8.5, 2.3, -14)],
+    1: [(15, 22.5, -160, 5.5, 1.8, -10), (14.5, 22.5, -20, 5.5, 1.8, 14)],
+    2: [(15.5, 22, -110, 5, 1.8, -12), (14.5, 22.5, -168, 8, 2.3, -12), (16.5, 22.5, -14, 8, 2.3, 14)],
+    3: [(15.5, 22, -112, 5.5, 1.9, -14), (16.5, 22.5, -12, 9, 2.4, 16), (14.5, 22.5, -170, 9, 2.4, -14)],
     4: [(15.5, 22, -108, 5.5, 1.9, -16), (16.5, 22.5, -14, 9.5, 2.5, 20),
         (14.5, 22.5, -168, 10, 2.5, -18), (15, 22.5, -145, 6, 2.0, -24)],
     5: [(15.5, 22, -108, 6, 2.0, -16), (16.5, 22.5, -14, 10.5, 2.6, 22),
         (14.5, 22.5, -168, 10.5, 2.6, -20), (15, 22.5, -145, 6.5, 2.1, -24)],
 }
 
-# Rispe: senkrecht am Stab bis y=10, dann Bogen nach links
+# Rispe (Stützpunkte), Stabhöhe, Blüten (linke obere Ecke), Knospen (x, y, groß?)
 ARCH = [(STAKE_X, 10), (STAKE_X, 6), (17, 4), (13, 3.5), (9, 4.5), (6, 7), (4, 10.5), (3, 14)]
-# Stufe 5: Blüten (linke obere Ecke) und Knospen (x, y, groß?)
-FLOWERS = [(15, 5), (10, 4.5), (5, 7.5)]
-BUDS5 = [(3, 13, True), (2, 16, False)]
-BUDS4 = [(16, 4, True), (12, 3, True), (9, 4, False)]
+SPIKE = {
+    1: dict(pts=[(19, 20), (19, 18.5)], stake=None, flowers=[], buds=[(18, 17, False)]),
+    2: dict(pts=[(19, 19), (19, 12), (18, 9.5), (16, 8.5)], stake=11,
+            flowers=[(14, 6)], buds=[(17, 12, True), (17, 15, False)]),
+    3: dict(pts=[(19, 19), (19, 10), (17, 6.5), (13, 5), (9, 6)], stake=8,
+            flowers=[(15, 4)], buds=[(10, 3, True), (7, 6, False), (19, 7, False)]),
+    4: dict(pts=ARCH, stake=7,
+            flowers=[(15, 5), (10, 4.5)], buds=[(4, 8, True), (2, 12, True), (2, 16, False)]),
+    5: dict(pts=ARCH, stake=7,
+            flowers=[(15, 5), (10, 4.5), (5, 7.5)], buds=[(3, 13, True), (2, 16, False)]),
+}
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     pot(sp, "cream")
-    if stage >= 4:
-        # Bambusstab und Rispe
+    sd = SPIKE[stage]
+    if sd["stake"] is not None:
         st = sp.layer("ph_bamboo", outline=False, shading=False)
-        st.rect(STAKE_X + 1, 7, STAKE_X + 1, SOIL_Y - 1, tone=BASE)
-        st.px(STAKE_X + 1, 6, LIGHT)
-        sk = sp.layer("stem", outline=False, shading=False)
-        sk.line(STAKE_X - 1, SOIL_Y - 1, STAKE_X, 19, tone=SHADE)
-        sk.line(STAKE_X, 19, *ARCH[0], tone=SHADE)
-        pts = ARCH if stage == 5 else ARCH[:6]
-        for a, b in zip(pts, pts[1:]):
-            sk.line(*a, *b, tone=SHADE)
+        st.rect(STAKE_X + 1, sd["stake"], STAKE_X + 1, SOIL_Y - 1, tone=BASE)
+        st.px(STAKE_X + 1, sd["stake"] - 1, LIGHT)
+    sk = sp.layer("stem", outline=False, shading=False)
+    sk.line(STAKE_X - 1, SOIL_Y - 1, STAKE_X, 19, tone=SHADE)
+    pts = sd["pts"]
+    sk.line(STAKE_X, 19, *pts[0], tone=SHADE)
+    for a, b in zip(pts, pts[1:]):
+        sk.line(*a, *b, tone=SHADE)
+    if sd["stake"] is not None and stage >= 3:
         clip = sp.layer("ph_orchid_root", outline=False, shading=False)
         clip.px(STAKE_X, 15, LIGHT)
         clip.px(STAKE_X + 1, 15, LIGHT)
@@ -111,15 +119,11 @@ def draw(stage: int) -> Sprite:
         root(sp, [(12.5, 23.5), (10, 24), (10, 27.5)])
     if stage >= 5:
         root(sp, [(18.5, 23.5), (21.5, 24), (22.5, 27)])
+    for (x, y, big) in sd["buds"]:
+        bud(sp, x, y, big)
+    for (x, y) in sd["flowers"]:
+        flower(sp, x, y)
     for (bx, by, ang, L, W, bend) in LEAVES[stage]:
         leaf(sp, "ph_orchid_leaf", bx, by, ang, L, W, "paddle", bend=bend,
              overlays=[("ph_orchid_leaf", rib(SHADE, 0.45, 0.05, 0.85))] if L >= 6 else [])
-    if stage == 4:
-        for (x, y, big) in BUDS4:
-            bud(sp, x, y + 1, big)
-    elif stage == 5:
-        for (x, y, big) in BUDS5:
-            bud(sp, x, y, big)
-        for (x, y) in FLOWERS:
-            flower(sp, x, y)
     return sp

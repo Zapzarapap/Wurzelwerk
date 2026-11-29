@@ -89,10 +89,13 @@ def draw(stage: int) -> Sprite:
     meadow_ground(sp)
     for (x, y, a, L) in ROSETTE[stage]:
         leaf(sp, x, y, a, L)
-    if stage == 2:
-        raceme(sp, [(16, BY), (16, 24), (17, 20)], [])
+    if stage == 1:
+        raceme(sp, [(16, BY), (16, 25), (16, 22)], [(0.9, 1, "S")], bud=False)
+    elif stage == 2:
+        raceme(sp, [(15, BY), (14, 21), (16, 13)], [(0.8, 1, "S"), (0.55, -1, "M")])
     elif stage == 3:
-        raceme(sp, [(15, BY), (14, 20), (17, 11)], [(0.78, 1, "S"), (0.56, -1, "M")])
+        raceme(sp, [(15, BY), (13, 19), (15, 8)], [(0.84, 1, "S"), (0.64, -1, "M"), (0.46, 1, "M")])
+        raceme(sp, [(17, BY), (22, 23), (24, 17)], [(0.8, 1, "M")])
     elif stage == 4:
         raceme(sp, [(15, BY), (12, 16), (15, 5)], [(0.86, 1, "S"), (0.68, -1, "M"), (0.5, 1, "L")])
         raceme(sp, [(17, BY), (21, 22), (23, 14)], [(0.82, 1, "M"), (0.58, -1, "S")])

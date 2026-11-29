@@ -105,7 +105,9 @@ def draw(stage: int) -> Sprite:
     back, front = fan[1::2], fan[0::2]
     for (x, a, L) in back:
         sword(sp, x, a, L, bend=0.6 if L > 9 else 0)
-    if stage == 3:
+    if stage == 2:
+        stem(sp, 15, 15, 14)
+    elif stage == 3:
         stem(sp, 15, 15, 12)
     elif stage == 4:
         stem(sp, 15, 15, 8)
@@ -116,8 +118,12 @@ def draw(stage: int) -> Sprite:
         stem(sp, 16, 18, 15)
     for (x, a, L) in front:
         sword(sp, x, a, L, bend=0.6 if L > 9 else 0)
-    if stage == 3:
-        bud(sp, 15, 10)
+    if stage == 1:
+        bud(sp, 15, 20)
+    elif stage == 2:
+        flower(sp, 15, 14, "M")
+    elif stage == 3:
+        flower(sp, 15, 12)
     elif stage == 4:
         flower(sp, 15, 8)
         bud(sp, 22, 13)

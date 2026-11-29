@@ -35,8 +35,9 @@ BUD = [".l.l.b.",
        "..s.s.."]
 
 
-def head(sp, x, y, R, disc):
-    ray_flower(sp, "petal_yellow", x, y, R, disc, 15, ysc=0.92, rot=0.25, notch=0.32, groove=0.17, inner_dark=0.6)
+def head(sp, x, y, R, disc, n=15):
+    ray_flower(sp, "petal_yellow", x, y, R, disc, n, ysc=0.92, rot=0.25, notch=0.32 if R > 6 else 0.2,
+               groove=0.17, inner_dark=0.6)
     seed_disc(sp, "soil", x, y, disc, disc * 0.92)
 
 
@@ -47,30 +48,42 @@ def bud(sp, x, y, r, open_=False):
     stamp(sp, x + 0.5, y + 0.5, BUD, "leaf")
 
 
+def sprout_bud(sp, x, y):
+    """Mini-Knospe mit gelbem Schimmer (Stufe 1)."""
+    b = sp.layer("leaf")
+    b.ellipse(x, y, 1.7, 1.6)
+    t = sp.layer("petal_yellow", outline=False, shading=False)
+    t.px(round(x - 1.5), round(y - 1.5), BASE)
+    t.px(round(x - 0.5), round(y - 2.5), LIGHT)
+    t.px(round(x + 0.5), round(y - 1.5), BASE)
+
+
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
-        leaf(sp, 15, 27, -150, 4, 2.4)
-        leaf(sp, 16, 27, -35, 4, 2.4)
+        thick(sp, 15, BY, 15, 24, bend=0.3)
+        leaf(sp, 15, 27, -150, 4.5, 2.6)
+        leaf(sp, 16, 26, -30, 4.5, 2.6)
+        sprout_bud(sp, 15.5, 22.5)
     elif stage == 2:
-        thick(sp, 15, BY, 15, 20, bend=0.5)
-        leaf(sp, 15, 26, -160, 6, 3.2)
+        thick(sp, 15, BY, 15, 18, bend=0.5)
+        leaf(sp, 15, 27, -160, 6, 3.2)
         leaf(sp, 15, 25, -20, 6, 3.2)
-        leaf(sp, 15, 20, -100, 4, 2.4)
+        head(sp, 15, 14.5, 5.4, 2.0, n=11)
     elif stage == 3:
-        thick(sp, 15, BY, 15, 14, bend=1)
-        leaf(sp, 15, 27, -168, 6, 3.0)
-        leaf(sp, 16, 23, -12, 6, 3.0)
-        leaf(sp, 15, 19, -150, 4.5, 2.4)
-        bud(sp, 16, 12, 2.6)
+        thick(sp, 15, BY, 15, 16, bend=1)
+        leaf(sp, 15, 27, -168, 6.5, 3.2)
+        leaf(sp, 16, 23, -12, 6.5, 3.2)
+        leaf(sp, 15, 20, -150, 5, 2.6)
+        head(sp, 15, 11.5, 6.8, 2.7, n=13)
     elif stage == 4:
-        thick(sp, 15, BY, 15, 14, bend=1.5)
-        leaf(sp, 15, 27, -170, 7, 3.5)
-        leaf(sp, 16, 24, -10, 7, 3.5)
-        leaf(sp, 15, 21, -150, 5.5, 2.8)
-        leaf(sp, 16, 18, -35, 5, 2.4)
-        bud(sp, 16, 12, 3.0, open_=True)
+        thick(sp, 15, BY, 15, 15, bend=1.5)
+        leaf(sp, 15, 27, -170, 7.5, 3.6)
+        leaf(sp, 16, 24, -10, 7.5, 3.6)
+        leaf(sp, 15, 21, -150, 6, 3.0)
+        leaf(sp, 16, 18, -35, 5.5, 2.6)
+        head(sp, 14.5, 10.5, 7.8, 3.2)
     else:
         thick(sp, 15, BY, 14, 15, bend=2)
         stalk(sp, 16, 24, 25, 20, bend=-1)
@@ -78,6 +91,6 @@ def draw(stage: int) -> Sprite:
         leaf(sp, 16, 24, -8, 7.5, 3.8)
         leaf(sp, 15, 21, -150, 6, 3.0)
         leaf(sp, 15, 19, -35, 5.5, 2.8)
-        bud(sp, 25, 19, 2.4, open_=False)
-        head(sp, 14.5, 9.5, 8.6, 3.6)
+        head(sp, 25, 16.5, 4.8, 1.8, n=11)
+        head(sp, 14.5, 9.5, 8.8, 3.7)
     return sp

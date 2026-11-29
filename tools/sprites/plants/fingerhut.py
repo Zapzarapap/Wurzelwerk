@@ -67,16 +67,24 @@ ROSETTE = {
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp, w=8 if stage >= 4 else 7)
-    if stage == 3:
-        thick(sp, 15, BY - 2, 15, 13)
+    if stage == 1:
+        thick(sp, 15, BY - 2, 15, 22)
+    elif stage == 2:
+        thick(sp, 15, BY - 2, 15, 16)
+    elif stage == 3:
+        thick(sp, 15, BY - 2, 15, 11)
     elif stage == 4:
         thick(sp, 15, BY - 2, 15, 5, bend=0.5)
     elif stage == 5:
         thick(sp, 21, BY - 2, 22, 11, bend=0.5)
         thick(sp, 14, BY - 2, 13, 2, bend=-0.5)
     rosette(sp, ROSETTE[stage])
-    if stage == 3:
-        raceme(sp, 15, 12, 24, 3, [("S", 1, 19), ("S", -1, 21)])
+    if stage == 1:
+        raceme(sp, 15, 21, 24, 1, [("S", 1, 24)])
+    elif stage == 2:
+        raceme(sp, 15, 15, 24, 2, [("S", 1, 19), ("S", -1, 21), ("M", 1, 22)])
+    elif stage == 3:
+        raceme(sp, 15, 10, 24, 3, [("S", 1, 15), ("S", -1, 16), ("M", 1, 19), ("M", -1, 21)])
     elif stage == 4:
         raceme(sp, 15, 4, 24, 3, [("S", 1, 11), ("S", -1, 12), ("M", 1, 15), ("M", -1, 17), ("M", 1, 20), ("L", -1, 22)])
     elif stage == 5:

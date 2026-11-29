@@ -40,9 +40,15 @@ def flower(sp, x, y, r):
     hl.px(round(x - r * 0.5), round(y + ry * 0.3), LIGHT)
 
 
-def bud(sp, x, y, hanging=True):
+def bud(sp, x, y, hanging=True, color=True):
+    """Behaarte Knospe; mit color schaut schon ein Streifen Rot heraus."""
     b = sp.layer("leaf_sage")
     b.ellipse(x, y, 1.3, 2.0)
+    if color:
+        t = sp.layer("petal_red", outline=False, shading=False)
+        t.px(round(x - 0.5), round(y - 1.5), BASE)
+        t.px(round(x - 0.5), round(y - 0.5), SHADE)
+        t.px(round(x + 0.5), round(y - 1.5), LIGHT)
     return b
 
 
@@ -51,34 +57,41 @@ def draw(stage: int) -> Sprite:
     meadow_ground(sp)
     if stage == 1:
         rosette(sp, 3, 4)
+        stalk(sp, 16, BASE_Y, 16, 24)
+        bud(sp, 16, 24)
     elif stage == 2:
+        stalk(sp, 15, BASE_Y, 16, 18, bend=-1)
+        stalk(sp, 17, BASE_Y, 21, 22, bend=1)
+        bud(sp, 21, 22)
         rosette(sp, 4, 5)
-        stalk(sp, 16, BASE_Y, 17, 19, bend=1)
-        stalk(sp, 17, 19, 19, 21, bend=-1)
-        bud(sp, 19, 22)
+        flower(sp, 16, 17, 3.0)
     elif stage == 3:
-        stalk(sp, 15, BASE_Y, 14, 12, bend=-2)
-        stalk(sp, 14, 12, 11, 14, bend=-1)
-        bud(sp, 11, 15)
-        stalk(sp, 16, BASE_Y, 19, 18, bend=2)
-        stalk(sp, 19, 18, 21, 20)
-        bud(sp, 21, 21)
+        stalk(sp, 15, BASE_Y, 13, 14, bend=-2)
+        stalk(sp, 16, BASE_Y, 20, 20, bend=2)
+        stalk(sp, 17, BASE_Y, 24, 24, bend=1)
+        bud(sp, 24, 25)
         rosette(sp, 5, 6)
+        flower(sp, 13, 12, 3.4)
+        flower(sp, 20, 19, 3.1)
     elif stage == 4:
         stalk(sp, 15, BASE_Y, 13, 9, bend=-2)
-        stalk(sp, 16, BASE_Y, 20, 16, bend=2)
-        stalk(sp, 20, 16, 22, 18)
-        bud(sp, 22, 19)
+        stalk(sp, 16, BASE_Y, 21, 16, bend=2)
+        stalk(sp, 15, BASE_Y, 8, 20, bend=-1)
+        stalk(sp, 17, BASE_Y, 25, 24, bend=1)
+        bud(sp, 25, 25)
         rosette(sp, 5, 6)
+        flower(sp, 8, 19, 3.1)
+        flower(sp, 21, 15, 3.4)
         flower(sp, 13, 8, 3.6)
     else:
         stalk(sp, 15, BASE_Y, 12, 7, bend=-2)
         stalk(sp, 16, BASE_Y, 21, 12, bend=2)
         stalk(sp, 15, BASE_Y, 8, 16, bend=-1)
         stalk(sp, 16, BASE_Y, 24, 20, bend=1)
-        stalk(sp, 24, 20, 25, 22)
-        bud(sp, 25, 23)
+        stalk(sp, 16, BASE_Y, 17, 19, bend=0)
         rosette(sp, 5, 6)
+        bud(sp, 17, 18)
+        flower(sp, 24, 19, 3.2)
         flower(sp, 8, 15, 3.3)
         flower(sp, 21, 11, 3.4)
         flower(sp, 12, 6, 3.8)

@@ -106,8 +106,13 @@ def pstem(sp, x0, x1, y1, bend=0.0):
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
-    if stage == 3:
-        pstem(sp, 16, 17, 22)  # geschlossene Knospe
+    if stage == 1:
+        pstem(sp, 16, 16, 24)
+    elif stage == 2:
+        pstem(sp, 16, 17, 19, bend=0.5)
+    elif stage == 3:
+        pstem(sp, 15, 14, 16, bend=-0.5)
+        pstem(sp, 17, 21, 22, bend=1)
     elif stage == 4:
         pstem(sp, 15, 13, 14, bend=-1)
         pstem(sp, 17, 21, 21, bend=1)
@@ -117,11 +122,16 @@ def draw(stage: int) -> Sprite:
         pstem(sp, 16, 18, 18, bend=0.5)
     for (bx, ang, L, W, n) in ROSETTE[stage]:
         toothed_leaf(sp, bx, BY, ang, L, W, n)
-    if stage == 3:
-        stamp(sp, 17.5, 20.5, ["lb", "bs", "lb"], "leaf")
+    if stage == 1:
+        stamp(sp, 16.5, 23, ["hl", "bs", "ls"], "bw_dandelion")
+    elif stage == 2:
+        yellow(sp, 17.5, 15.5, "M")
+    elif stage == 3:
+        stamp(sp, 21.5, 21.5, ["lb", "bs", "lb"], "leaf")
+        yellow(sp, 14.5, 12.5)
     elif stage == 4:
-        stamp(sp, 21.5, 19.5, ["lb", "bs", "lb"], "leaf")
-        yellow(sp, 13.5, 11.5)
+        yellow(sp, 21.5, 17.5, "M")
+        yellow(sp, 13.5, 10.5)
     elif stage == 5:
         stamp(sp, 22.5, 5.5, PUFF["L"], "bw_puff", X)
         stamp(sp, 11.5, 9.5, PUFF["G"], "bw_puff", X)

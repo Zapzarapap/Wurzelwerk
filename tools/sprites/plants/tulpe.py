@@ -74,20 +74,30 @@ LEAVES = {
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
-    if stage == 3:
+    if stage == 1:
+        stem(sp, 15, BY, 15, 23)
+    elif stage == 2:
+        stem(sp, 15, BY, 15, 18, bend=0.3)
+    elif stage == 3:
         stem(sp, 15, BY, 15, 15, bend=0.3)
     elif stage == 4:
-        stem(sp, 15, BY, 15, 13, bend=0.5)
+        stem(sp, 14, BY, 13, 13, bend=-0.6)
+        stem(sp, 17, BY, 22, 19, bend=1)
     elif stage == 5:
         stem(sp, 14, BY, 9, 12, bend=-1)
         stem(sp, 16, BY, 23, 15, bend=1.2)
         stem(sp, 15, BY, 16, 18, bend=0)
     for (bx, ang, L, W) in LEAVES[stage]:
         leaf(sp, bx, ang, L, W)
-    if stage == 3:
-        bud(sp, 16, 13)
+    if stage == 1:
+        bud(sp, 15.5, 21, colored=True)
+    elif stage == 2:
+        tulip(sp, 15.5, 14, "M")
+    elif stage == 3:
+        tulip(sp, 16, 11)
     elif stage == 4:
-        tulip(sp, 16, 9)
+        tulip(sp, 14, 9)
+        tulip(sp, 22.5, 16, "M")
     elif stage == 5:
         tulip(sp, 16.5, 14, "M")
         tulip(sp, 23.5, 10)

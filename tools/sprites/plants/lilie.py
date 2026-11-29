@@ -66,24 +66,32 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
-        # kräftiger Austrieb: drei Blätter wie eine kleine Spitze
-        leaves(sp, [(15, 29, -130, 5, 1.7), (17, 29, -50, 5.5, 1.7), (16, 29, -94, 7, 1.9)])
+        # kräftiger Austrieb mit farbiger Knospenspitze
+        leaves(sp, [(15, 29, -130, 5, 1.7), (17, 29, -50, 5.5, 1.7)])
+        thick(sp, 15, BY, 15, 22)
+        bud(sp, 15.5, 25, 5, -90, colored=True)
+        leaves(sp, [(16, 29, -94, 4, 1.7)])
     elif stage == 2:
-        thick(sp, 15, BY, 15, 17, bend=0.3)
+        thick(sp, 15, BY, 15, 14, bend=0.3)
         leaves(sp, [(15, 28, -165, 7, 1.9), (16, 27, -20, 7, 1.9), (15, 23, -140, 6, 1.7),
-                    (16, 21, -50, 6, 1.7), (15, 18, -100, 5, 1.6)])
+                    (16, 21, -50, 6, 1.7)])
+        bloom(sp, 15, 12, 4.6, rot=-15)
     elif stage == 3:
-        thick(sp, 15, BY, 15, 12, bend=-0.5)
+        thick(sp, 15, BY, 15, 13, bend=-0.5)
+        stalk(sp, 15, 19, 22, 18, bend=-1)
         leaves(sp, [(15, 28, -168, 8, 1.9), (16, 26, -15, 8, 1.9), (15, 22, -148, 7, 1.8),
-                    (16, 19, -35, 6.5, 1.7), (15, 16, -140, 5, 1.5)])
-        bud(sp, 15.5, 13, 6, -92)
+                    (16, 20, -30, 6.5, 1.7)])
+        bud(sp, 22, 19, 4.5, -60, colored=True)
+        bloom(sp, 14, 10, 5.8, rot=10)
     elif stage == 4:
         thick(sp, 15, BY, 14, 11, bend=-1)
         stalk(sp, 15, 17, 21, 14, bend=-1)
         leaves(sp, [(15, 28, -170, 9, 2.0), (16, 26, -12, 8.5, 1.9), (15, 22, -150, 7.5, 1.8),
-                    (16, 20, -30, 7, 1.7), (15, 16, -145, 5.5, 1.5)])
-        bud(sp, 21, 15, 4.5, -60)
-        bud(sp, 14.5, 12, 8, -95, colored=True)
+                    (16, 20, -30, 7, 1.7), (15, 17, -145, 5.5, 1.5)])
+        bud(sp, 7, 20, 4.5, -125, colored=True)
+        stalk(sp, 14, 22, 8, 21, bend=-1)
+        bloom(sp, 22, 13, 4.8, rot=-20)
+        bloom(sp, 13, 8, 6.8, rot=10)
     else:
         thick(sp, 15, BY, 12, 13, bend=-1.5)
         stalk(sp, 14, 20, 22, 18, bend=-1.5)

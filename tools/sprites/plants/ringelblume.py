@@ -112,11 +112,13 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     STEMS.clear()
     meadow_ground(sp, w=8 if stage >= 4 else 7)
-    if stage == 2:
-        stem(sp, 16, BY, 16, 21, bend=0.3)
+    if stage == 1:
+        stem(sp, 16, BY, 16, 23)
+    elif stage == 2:
+        stem(sp, 16, BY, 16, 18, bend=0.3)
     elif stage == 3:
         stem(sp, 16, BY, 15, 16, bend=-0.5)
-        stem(sp, 17, BY, 20, 20, bend=0.8)
+        stem(sp, 17, BY, 20, 21, bend=0.8)
     elif stage == 4:
         stem(sp, 15, BY, 11, 13, bend=-1)
         stem(sp, 17, BY, 21, 16, bend=1)
@@ -130,11 +132,13 @@ def draw(stage: int) -> Sprite:
     tuft(sp, TUFT[stage])
     stem_leaves(sp)
     STEMS.clear()
-    if stage == 2:
-        bud(sp, 16, 20)
+    if stage == 1:
+        bud(sp, 16, 22)
+    elif stage == 2:
+        flower(sp, 16, 14.5, "M")
     elif stage == 3:
-        flower(sp, 15, 13.5, "M")
-        bud(sp, 20, 19)
+        flower(sp, 15, 12.5)
+        bud(sp, 20, 20)
     elif stage == 4:
         bud(sp, 17, 10)
         side_flower(sp, 21.5, 15)

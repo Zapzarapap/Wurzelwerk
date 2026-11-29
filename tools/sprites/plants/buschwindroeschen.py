@@ -166,11 +166,11 @@ def draw(stage: int) -> Sprite:
     if stage == 1:
         hook(sp, 14, 28, 6)
     elif stage == 2:
-        hook(sp, 18, 28, 4)
-        plant(sp, 14, 13, 18, whorl_t=0.6, L=3.6, rot=10, kind="bud")
+        hook(sp, 20, 28, 4)
+        plant(sp, 14, 13, 18, whorl_t=0.6, L=3.8, rot=10, kind="open", r=2.5)
     elif stage == 3:
-        plant(sp, 20, 22, 17, whorl_t=0.55, L=3.8, rot=20, bend=1, kind="bud")
-        plant(sp, 14, 12, 12, whorl_t=0.6, L=4.4, rot=0, bend=-1, kind="open", r=2.6)
+        plant(sp, 20, 22, 17, whorl_t=0.55, L=3.8, rot=20, bend=1, kind="open", r=2.5)
+        plant(sp, 14, 12, 11, whorl_t=0.6, L=4.4, rot=0, bend=-1, kind="open", r=2.8)
         hook(sp, 9, 28, 3)
     elif stage == 4:
         plant(sp, 7, 5, 16, whorl_t=0.6, L=3.8, rot=30, bend=-1, kind="side")

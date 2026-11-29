@@ -54,24 +54,34 @@ def gerbera(sp, x, y, R):
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
-    if stage == 2:
-        stalk(sp, 16, BY, 17, 22, bend=0.5)
+    if stage == 1:
+        stalk(sp, 16, BY, 17, 24, bend=0.5)
+    elif stage == 2:
+        stalk(sp, 16, BY, 17, 19, bend=0.5)
+        stalk(sp, 14, BY, 11, 24, bend=-0.4)
     elif stage == 3:
-        stalk(sp, 15, BY, 14, 13, bend=-1)
+        stalk(sp, 15, BY, 14, 15, bend=-1)
+        stalk(sp, 17, BY, 22, 22, bend=0.8)
     elif stage == 4:
         stalk(sp, 14, BY, 13, 13, bend=-0.4)
-        stalk(sp, 17, BY, 22, 20, bend=1.2)
+        stalk(sp, 17, BY, 23, 21, bend=1.2)
+        stalk(sp, 16, BY, 18, 24, bend=0.3)
     elif stage == 5:
         stalk(sp, 15, BY, 10, 13, bend=-1.5)
         stalk(sp, 17, BY, 23, 17, bend=1.2)
         stalk(sp, 16, BY, 17, 21, bend=0.3)
     rosette(sp, ROSETTE[stage], lobed=stage >= 1)
-    if stage == 2:
-        bud(sp, 17, 21, 0.8)
+    if stage == 1:
+        bud(sp, 17, 23, 0.8)
+    elif stage == 2:
+        bud(sp, 11, 23, 0.7)
+        gerbera(sp, 17.5, 15.5, 4.2)
     elif stage == 3:
-        bud(sp, 14, 12, 1.0, opening=True)
+        bud(sp, 22, 21, 0.8)
+        gerbera(sp, 14.5, 11.5, 5.9)
     elif stage == 4:
-        bud(sp, 22, 19, 0.9)
+        bud(sp, 18, 23, 0.7)
+        gerbera(sp, 23.5, 17.5, 4.6)
         gerbera(sp, 13.5, 9.5, 6.6)
     elif stage == 5:
         bud(sp, 17, 20, 0.85)

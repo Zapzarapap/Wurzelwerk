@@ -79,17 +79,24 @@ def blossom(sp, x, y, open_=True):
     c.px(x, y + 1, 1)
 
 
-def berry(sp, x, y):
-    """Kleine längliche Beere, hängend: Kelch oben (y), Spitze unten."""
-    b = sp.layer("wa_erdbeer", shading=False)
-    b.px(x, y + 1, LIGHT)
-    b.px(x + 1, y + 1, BASE)
-    b.px(x, y + 2, BASE)
-    b.px(x + 1, y + 2, SHADE)
-    b.px(x, y + 3, SHADE)
-    s = sp.layer("wa_erdbeer", outline=False, shading=False)
+BERRY_RAMP = {0: "petal_white", 1: "wa_erdbeer", 2: "wa_erdbeer"}
+
+
+def berry(sp, x, y, ripe=2):
+    """Kleine längliche Beere, hängend: Kelch oben (y), Spitze unten.
+    ripe: 0 = grün-weißlich (unreif), 1 = rosa (halbreif), 2 = rot (reif)."""
+    ramp = BERRY_RAMP[ripe]
+    b = sp.layer(ramp, shading=False)
+    d = 1 if ripe < 2 else 0      # unreif/halbreif: eine Stufe heller
+    b.px(x, y + 1, LIGHT + d)
+    b.px(x + 1, y + 1, BASE + d)
+    b.px(x, y + 2, BASE + d)
+    b.px(x + 1, y + 2, SHADE + d)
+    b.px(x, y + 3, SHADE + d)
+    s = sp.layer(ramp, outline=False, shading=False)
     s.px(x, y + 1, HIGHLIGHT)           # Glanz
-    s.px(x + 1, y + 2, LIGHT)           # Nüsschen
+    if ripe == 2:
+        s.px(x + 1, y + 2, LIGHT)       # Nüsschen
     k = sp.layer("leaf", outline=False, shading=False)
     k.px(x, y, LIGHT)
     k.px(x + 1, y, BASE)
@@ -98,20 +105,29 @@ def berry(sp, x, y):
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
-    forest_ground(sp, w=(11 if stage >= 4 else 8))
+    forest_ground(sp, w=(11 if stage >= 4 else 9 if stage >= 2 else 8))
     if stage == 1:
-        leaf_on_stalk(sp, 15, 28, 15, 24, -100, L=3.0)
+        leaf_on_stalk(sp, 15, 28, 14, 23, -105, L=3.2)
+        thin(sp, [(16, 28), (18, 26), (19, 24)])
+        blossom(sp, 19, 23, open_=False)
     elif stage == 2:
-        leaf_on_stalk(sp, 15, 28, 11, 22, -130, L=3.5, bend=0.5)
-        leaf_on_stalk(sp, 16, 28, 20, 23, -50, L=3.4, bend=-0.5)
+        leaf_on_stalk(sp, 15, 28, 9, 22, -140, L=3.6, bend=0.5)
+        leaf_on_stalk(sp, 16, 28, 22, 23, -40, L=3.6, bend=-0.5)
+        thin(sp, [(16, 28), (17, 23), (16, 18)])
+        blossom(sp, 16, 17)
+        thin(sp, [(17, 28), (20, 24), (20, 20)])
+        berry(sp, 20, 19, ripe=0)
     elif stage == 3:
-        leaf_on_stalk(sp, 16, 28, 21, 21, -50, L=3.8, bend=-1)
-        leaf_on_stalk(sp, 15, 28, 9, 22, -135, L=3.8, bend=1)
-        leaf_on_stalk(sp, 15, 28, 15, 18, -95, L=3.8, bend=-1)
-        thin(sp, [(16, 28), (18, 21), (19, 17)])
-        blossom(sp, 19, 16, open_=False)
+        leaf_on_stalk(sp, 16, 28, 22, 21, -45, L=3.8, bend=-1)
+        leaf_on_stalk(sp, 15, 28, 8, 22, -140, L=3.8, bend=1)
+        leaf_on_stalk(sp, 15, 28, 13, 19, -105, L=3.6, bend=-1)
+        thin(sp, [(16, 28), (18, 21), (18, 15)])
+        blossom(sp, 18, 14)
+        thin(sp, [(17, 28), (24, 24), (26, 22)])
+        blossom(sp, 26, 21, open_=False)
+        thin(sp, [(14, 28), (11, 25), (9, 25)])
+        berry(sp, 9, 25, ripe=1)
     elif stage == 4:
-        # Ausläufer nach rechts
         thin(sp, [(17, 28), (23, 26), (28, 28)], tone=BASE)
         trileaf(sp, 28, 27, -90, 2.4)
         leaf_on_stalk(sp, 15, 28, 6, 21, -150, L=4.0, bend=1)
@@ -121,7 +137,10 @@ def draw(stage: int) -> Sprite:
         thin(sp, [(18, 14), (21, 12)])
         blossom(sp, 17, 10)
         blossom(sp, 21, 11)
-        blossom(sp, 19, 14, open_=False)
+        thin(sp, [(15, 27), (10, 22), (7, 23)])
+        thin(sp, [(17, 28), (26, 25), (29, 21)])
+        berry(sp, 7, 23, ripe=1)
+        berry(sp, 29, 20, ripe=0)
         leaf_on_stalk(sp, 16, 28, 18, 23, -70, L=3.4)
     else:
         thin(sp, [(17, 28), (24, 25), (30, 28)], tone=BASE)
@@ -143,4 +162,6 @@ def draw(stage: int) -> Sprite:
         berry(sp, 25, 20)
         thin(sp, [(16, 27), (19, 18), (21, 15)])
         blossom(sp, 21, 14)
+        thin(sp, [(15, 28), (12, 26), (11, 25)])
+        berry(sp, 11, 25, ripe=1)
     return sp

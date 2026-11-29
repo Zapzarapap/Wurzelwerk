@@ -1,5 +1,6 @@
-"""Karotte – Gewächshaus. Büschel aus fein gefiederten Blattwedeln; ab Stufe 4 schaut der
-orange Rübenansatz aus der Erde, Stufe 5 zusätzlich eine halb herausgezogene Karotte."""
+"""Karotte – Gewächshaus. Büschel aus fein gefiederten Blattwedeln; schon ab Stufe 1 ein
+Rübenansatz, ab Stufe 2 deutlich orange Rübenköpfe, Stufe 5 zusätzlich eine halb herausgezogene
+Karotte."""
 REGION = "gewaechshaus"
 
 import math
@@ -29,8 +30,11 @@ FRONDS = {
 
 # Rübenköpfe in der Erde: (x, Breite, sichtbare Höhe)
 SHOULDERS = {
-    4: [(14, 4, 2)],
-    5: [(12, 4, 2), (16, 3, 1)],
+    1: [(14, 3, 1)],
+    2: [(11, 5, 3), (17, 4, 2)],
+    3: [(10, 5, 3), (16, 5, 4), (21, 3, 2)],
+    4: [(9, 5, 4), (15, 5, 4), (20, 4, 3)],
+    5: [(6, 5, 4), (11, 5, 4), (16, 5, 3)],
 }
 
 
