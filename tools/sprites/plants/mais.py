@@ -41,7 +41,7 @@ def draw(stage: int) -> Sprite:
     if top is not None:
         corn_stalk(sp, SX, top, nodes=NODES.get(stage, ()))
     if stage == 2:
-        corn_tassel(sp, SX + 1, 10, branches=(), spike=2)
+        corn_tassel(sp, SX + 1, 9, branches=((-1, 2), (1, 2)), spike=3)
     if stage == 3:
         corn_tassel(sp, SX + 1, 3, branches=((-2, 2), (2, 2)), spike=3)
     if stage == 4:
@@ -50,8 +50,10 @@ def draw(stage: int) -> Sprite:
         corn_tassel(sp, SX + 1, 1, branches=((-4, 3), (4, 3), (-3, 5), (3, 5)), spike=6)
     for pts in LEAVES[stage]:
         ribbon_leaf(sp, LEAF, pts, wide=0.5 if stage > 1 else 0.7)
+    if stage == 2:
+        corn_ear(sp, SX + 2, 21, H=4, lean=1)
     if stage == 3:
-        corn_ear(sp, SX + 2, 21, H=5, lean=1)
+        corn_ear(sp, SX + 2, 21, H=6, lean=1)
     if stage == 4:
         corn_ear(sp, SX + 2, 21, H=7, lean=1)
     if stage == 5:
