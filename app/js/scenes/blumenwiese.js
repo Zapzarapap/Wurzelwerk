@@ -17,8 +17,10 @@
 // erleuchtete Fenster, Glühwürmchen über Teich und hohem Gras.
 import { PixelArt, OUTLINE, SHADE, BASE, LIGHT, HIGH, C, Buf, rgbRamp, mix, fin, sprite } from '../scenekit/draw.js';
 import { gridSequence, plantBox, overlaps } from '../scenekit/engine.js';
-import { rng, noise, int, pick } from '../scenekit/rng.js';
+import { rng, noise, int, pick, vnoise, bayer } from '../scenekit/rng.js';
 import { propBox } from '../scenekit/props.js';
+import { paintBeds, embedPieces, fgSlots, paintStones } from '../scenekit/ground.js';
+import { BUILD2, SIZE2, MEADOW, GRAIN, SUN, SEED, floorLayer, paintHorizon, mown, tallGrass, blooms, shade, ridge } from './blumenwiese_art.js';
 
 // --- Maße --------------------------------------------------------------------
 const SW = 128, SH = 112;
@@ -38,24 +40,7 @@ const HX = {
   brick: ['#4a2a22', '#7e4636', '#a45c44', '#c27a5a', '#dca084'],
 };
 const R = Object.fromEntries(Object.entries(HX).map(([k, v]) => [k, rgbRamp(v)]));
-// Wiese: dicht beieinanderliegende Töne (ruhige Fläche)
-const MEADOW = rgbRamp(['#2c5634', '#3c7440', '#4a8646', '#58964c', '#68a654']);
 const PATH = rgbRamp(['#5a4232', '#8c6c4a', '#ae8c62', '#c4a476', '#d8bc8e']);
-const GRAIN = rgbRamp(['#6a4a18', '#b08a36', '#d2ac52', '#e6c66e', '#f4e09a']);
-const FAR = rgbRamp(['#3c5a5a', '#5e8078', '#7c9c8c', '#98b4a0', '#b4ccb4']);
-const NEAR = rgbRamp(['#24402c', '#2f5a3a', '#3e6e44', '#56884e', '#78a462']);
-
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const bayer = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-
-/** weiches Wertrauschen 0..1 (für Hügel, Wolkenschatten) */
-function vnoise(x, y, s, seed) {
-  const gx = Math.floor(x / s), gy = Math.floor(y / s);
-  const fx = x / s - gx, fy = y / s - gy;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  const a = noise(gx, gy, seed), b = noise(gx + 1, gy, seed), c = noise(gx, gy + 1, seed), d = noise(gx + 1, gy + 1, seed);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
 
 // --- Raster der Wiesenstücke ---------------------------------------------------
 let seq = [], index = new Map();
@@ -114,7 +99,7 @@ const SIZE = {
   treeS: [46, 50, 23], swing: [15, 0, 7], bench: [28, 15, 14], sign: [20, 26, 10], lamppost: [13, 28, 3],
   basket: [14, 12, 7], reeds: [13, 19, 6], duck: [9, 7, 4], scarecrow: [22, 34, 11], barrel: [12, 14, 6],
   rabbit: [10, 9, 5], hedgehog: [10, 7, 5], sprout: [8, 6, 4], shroom: [7, 7, 3], flowers: [9, 6, 4], puff: [9, 12, 4],
-  blades: [18, 22, 9], fence: [0, 15, 0], wall: [0, 13, 0], plate: [9, 4, 4],
+  blades: [18, 22, 9], fence: [0, 15, 0], wall: [0, 13, 0], plate: [9, 4, 4], ...SIZE2,
 };
 function boxOf(p) {
   if (p.prop) return propBox(p.prop, p.x, p.y, 0);
@@ -387,6 +372,153 @@ function section(i) {
   return JSON.parse(JSON.stringify(memo.get(i)));
 }
 
+
+// --- Deko-Gruppen (Teile, Inhalt jedes Stücks; weichen Stellplätzen nur, wenn sie davor stünden) ---------
+const pathPtsOf = (s) => {
+  const used = [...(s.parent ? [s.parent[0]] : []), 'R', 'B'];
+  return [...used.map((sd) => bez(s.corr[sd].p0, s.corr[sd].c, s.corr[sd].p1, 2)), ...s.extra.map((e) => bez(e.p0, e.c, e.p1, 3))].flat();
+};
+const grow = (b, k) => ({ x0: b.x0 - k, x1: b.x1 + k, y0: b.y0 - k, y1: b.y1 + k });
+
+const decorMemo = new Map();
+/** Liste lokaler Teile {kind|prop, v, x, y, z, flip, box} eines Wiesenstücks – rein von (Stück, Layout) abhängig. */
+function decorOf(s) {
+  const key = `${s.index}:${s.type}:${s.mirror}`;
+  if (decorMemo.has(key)) return decorMemo.get(key);
+  const rnd = rng(`bw:dec:${s.index}`);
+  const X = (x) => (s.mirror ? SW - x : x);
+  const f = s.feat;
+  const spotBox = s.spots.map((sp) => ({ ...plantBox({ x: sp.x - s.rect.x, y: sp.y - s.rect.y }), z: sp.y - s.rect.y }));
+  const pathPts = pathPtsOf(s);
+  const hard = s.statics.map((p) => grow(boxOf(p), 1));
+  if (f.pond) hard.push({ x0: f.pond.x - f.pond.rx - 3, x1: f.pond.x + f.pond.rx + 3, y0: f.pond.y - f.pond.ry - 3, y1: f.pond.y + f.pond.ry + 3 });
+  if (f.jetty) hard.push({ x0: f.jetty.x - 2, x1: f.jetty.x + f.jetty.w + 2, y0: f.jetty.y - 2, y1: f.jetty.y + f.jetty.h + 2 });
+  if (f.bed) for (const bd of f.bed) hard.push({ x0: bd.x - 4, x1: bd.x + bd.w + 4, y0: bd.y - 4, y1: bd.y + bd.h + 4 });
+  if (f.field) hard.push({ x0: 0, x1: SW, y0: 0, y1: f.field.y1 + 3 });
+  const blanket = f.blanket ? { x0: f.blanket.x - 2, x1: f.blanket.x + f.blanket.w + 2, y0: f.blanket.y - 3, y1: f.blanket.y + f.blanket.h + 2 } : null;
+  const placed = [], out = [];
+  const fits = (box, z, on, soft) => {
+    if (box.x0 < 3 || box.x1 > SW - 3 || box.y1 > SH - 2 || box.y0 < 4) return false;
+    if ((!soft && hard.some((h) => overlaps(h, box))) || placed.some((h) => overlaps(h, grow(box, 1)))) return false;
+    if (blanket && !on && overlaps(blanket, box)) return false;
+    for (const sb of spotBox) if (z > sb.z - 0.5 && overlaps(sb, box)) return false; // nie vor einer Pflanze
+    for (const [px, py] of pathPts) if (px > box.x0 - 3 && px < box.x1 + 3 && py > box.y1 - 6 && py < box.y1 + 3) return false;
+    return true;
+  };
+  const add = (p, z, on, soft) => {
+    const box = boxOf(p);
+    if (!fits(box, z, on, soft)) return false;
+    placed.push(box);
+    out.push({ ...p, box, z });
+    return true;
+  };
+  /** n Teile in Region (unverspiegelte x-Grenzen) – erste passende Zufallsstellen */
+  const want = (kind, x0, x1, y0, y1, o = {}) => {
+    let got = 0;
+    const n = o.n ?? 1;
+    const xa = Math.min(X(x0), X(x1)), xb = Math.max(X(x0), X(x1));
+    for (let t = 0; t < 36 && got < n; t++) {
+      const x = int(rnd, xa, xb), y = int(rnd, y0, y1);
+      const base = o.prop ? { prop: kind } : { kind };
+      const p = { ...base, v: o.v ?? int(rnd, 0, 2), x, y, flip: o.flip ?? (rnd() < 0.5) };
+      if (add(p, y + (o.dz ?? 0), o.on)) got++;
+    }
+    return got;
+  };
+  const T = s.type;
+  if (T === 'hof') {
+    want('clothesline', 64, 104, 64, 82, { flip: false });
+    want('lavender', 90, 124, 46, 54, { n: 3 });
+    want('flowerpot', 34, 54, 54, 58, { n: 2 });
+    want('flowerbarrel', 12, 30, 55, 59);
+    want('wheelbarrow', 38, 62, 92, 106);
+    want('birdbath', 96, 124, 70, 92);
+  } else if (T === 'garten') {
+    want('lavender', 90, 124, 46, 54, { n: 3 });
+    want('wheelbarrow', 54, 92, 64, 92);
+    want('spade', 48, 58, 40, 60);
+    want('clothesline', 54, 104, 86, 102, { flip: false });
+    want('flowerbarrel', 54, 84, 50, 60);
+  } else if (T === 'teich' && f.pond) {
+    const p = f.pond, j = f.jetty;
+    out.push({ kind: 'bucket', v: 0, x: j.x + 2, y: j.y + 12, z: j.y + 12, flip: false, box: boxOf({ kind: 'bucket', x: j.x + 2, y: j.y + 12 }) });
+    out.push({ kind: 'fishrod', v: 0, x: j.x + 6, y: j.y + 17, z: j.y + 17.1, flip: s.mirror, box: boxOf({ kind: 'fishrod', x: j.x + 6, y: j.y + 17 }) });
+    for (const a of [0.5, 1.3, 2.2, 3.5, 4.2, 5.6]) {
+      const x = Math.round(p.x + Math.cos(a) * (p.rx + 2)), y = Math.round(p.y + Math.sin(a) * (p.ry + 1) + 2);
+      if (j && x > j.x - 8 && x < j.x + j.w + 10 && y > p.y) continue;
+      add({ kind: 'reeds', v: Math.floor(rnd() * 2), x, y, flip: Math.cos(a) < 0 }, y);
+    }
+    want('bench', 84, 118, 84, 100, { n: 1 });
+    want('flowerbarrel', 6, 24, 90, 104);
+  } else if (T === 'obst') {
+    const tr = s.statics.find((q) => q.kind === 'tree');
+    if (tr) add({ kind: 'ladder', v: 0, x: tr.x + (s.mirror ? -13 : 13), y: tr.y + 3, flip: s.mirror }, tr.y + 3.5);
+    want('applebasket', 44, 62, 64, 74);
+    want('flowerbarrel', 70, 92, 56, 68);
+    want('birdbath', 92, 120, 62, 84);
+  } else if (T === 'feld') {
+    for (const sg of s.statics.filter((q) => q.kind === 'fence')) {
+      for (const dx of [5, sg.len - 6, Math.round(sg.len / 2)]) add({ kind: 'rosebush', v: int(rnd, 0, 2), x: sg.x + dx, y: sg.y + 3, flip: rnd() < 0.5 }, sg.y + 3, false, true);
+    }
+    want('flowerbarrel', 6, 30, 52, 60);
+    if (rnd() < 0.5) want('wheelbarrow', 16, 52, 84, 100);
+  } else if (T === 'mauer') {
+    for (const sg of s.statics.filter((q) => q.kind === 'wall')) {
+      for (const dx of [10 + int(rnd, 0, 8), Math.round(sg.len * 0.62) + int(rnd, -4, 4)]) {
+        if (dx < 6 || dx > sg.len - 6) continue;
+        const p = { kind: 'flowerpot', v: int(rnd, 0, 2), x: sg.x + dx, y: sg.y - 7, flip: false };
+        out.push({ ...p, box: boxOf(p), z: sg.y + 0.3 });
+      }
+    }
+    want('flowerbarrel', 12, 40, 70, 82);
+    if (rnd() < 0.5) want('wheelbarrow', 84, 112, 88, 104);
+  } else if (T === 'picnic' && f.blanket) {
+    const bl = f.blanket;
+    const on = (kind, ox, oy, o = {}) => { const p = { kind, v: o.v ?? 0, x: bl.x + ox, y: bl.y + oy, flip: !!o.flip }; add(p, p.y, true) || (o.force && out.push({ ...p, box: boxOf(p), z: p.y })); };
+    on('hat', 6, 9, { force: true });
+    on('bread', 20, 6, { flip: s.mirror });
+    on('bottle', 28, 8);
+    on('hat', 12, 14, { v: 1 });
+    want('flowerbarrel', 96, 120, 44, 70);
+    want('birdbath', 94, 120, 78, 96);
+  }
+  decorMemo.set(key, out);
+  return out;
+}
+
+// --- Einbettung: Betten + Fuß-Büschel ----------------------------------------------------------
+const BED_RAMP = [MEADOW[1], MEADOW[2], MEADOW[3], MEADOW[4], SUN];
+const FLOWER_SPECKS = [
+  [C.petal_white[4], C.petal_yellow[3]], [C.petal_yellow[3], C.petal_orange[3]], [C.petal_pink[3], C.petal_white[4]],
+  [C.petal_blue[3], C.petal_purple[3]], [C.petal_purple[3], C.petal_pink[3]],
+];
+const bedStyle = (rnd, flowery) => ({
+  ramp: BED_RAMP, alt: [MEADOW[0], MEADOW[1], MEADOW[2], MEADOW[3], MEADOW[4]],
+  specks: flowery ? [...FLOWER_SPECKS[Math.floor(rnd() * FLOWER_SPECKS.length)], MEADOW[4]] : [MEADOW[4], SUN, C.petal_white[3]],
+  blades: C.leaf, dark: MEADOW[0],
+});
+const STRAW_BED = { ramp: [GRAIN[0], GRAIN[1], GRAIN[2], GRAIN[3], GRAIN[4]], alt: BED_RAMP, specks: [GRAIN[4], C.petal_red[3], C.petal_blue[3]], blades: GRAIN, dark: GRAIN[0] };
+const PATH_BED = { ramp: BED_RAMP, alt: [PATH[1], PATH[2], PATH[3], PATH[3], PATH[4]], specks: [MEADOW[4], C.petal_white[3], C.petal_red[3]], blades: C.leaf, dark: MEADOW[0] };
+
+/** Bett + Fuß-Büschel eines Stellplatzes (nur von Position/Art abhängig → Hintergrund und Teile passen zusammen). */
+function bedPlan(sp, scene) {
+  const rnd = rng(`bw:plan:${sp.x - scene.ox}:${sp.y - scene.oy}`);
+  const v = () => Math.floor(rnd() * 6);
+  const rx = 11 + Math.round(rnd() * 4), ry = 4.2 + rnd() * 0.8;
+  const flowerFoot = () => ({ prop: rnd() < 0.55 ? 'foot_flower' : 'foot_clover', v: v() });
+  switch (sp.kind) {
+    case 'bed': return { bed: null, feet: [{ prop: 'foot_clover', v: v() }, ...(rnd() < 0.5 ? [{ prop: 'foot_grass', v: v() }] : [])] };
+    case 'field': return { bed: { style: STRAW_BED, rx, ry, blades: 4 }, feet: [{ prop: 'foot_grass', v: v() }, flowerFoot()] };
+    case 'bank': return { bed: { style: bedStyle(rnd, false), rx, ry, blades: 5, pebbles: true }, feet: [{ prop: 'foot_stone', v: v() }, { prop: 'foot_clover', v: v() }] };
+    case 'wall': return { bed: { style: bedStyle(rnd, true), rx, ry, blades: 4 }, feet: [{ prop: 'foot_stone', v: v() }, flowerFoot()] };
+    case 'fence': return { bed: { style: bedStyle(rnd, true), rx, ry, blades: 5 }, feet: [{ prop: 'foot_grass', v: v() }, flowerFoot()] };
+    case 'path': return { bed: { style: PATH_BED, rx: rx - 1, ry: ry - 0.3, blades: 4, mixRim: 0.6 }, feet: [{ prop: 'foot_grass', v: v() }, { prop: 'foot_stone', v: v() }] };
+    default: return rnd() < 0.7
+      ? { bed: { style: bedStyle(rnd, true), rx: rx + 1, ry, blades: 6 }, feet: [{ prop: 'foot_grass', v: v() }, flowerFoot()] }
+      : { bed: { style: bedStyle(rnd, false), rx, ry, blades: 5 }, feet: [{ prop: 'foot_clover', v: v() }, { prop: 'foot_grass', v: v() }] };
+  }
+}
+
 // Deko auf freien Stellplätzen (verschwindet, sobald dort eine Pflanze wächst)
 const FREE = {
   bed: [0.75, ['sprout', 'sprout', 'can', 'sprout', 'shroom']],
@@ -401,6 +533,10 @@ const PROPS = new Set(['tuft', 'stone', 'can']);
 
 export default {
   id: 'blumenwiese',
+  // v0.6: Moos-Fuß der Wiesen-Sprites (meadow_ground: Ellipse bei y ≈ 30, Rampe 'moss') wird in der App
+  // entfernt; stattdessen Betten (Blumeninseln) im Hintergrund, Fuß-Büschel davor, Kontaktschatten.
+  footBlend: { ramps: ['moss'], row0: 28, keep: 0.25 },
+  shadow: { dx: 2, dy: 0, a: 0.3, a2: 0.15, rgb: '16,34,22', min: 4, max: 10, grow: 2 },
   anchor: 'bottom',
   pad: PAD,
   minSections: 2,
@@ -418,6 +554,10 @@ export default {
         const { box, ...p } = d;
         out.push({ ...p, x: p.x + ox, y: p.y + oy, z: p.y + oy - 0.01, yield: true, box: { x0: box.x0 + ox, x1: box.x1 + ox, y0: box.y0 + oy, y1: box.y1 + oy } });
       }
+      for (const d of decorOf(s)) {
+        const { box, ...p } = d;
+        out.push({ ...p, x: p.x + ox, y: p.y + oy, z: d.z + oy, box: undefined });
+      }
       let critter = false;
       for (const sp of s.spots) {
         if (taken.has(sp.key)) continue;
@@ -432,32 +572,28 @@ export default {
         out.push({ ...piece, z: sp.z, flip, spot: sp.key, yield: true, box: boxOf({ ...piece, flip }) });
       }
     }
+    out.push(...embedPieces(scene, (sp) => bedPlan(sp, scene)));
     return out;
   },
 
   front(scene) {
-    // hohe Halme am unteren Rand und an den Seiten (weichen Pflanzen aus)
+    // Vordergrund: dunkle Gräser und hohe Blumen, die von unten/seitlich ins Bild ragen – nur dort,
+    // wo nie ein Stellplatz liegt (fgSlots) → verdecken keine Pflanze und keine Tippfläche
     const out = [];
-    const { W, H, ox } = scene;
-    const add = (x, y, v, flip) => {
-      const p = { kind: 'blades', v, x, y, z: y + 1000, flip };
-      out.push({ ...p, yield: true, box: boxOf(p) });
-    };
-    for (let k = Math.floor(-ox / 13) - 1; k * 13 + ox < W + 13; k++) {
-      const rr = rng(`bw:front:${k}`);
-      if (rr() < 0.25) continue;
-      add(k * 13 + ox + int(rr, -3, 3), H + int(rr, 0, 4), int(rr, 0, 3), rr() < 0.5);
-    }
-    for (const s of scene.sections) {
-      if (s.c !== 0) continue;
-      const rr = rng(`bw:frontL:${s.r}`);
-      if (rr() < 0.7) add(s.rect.x - 2, s.rect.y + 40 + int(rr, 0, 50), int(rr, 0, 3), false);
+    const rf = rng('bw:fg');
+    const kinds = { bottom: ['fgblades', 'fgflower', 'fgblades', 'fgblades'], left: ['fgblades', 'fgflower'], right: ['fgblades', 'fgflower'] };
+    const dims = { bottom: [30, 26], left: [30, 26], right: [30, 26] };
+    for (const side of ['bottom', 'left', 'right']) {
+      const [w, h] = dims[side];
+      const n = side === 'bottom' ? Math.max(3, Math.round(scene.W / 48)) : Math.max(1, Math.round(scene.H / 380));
+      for (const sl of fgSlots(scene, rf, { sides: [side], n, w, h, gap: side === 'bottom' ? 24 : 70, depth: 0.75 }).filter((q) => side === 'bottom' || q.y > scene.H * 0.55))
+        out.push({ kind: pick(rf, kinds[side]), v: int(rf, 0, 3), x: sl.x, y: sl.y, z: 1, flip: side === 'right' || (side === 'bottom' && rf() < 0.5) });
     }
     return out;
   },
 
   sprite(p) {
-    const b = BUILD[p.kind];
+    const b = BUILD[p.kind] || BUILD2[p.kind];
     return b ? sprite(`bw|${p.kind}|${p.v || 0}|${p.len ?? ''}`, () => b(p.v || 0, p)) : null;
   },
 
@@ -466,113 +602,113 @@ export default {
   },
 };
 
+const SP = (kind, v = 0) => sprite(`bw|${kind}|${v}|`, () => BUILD2[kind](v));
+
 // --- Hintergrund ---------------------------------------------------------------------
+
+/** Bereiche (lokal), in denen nie eine Pflanze steht: für Tiere/Wedel (animierte Bilder liegen über allem). */
+function animFree(s, ox, oy, box) {
+  const key = s.index;
+  let cache = animCache.get(key);
+  if (!cache) {
+    cache = { spots: s.spots.map((sp) => plantBox({ x: sp.x - s.rect.x, y: sp.y - s.rect.y })), hard: s.statics.map((p) => boxOf(p)), path: pathPtsOf(s), f: s.feat };
+    animCache.set(key, cache);
+  }
+  const b = grow(box, 3);
+  if (b.x0 < 4 || b.x1 > SW - 4 || b.y0 < 6 || b.y1 > SH - 3) return false;
+  if (cache.spots.some((q) => overlaps(q, b)) || cache.hard.some((q) => overlaps(q, b))) return false;
+  if (cache.path.some(([px, py]) => px > b.x0 - 2 && px < b.x1 + 2 && py > b.y0 && py < b.y1 + 2)) return false;
+  const f = cache.f;
+  if (f.pond && overlaps({ x0: f.pond.x - f.pond.rx - 6, x1: f.pond.x + f.pond.rx + 6, y0: f.pond.y - f.pond.ry - 6, y1: f.pond.y + f.pond.ry + 6 }, b)) return false;
+  if (f.blanket && overlaps({ x0: f.blanket.x - 4, x1: f.blanket.x + f.blanket.w + 4, y0: f.blanket.y - 4, y1: f.blanket.y + f.blanket.h + 4 }, b)) return false;
+  if (f.bed && f.bed.some((bd) => overlaps({ x0: bd.x - 4, x1: bd.x + bd.w + 4, y0: bd.y - 4, y1: bd.y + bd.h + 4 }, b))) return false;
+  if (f.field && b.y0 < f.field.y1 + 14) return false;
+  if (decorOf(s).some((d) => overlaps(d.box, b))) return false;
+  return true;
+}
+const animCache = new Map();
+
+/** Tiere und Gräser im Wind (≤ 12 fps) – nur an freien Stellen. */
+function animItems(scene) {
+  const out = [];
+  const dflies = [SP('dragonfly', 0), SP('dragonfly', 1)];
+  const hare = [SP('hare', 0), SP('hare', 1), SP('hare', 2)];
+  const sparrow = [SP('sparrow', 0), SP('sparrow', 1), SP('sparrow', 2)];
+  const sway = [SP('sway', 0), SP('sway', 1), SP('sway', 2)];
+  for (const s of scene.sections) {
+    const rr = rng(`bw:anim:${s.index}`);
+    const X0 = s.rect.x, Y0 = s.rect.y;
+    const place = (w, h, tries, region) => {
+      for (let t = 0; t < tries; t++) {
+        const x = int(rr, region[0], region[1]), y = int(rr, region[2], region[3]);
+        if (animFree(s, scene.ox, scene.oy, { x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y })) return [x, y];
+      }
+      return null;
+    };
+    if (s.feat.pond) {
+      const p = s.feat.pond;
+      for (let k = 0; k < 2; k++) {
+        const a = rr() * 6.28, x = Math.round(p.x + Math.cos(a) * p.rx * 0.55), y = Math.round(p.y + Math.sin(a) * p.ry * 0.5);
+        out.push({ x: X0 + x, y: Y0 + y, frames: dflies, seq: [0, 1], fps: 9, p: rr(), when: 'day' });
+      }
+    }
+    if (rr() < 0.55) {
+      const q = place(14, 12, 40, [14, SW - 14, 34, SH - 6]);
+      if (q) out.push({ x: X0 + q[0], y: Y0 + q[1], frames: hare, seq: [0, 0, 0, 0, 1, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 2], fps: 1.4, p: rr(), when: 'day' });
+    }
+    if (rr() < 0.6) {
+      const q = place(11, 9, 40, [12, SW - 12, 34, SH - 6]);
+      if (q) out.push({ x: X0 + q[0], y: Y0 + q[1], frames: sparrow, seq: [0, 0, 1, 0, 2, 0, 0, 1, 1, 0], fps: 1.6, p: rr(), when: 'day' });
+    }
+    // Wind im hohen Gras
+    for (const t of s.feat.tall) {
+      for (let k = 0; k < 2; k++) {
+        const x = Math.round(t.x + (rr() - 0.5) * t.rx), y = Math.round(t.y + (rr() - 0.3) * t.ry);
+        if (animFree(s, scene.ox, scene.oy, { x0: x - 8, x1: x + 8, y0: y - 14, y1: y }))
+          out.push({ x: X0 + x, y: Y0 + y, frames: sway, seq: [1, 0, 1, 2], fps: 1.1, p: rr(), when: 'always' });
+      }
+    }
+  }
+  return out.filter((q) => q.x > -16 && q.x < scene.W + 16 && q.y > 2 && q.y < scene.H + 24);
+}
 
 function paintMeadow(scene) {
   const { W, H, ox, oy } = scene;
   const b = new Buf(W, H);
-  const halos = [], fireflies = [], critters = [];
-  const seed = 7151;
+  const halos = [], fireflies = [], critters = [], glints = [], motes = [], leaves = [], smoke = [], flicker = [], mist = [];
+  const seed = SEED;
   const hz = oy; // Inhalt y = 0: Beginn der Wiese
-
-  // Horizont: Himmel (durchsichtig), ferne Hügel, Baumreihe/Hecke
-  const top = new Int16Array(W);
-  for (let x = 0; x < W; x++) {
-    const cx = x - ox;
-    const far = hz - 34 + Math.round(Math.sin(cx / 41 + 1.2) * 6 + Math.sin(cx / 17 + 0.4) * 2);
-    const near = hz - 16 + Math.round(Math.sin(cx / 29 + 3.1) * 4 + Math.sin(cx / 11) * 1.4);
-    for (let y = Math.max(0, far); y < near && y < H; y++) {
-      const k = y - far;
-      b.set(x, y, k === 0 ? FAR[3] : noise(cx >> 1, (y - hz) >> 1, seed) > 0.82 ? FAR[1] : k < 3 ? mix(FAR[2], FAR[3], 0.5) : FAR[2]);
-    }
-    for (let y = Math.max(0, near); y < hz - 3 && y < H; y++) {
-      const k = y - near;
-      b.set(x, y, k === 0 ? NEAR[3] : noise(cx >> 1, (y - hz) >> 1, seed + 1) > 0.78 ? NEAR[1] : NEAR[2]);
-    }
-    top[x] = Math.max(0, hz - 3 - Math.round(Math.abs(Math.sin(cx / 5.3)) * 2));
-  }
-  // Bäume, Höfe und Büsche auf den Hügeln (Inhaltskoordinaten → stabil)
-  for (let k = Math.floor(-ox / 30) - 1; k * 30 + ox < W + 30; k++) {
-    const rr = rng(`bw:backdrop:${k}`);
-    const x = k * 30 + ox + int(rr, 0, 18);
-    const cx = x - ox;
-    const baseY = hz - 16 + Math.round(Math.sin(cx / 29 + 3.1) * 4 + Math.sin(cx / 11) * 1.4) + 2;
-    const kind = rr();
-    if (kind < 0.18) {
-      const w = 9 + int(rr, 0, 4), h = 6 + int(rr, 0, 2);
-      b.rect(x, baseY - h, w, h + 1, rr() < 0.5 ? R.plaster[1] : R.plaster[2]);
-      for (let j = 0; j < 4; j++) b.hline(x - 1 + j, x + w - j, baseY - h - 1 - j, R.roof[j === 0 ? 0 : 1]);
-      const wx = x + 2 + int(rr, 0, w - 5), wy = baseY - h + 2;
-      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) b.glow(wx + dx, wy + dy, dy ? C.lamp[1] : C.lamp[2]);
-      halos.push({ x: wx + 1, y: wy + 1, r: 6, rgb: [255, 200, 120], a: 0.3 });
-    } else if (kind < 0.8) {
-      const r = 4 + int(rr, 0, 4), ty = baseY - 3 - r;
-      b.rect(x, ty + r - 1, 2, 5, C.wood[1]);
-      b.ellipse(x + 1, ty, r, r * 0.9, NEAR[0]);
-      b.ellipse(x + 1, ty, r - 1, r * 0.9 - 1, NEAR[2]);
-      b.ellipse(x - 1, ty - 2, r * 0.5, r * 0.4, NEAR[3]);
-    }
-  }
-
-  // Wiese
-  const tones = [MEADOW[1], mix(MEADOW[1], MEADOW[2], 0.5), MEADOW[2], mix(MEADOW[2], MEADOW[3], 0.5), MEADOW[3]];
-  for (let x = 0; x < W; x++)
-    for (let y = top[x]; y < H; y++) {
-      const cx = x - ox, cy = y - oy;
-      const hill = vnoise(cx, cy, 88, seed + 3) * 0.7 + vnoise(cx, cy, 36, seed + 4) * 0.3;
-      let t = Math.floor(Math.min(0.999, Math.max(0, (hill - 0.2) / 0.6)) * 4 + bayer(cx, cy) * 0.9 - 0.2);
-      t = Math.max(0, Math.min(4, t));
-      let col = tones[t];
-      const n = noise(cx, cy, seed);
-      if (n > 0.94) col = mix(col, MEADOW[4], 0.6);
-      else if (n < 0.035) col = mix(col, MEADOW[0], 0.55);
-      // Wolkenschatten (weich gerastert)
-      const cs = vnoise(cx + 13, cy * 1.4, 64, seed + 9);
-      if (cs > 0.7 + bayer(cx + 1, cy) * 0.05) col = mix(col, [34, 62, 54], 0.2);
-      b.set(x, y, col);
-    }
-  // Halme
-  for (let x = 0; x < W; x++)
-    for (let y = top[x] + 2; y < H; y++) {
-      const cx = x - ox, cy = y - oy;
-      if (noise(cx, cy, seed + 5) > 0.975) {
-        const g = b.get(x, y);
-        b.set(x, y, mix(g, MEADOW[4], 0.5));
-        b.set(x, y - 1, mix(g, MEADOW[4], 0.25));
-        b.set(x + (noise(cx, cy, 2) > 0.5 ? 1 : -1), y + 1, mix(g, MEADOW[0], 0.35));
-      } else if (noise(cx, cy, seed + 6) > 0.9985) {
-        b.set(x, y, pick(() => noise(cx, cy, 77), [C.petal_white[3], C.petal_yellow[3], C.petal_pink[3], C.petal_white[4]]));
-      }
-    }
-  // Hecke am Wiesenrand mit Blüten
-  for (let x = 0; x < W; x++) {
-    const cx = x - ox;
-    const h = 3 + Math.round(Math.abs(Math.sin(cx / 5.3)) * 2 + Math.sin(cx / 2.3) * 0.6);
-    for (let k = 0; k < h; k++) {
-      const y = hz - 3 + k - Math.round(Math.abs(Math.sin(cx / 5.3)) * 2);
-      if (y < 0 || y >= H) continue;
-      b.set(x, y, k === 0 ? NEAR[3] : noise(cx, y - hz, seed + 7) > 0.7 ? NEAR[1] : NEAR[2]);
-    }
-    const yb = hz + h - 3 - Math.round(Math.abs(Math.sin(cx / 5.3)) * 2);
-    if (yb >= 0 && yb < H) b.set(x, yb, mix(NEAR[0], MEADOW[1], 0.4));
-    if (noise(cx, 1, seed + 8) > 0.9) b.set(x, hz - 2, noise(cx, 2, seed) > 0.5 ? C.petal_white[3] : C.petal_pink[3]);
-  }
-
   const secs = scene.sections;
   const W2 = (s, x, y) => [s.rect.x + x, s.rect.y + y];
+
+  // Boden: reine Funktion der Inhaltskoordinaten, kachelweise gecacht
+  floorLayer.blit(b, ox, oy);
+  paintHorizon(b, scene, halos);
+
+  // Geländestufen: sanfte Hangkanten geben der Wiese Ebenen (nur oben im Stück, wo selten Pflanzen stehen)
+  for (const s of secs) {
+    const rr = rng(`bw:ridge:${s.index}`);
+    if (rr() < 0.7) { const [x, y] = W2(s, int(rr, 4, 30), int(rr, 14, 24)); ridge(b, x, y, int(rr, 70, 110), rr() * 6, 2 + rr() * 2); }
+  }
   // Bodenflecken: gemäht, hohes Gras, Blumenteppiche
-  for (const s of secs) for (const m of s.feat.mown) patch(b, ...W2(s, m.x, m.y), m.rx, m.ry, s.index * 7 + 1, (x, y, g) => (y % 4 < 2 ? mix(g, MEADOW[3], 0.35) : mix(g, MEADOW[3], 0.18)));
-  for (const s of secs) for (const t of s.feat.tall) tallGrass(b, ...W2(s, t.x, t.y), t.rx, t.ry, s.index * 7 + 2, fireflies, s);
-  for (const s of secs) for (const f of s.feat.blooms) blooms(b, ...W2(s, f.x, f.y), f.rx, f.ry, f.col, s.index * 7 + 3, ox, oy);
+  for (const s of secs) for (const m of s.feat.mown) mown(b, ...W2(s, m.x, m.y), m.rx, m.ry, s.index * 7 + 1);
+  for (const s of secs) for (const t of s.feat.tall) tallGrass(b, ...W2(s, t.x, t.y), t.rx, t.ry, s.index * 7 + 2);
+  for (const s of secs) for (const f of s.feat.blooms) blooms(b, ...W2(s, f.x, f.y), f.rx, f.ry, f.col === 0 ? 0 : f.col === 1 ? 1 : f.col === 2 ? 3 : 2, s.index * 7 + 3, ox, oy);
   // Schatten unter Bäumen und Teilen (rechts unten)
   for (const s of secs) {
-    for (const sh of s.feat.shadows) shade(b, ...W2(s, sh.x, sh.y), sh.rx, sh.ry, 0.22);
+    for (const sh of s.feat.shadows) shade(b, ...W2(s, sh.x, sh.y), sh.rx, sh.ry, 0.26);
     for (const p of s.statics) {
       const [x, y] = W2(s, p.x, p.y);
       const k = p.kind;
-      if (k === 'cottage') shade(b, x + 4, y + 1, 31, 4, 0.3);
-      else if (['hive', 'barrel', 'basket', 'birdhouse', 'sign', 'lamppost', 'scarecrow', 'bench', 'gate'].includes(k)) shade(b, x + 2, y, k === 'bench' ? 13 : 6, 2, 0.25);
-      else if (k === 'fence' || k === 'wall') for (let i = 0; i < p.len; i++) shade(b, x + i + 2, y + 1, 1, 1.4, k === 'wall' ? 0.3 : 0.2);
+      if (k === 'cottage') shade(b, x + 4, y + 1, 31, 4, 0.34);
+      else if (k === 'tree') shade(b, x + 6, y, 20, 5, 0.3);
+      else if (k === 'treeS') shade(b, x + 5, y, 14, 4, 0.28);
+      else if (['hive', 'barrel', 'basket', 'birdhouse', 'sign', 'lamppost', 'scarecrow', 'bench', 'gate'].includes(k)) shade(b, x + 2, y, k === 'bench' ? 13 : 6, 2, 0.28);
+      else if (k === 'fence' || k === 'wall') for (let i = 0; i < p.len; i++) shade(b, x + i + 2, y + 1, 1, 1.4, k === 'wall' ? 0.32 : 0.22);
+    }
+    for (const d of decorOf(s)) if (d.kind && !['lavender', 'hat', 'bread', 'bottle', 'bucket', 'fishrod'].includes(d.kind)) {
+      const [x, y] = W2(s, d.x, d.y);
+      shade(b, x + 2, y, Math.min(11, (SIZE[d.kind]?.[0] || 10) / 2), 1.6, 0.26);
     }
   }
   // Orte
@@ -582,14 +718,97 @@ function paintMeadow(scene) {
     if (f.bed) for (const bd of f.bed) bed(b, s.rect.x + bd.x, s.rect.y + bd.y, bd.w, bd.h, s.index);
     if (f.pond) pond(b, s, f.pond, f.jetty, halos);
     if (f.blanket) blanket(b, s.rect.x + f.blanket.x, s.rect.y + f.blanket.y, f.blanket.w, f.blanket.h);
-    if (f.fruit) for (let k = 0; k < 6; k++) {
-      const r2 = rng(`bw:fruit:${s.index}:${k}`);
-      const x = s.rect.x + f.fruit.x - 16 + int(r2, 0, 34), y = s.rect.y + f.fruit.y + int(r2, 0, 8);
-      const col = [C.cap_red, C.petal_pink, C.petal_yellow][f.fruit.col];
-      b.set(x, y, col[2]); b.set(x + 1, y, col[1]); b.set(x, y - 1, col[3]);
+    if (f.fruit) {
+      const [fx, fy] = W2(s, f.fruit.x, f.fruit.y);
+      for (let k = 0; k < 10; k++) {
+        const r2 = rng(`bw:fruit:${s.index}:${k}`);
+        const x = fx - 18 + int(r2, 0, 38), y = fy + int(r2, -1, 9);
+        const col = [C.cap_red, C.petal_pink, C.petal_yellow][f.fruit.col];
+        b.set(x, y, col[2]); b.set(x + 1, y, col[1]); b.set(x, y - 1, col[3]); b.set(x + 1, y + 1, [20, 36, 28]);
+      }
     }
   }
-  // Pfade
+  paintPaths(b, scene);
+
+  // Beete unter allen Stellplätzen: Blumeninseln, Weg-/Zaunränder, Kornfeld-Inseln
+  paintBeds(b, scene, (sp) => bedPlan(sp, scene));
+  for (const sp of scene.spots) {
+    const p = bedPlan(sp, scene);
+    if (p.bed?.pebbles) paintStones(b, sp.x + 2, sp.y + 1, p.bed.rx - 3, 2, 3, sp.x + sp.y, C.stone, MEADOW);
+  }
+
+  // Blumenbeet vor den Bienenstöcken
+  for (const s of secs) {
+    const hives = s.statics.filter((q) => q.kind === 'hive');
+    if (!hives.length) continue;
+    const x0 = Math.min(...hives.map((q) => q.x)) - 9, x1 = Math.max(...hives.map((q) => q.x)) + 9, y0 = Math.max(...hives.map((q) => q.y)) + 5;
+    const [wx, wy] = W2(s, Math.max(5, x0), y0);
+    flowerStrip(b, wx, wy, Math.min(SW - 6, x1) - Math.max(5, x0), 11, s.index * 13 + 5);
+  }
+
+  // Lichter (Laternen, Fenster, Lichterkette am Zaun) und Leben
+  for (const s of secs) {
+    for (const l of s.lights) {
+      halos.push({ x: s.rect.x + l.x, y: s.rect.y + l.y, r: l.r, rgb: [255, 196, 116], a: 0.34 });
+      flicker.push({ x: s.rect.x + l.x, y: s.rect.y + l.y, r: Math.round(l.r * 1.5), rgb: [255, 176, 96], a: 0.12, p: s.index * 1.7 + l.x * 0.1 });
+    }
+    // Lichterkette: Glühbirnen (leuchten nur nachts) in Girlanden am Zaun
+    for (const fe of s.statics.filter((q) => q.kind === 'fence')) {
+      const [x0, y0] = W2(s, fe.x, fe.y);
+      for (let i = 2; i < fe.len; i++) {
+        const swag = Math.round(Math.sin(((i % 15) / 15) * Math.PI) * 2.5);
+        if (i % 3 === 0) b.glow(x0 + i, y0 - 12 + swag, [255, 214, 140], false);
+        if (i % 15 === 7) halos.push({ x: x0 + i, y: y0 - 10 + swag, r: 7, rgb: [255, 200, 120], a: 0.22 });
+      }
+    }
+    const rr = rng(`bw:fx:${s.index}`);
+    for (const [x, y] of s.fx.flies) for (let k = 0; k < 3; k++) fireflies.push({ x: s.rect.x + x + int(rr, -10, 10), y: s.rect.y + y + int(rr, -6, 6), p: rr() * 7 });
+    for (let k = 0; k < 4; k++) fireflies.push({ x: s.rect.x + int(rr, 10, SW - 10), y: s.rect.y + int(rr, 14, SH - 6), p: rr() * 7 });
+    for (const t of s.feat.tall) for (let k = 0; k < 2; k++) fireflies.push({ x: s.rect.x + t.x + int(rr, -6, 6), y: s.rect.y + t.y + int(rr, -8, 2), p: rr() * 7 });
+    for (const [x, y] of s.fx.bees) critters.push({ x: s.rect.x + x, y: s.rect.y + y, p: rr() * 7, bee: true });
+    const wings = [[C.petal_white[3], C.petal_white[2]], [C.petal_yellow[3], C.petal_yellow[2]], [C.petal_orange[3], C.petal_orange[1]], [C.petal_blue[3], C.petal_blue[2]]];
+    const nB = s.fx.butter.length ? s.fx.butter : [[int(rr, 20, SW - 20), int(rr, 24, SH - 20)]];
+    for (const [x, y] of nB) {
+      if (rr() < 0.25 && !s.fx.butter.length) continue;
+      const w = wings[int(rr, 0, 3)];
+      critters.push({ x: s.rect.x + x, y: s.rect.y + y, p: rr() * 7, bee: false, rgb: w[0], rgb2: w[1] });
+    }
+    // Pollen über Blumenteppichen und Bienenstöcken
+    for (const f of s.feat.blooms) for (let k = 0; k < 3; k++) motes.push({ x: s.rect.x + f.x + int(rr, -f.rx, f.rx), y: s.rect.y + f.y + int(rr, -8, 2), p: rr() * 7 });
+    for (const q of s.statics) {
+      if (q.kind === 'hive') for (let k = 0; k < 2; k++) motes.push({ x: s.rect.x + q.x + int(rr, -8, 8), y: s.rect.y + q.y - int(rr, 6, 16), p: rr() * 7, rgb: [255, 230, 150] });
+      if ((q.kind === 'tree' || q.kind === 'treeS') && q.v === 1) for (let k = 0; k < 3; k++) leaves.push({ x: s.rect.x + q.x + int(rr, -14, 14), y: s.rect.y + q.y - (q.kind === 'tree' ? 50 : 38), p: rr() * 7, h: 36 + int(rr, 0, 14), fall: 30 + int(rr, 0, 14), rgb: [240, 184, 204] });
+      if (q.kind === 'cottage' && !q.flip) smoke.push({ x: s.rect.x + q.x + 14, y: s.rect.y + q.y - 54, p: 0.2, n: 8, h: 30, a: 0.6 });
+      if (q.kind === 'lamppost') halos.push({ x: s.rect.x + q.x + (q.flip ? -3 : 7), y: s.rect.y + q.y - 18, r: 6, rgb: [255, 210, 140], a: 0.3 });
+    }
+    if (s.feat.pond) {
+      const p = s.feat.pond, [cx, cy] = W2(s, p.x, p.y);
+      for (let k = 0; k < 8; k++) glints.push({ x: Math.round(cx + (rr() - 0.5) * p.rx * 1.5), y: Math.round(cy + (rr() - 0.5) * p.ry * 1.4), p: rr() * 6.28 });
+      mist.push({ x: cx, y: cy + 2, rx: p.rx + 16, ry: 10, rgb: [200, 220, 224], a: 0.07, aNight: 0.26 });
+    } else if (rr() < 0.5) mist.push({ x: s.rect.x + int(rr, 30, 100), y: s.rect.y + int(rr, 70, 100), rx: 44 + int(rr, 0, 20), ry: 9, rgb: [190, 214, 204], a: 0.04, aNight: 0.15 });
+  }
+  // Dunst über den fernen Hügeln
+  for (let k = Math.floor(-ox / 110) - 1; k * 110 + ox < W + 110; k++) {
+    const rr = rng(`bw:hazebd:${k}`);
+    mist.push({ x: k * 110 + ox + int(rr, 0, 60), y: hz - 25 + int(rr, 0, 8), rx: 80 + int(rr, 0, 30), ry: 6 + int(rr, 0, 3), rgb: [226, 236, 238], a: 0.17, aNight: 0.2 });
+  }
+
+  const { canvas, glow } = b.finish();
+  const edges = [
+    { side: 'top', size: 26, rgb: [222, 234, 240], a: 0.2, aNight: 0.08 },
+    { side: 'left', size: 14, rgb: [14, 30, 20], a: 0.22, aNight: 0.18 },
+    { side: 'right', size: 14, rgb: [14, 30, 20], a: 0.22, aNight: 0.18 },
+    { side: 'bottom', size: 18, rgb: [14, 30, 20], a: 0.28, aNight: 0.2 },
+  ];
+  return { canvas, glow, halos, mist, edges, fx: { fireflies, critters, glints, motes, leaves, smoke, flicker, anim: animItems(scene) }, sky: true, skySeed: 23, outside: [60, 110, 60] };
+}
+
+/** Pfade: Trampelpfad mit Staub-/Gras-Rand, Kieseln und überhängenden Halmen. */
+function paintPaths(b, scene) {
+  const { W, H, ox, oy } = scene;
+  const secs = scene.sections;
+  const seed = SEED;
+  const W2 = (s, x, y) => [s.rect.x + x, s.rect.y + y];
   const mask = new Uint8Array(W * H);
   const stones = [];
   const stamp = (pts, wseed) => pts.forEach(([x, y], k) => {
@@ -609,7 +828,6 @@ function paintMeadow(scene) {
       stamp(pts(s.corr[side]), s.index + 11);
       if (p) stamp(bez(p.corr[OPP[side]].p0, p.corr[OPP[side]].c, p.corr[OPP[side]].p1, 1).map(([x, y]) => [p.rect.x + x, p.rect.y + y]), p.index + 17);
     }
-    // Knoten: kleine ausgetretene Stelle
     const [wx, wy] = W2(s, s.wp[0], s.wp[1]);
     stamp([[wx, wy], [wx + 2, wy], [wx - 2, wy]], s.index + 5);
     for (const e of s.extra) {
@@ -618,107 +836,60 @@ function paintMeadow(scene) {
       else stamp(pp, s.index + 23);
     }
   }
+  const M = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : mask[y * W + x]);
   for (let y = 1; y < H - 1; y++)
     for (let x = 1; x < W - 1; x++) {
+      const cx = x - ox, cy = y - oy;
       if (!mask[y * W + x]) {
-        if (mask[(y - 1) * W + x] || mask[y * W + x - 1]) b.set(x, y, mix(b.get(x, y) || MEADOW[1], MEADOW[0], 0.4));
+        const near = M(x, y - 1) || M(x - 1, y);
+        if (near) b.mixAt(x, y, MEADOW[0], 0.4);
+        // Staubrand: ausgetretene Erde dithert ins Gras
+        else if ((M(x + 1, y) || M(x, y + 1) || M(x + 1, y + 1) || M(x - 1, y + 1)) && bayer(x, y) < 0.4) b.mixAt(x, y, PATH[2], 0.35);
+        // überhängende Halme am unteren/rechten Rand
+        if ((M(x, y + 1) || M(x + 1, y)) && noise(cx, cy, seed + 33) > 0.84) { b.set(x, y, MEADOW[4]); b.set(x, y - 1, MEADOW[3]); if (noise(cx, cy, seed + 34) > 0.5) b.set(x + 1, y - 1, MEADOW[2]); }
         continue;
       }
-      const cx = x - ox, cy = y - oy;
-      const edgeTop = !mask[(y - 1) * W + x], edgeL = !mask[y * W + x - 1], edgeB = !mask[(y + 1) * W + x], edgeR = !mask[y * W + x + 1];
+      const edgeTop = !M(x, y - 1), edgeL = !M(x - 1, y), edgeB = !M(x, y + 1), edgeR = !M(x + 1, y);
       const n = noise(cx, cy, seed + 31);
-      let col = n > 0.8 ? PATH[3] : n < 0.12 ? mix(PATH[2], PATH[1], 0.5) : PATH[2];
+      const mott = vnoise(cx, cy, 5, seed + 35);
+      let col = n > 0.8 ? PATH[3] : n < 0.12 ? PATH[1] : mott > 0.62 && bayer(x, y) < 0.5 ? PATH[3] : PATH[2];
       if (edgeTop || edgeL) col = mix(PATH[1], MEADOW[2], 0.35);
       else if (edgeB || edgeR) col = PATH[3];
       else if (n > 0.975) col = C.stone[3];
+      else if (n > 0.95) col = C.stone[2];
       if ((edgeTop || edgeB) && noise(cx, cy, seed + 32) > 0.6) col = MEADOW[3];
       b.set(x, y, col);
     }
   for (const [x, y] of stones) {
     const sx = Math.round(x), sy = Math.round(y);
+    b.ellipse(sx + 1, sy + 1, 3.4, 2.1, [18, 30, 24], 110);
     b.ellipse(sx + 0.5, sy + 0.5, 3.2, 2.1, C.stone[1]);
     b.ellipse(sx + 0.5, sy, 2.6, 1.6, C.stone[2]);
     b.set(sx - 1, sy - 1, C.stone[3]); b.set(sx, sy - 1, C.stone[3]);
-  }
-
-  // Lichter (Laternen, Fenster) und Leben
-  for (const s of secs) {
-    for (const l of s.lights) halos.push({ x: s.rect.x + l.x, y: s.rect.y + l.y, r: l.r, rgb: [255, 196, 116], a: 0.34 });
-    const rr = rng(`bw:fx:${s.index}`);
-    for (const [x, y] of s.fx.flies) for (let k = 0; k < 3; k++) fireflies.push({ x: s.rect.x + x + int(rr, -10, 10), y: s.rect.y + y + int(rr, -6, 6), p: rr() * 7 });
-    for (let k = 0; k < 3; k++) fireflies.push({ x: s.rect.x + int(rr, 10, SW - 10), y: s.rect.y + int(rr, 14, SH - 6), p: rr() * 7 });
-    for (const [x, y] of s.fx.bees) critters.push({ x: s.rect.x + x, y: s.rect.y + y, p: rr() * 7, bee: true });
-    const wings = [[C.petal_white[3], C.petal_white[2]], [C.petal_yellow[3], C.petal_yellow[2]], [C.petal_orange[3], C.petal_orange[1]], [C.petal_blue[3], C.petal_blue[2]]];
-    const nB = s.fx.butter.length ? s.fx.butter : [[int(rr, 20, SW - 20), int(rr, 24, SH - 20)]];
-    for (const [x, y] of nB) {
-      if (rr() < 0.25 && !s.fx.butter.length) continue;
-      const w = wings[int(rr, 0, 3)];
-      critters.push({ x: s.rect.x + x, y: s.rect.y + y, p: rr() * 7, bee: false, rgb: w[0], rgb2: w[1] });
-    }
-  }
-  const { canvas, glow } = b.finish();
-  return { canvas, glow, halos, fx: { fireflies, critters }, sky: true, skySeed: 23, outside: [60, 110, 60] };
-}
-
-/** Fleck mit ausgefranstem Rand; fn(x, y, alteFarbe) → neue Farbe */
-function patch(b, cx, cy, rx, ry, seed, fn) {
-  for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++)
-    for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
-      const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
-      if (d > 1 + (noise(x >> 1, y >> 1, seed) - 0.5) * 0.7) continue;
-      const g = b.get(x, y);
-      if (g) b.set(x, y, fn(x, y, g, d));
-    }
-}
-
-function tallGrass(b, cx, cy, rx, ry, seed) {
-  patch(b, cx, cy, rx, ry, seed, (x, y, g) => {
-    const n = noise(x, Math.floor((y + (x % 3)) / 3), seed);
-    const tip = (y + (x % 3)) % 3 === 0;
-    if (n > 0.55) return tip ? mix(MEADOW[4], C.leaf[4], 0.3) : mix(MEADOW[3], MEADOW[2], 0.3);
-    if (n < 0.2) return MEADOW[0];
-    return tip ? MEADOW[2] : mix(MEADOW[1], MEADOW[0], 0.3);
-  });
-  // Samenstände
-  for (let k = 0; k < (rx * ry) / 18; k++) {
-    const x = Math.round(cx + (noise(k, 1, seed) - 0.5) * rx * 1.6), y = Math.round(cy + (noise(k, 2, seed) - 0.5) * ry * 1.6);
-    b.set(x, y, GRAIN[3]); b.set(x, y + 1, GRAIN[2]);
+    b.set(sx + 2, sy + 1, MEADOW[3]); b.set(sx - 2, sy + 1, MEADOW[4]);
   }
 }
 
-const BLOOM = [
-  [C.petal_white[4], C.petal_white[2], C.petal_yellow[3]],
-  [C.petal_yellow[4], C.petal_yellow[2], C.petal_yellow[1]],
-  [C.petal_blue[3], C.petal_blue[2], C.petal_purple[3]],
-  [C.petal_pink[3], C.petal_pink[2], C.petal_white[3]],
-];
-function blooms(b, cx, cy, rx, ry, col, seed, ox, oy) {
-  const [a, s, alt] = BLOOM[col % 4];
-  patch(b, cx, cy, rx, ry, seed, (x, y, g, d) => {
-    const n = noise(x - ox, y - oy, seed + 1);
-    const dens = 0.16 * (1 - d * 0.6);
-    if (n < dens * 0.25) return alt;
-    if (n < dens) return a;
-    if (n < dens + 0.07) return mix(g, MEADOW[3], 0.4);
-    return g;
-  });
-  // Blütenpunkte mit Schatten
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-    const g = b.get(x, y);
-    if (g && (g === a || (g[0] === a[0] && g[1] === a[1] && g[2] === a[2]))) {
-      const u = b.get(x, y + 1);
-      if (u && !(u[0] === a[0] && u[1] === a[1])) b.set(x, y + 1, s);
+/** Blumenstreifen (Lavendel, Phlox, Margeriten) mit Erde und Steinkante – vor den Bienenstöcken. */
+function flowerStrip(b, x0, y0, w, h, seed) {
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const x = x0 + i, y = y0 + j, ed = Math.min(i, w - 1 - i, j, h - 1 - j);
+      if (ed === 0 && noise(x, y, seed) < 0.55) continue;
+      const n = noise(x, y, seed + 1);
+      b.set(x, y, n > 0.82 ? C.soil[3] : n < 0.16 ? C.soil[1] : C.soil[2]);
+    }
+  const grp = [C.petal_purple, C.petal_pink, C.petal_white, C.petal_yellow, C.petal_purple];
+  for (const row of [2, h - 5]) {
+    for (let i = 2; i < w - 2; i += 3) {
+      const x = x0 + i + Math.floor(noise(i, row, seed + 2) * 2), y = y0 + row + Math.floor(noise(i, row, seed + 3) * 2);
+      const c = grp[Math.floor(vnoise(x, 0, 22, seed) * 4.99)];
+      for (let k = 0; k < 3; k++) b.set(x, y + k + 1, k === 2 ? MEADOW[0] : MEADOW[3 - (k & 1)]);
+      b.set(x - 1, y + 2, MEADOW[2]); b.set(x + 1, y + 1, MEADOW[4]);
+      b.set(x, y, c[3]); b.set(x + 1, y, c[2]); b.set(x, y - 1, c[4]); b.set(x - 1, y, c[1]);
     }
   }
-}
-
-function shade(b, cx, cy, rx, ry, k) {
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
-    for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-      if (((x + 0.5 - cx) / Math.max(rx, 0.5)) ** 2 + ((y + 0.5 - cy) / Math.max(ry, 0.5)) ** 2 > 1) continue;
-      const g = b.get(x, y);
-      if (g) b.set(x, y, mix(g, [26, 40, 34], k));
-    }
+  paintStones(b, x0 + w / 2, y0 + h, w / 2 - 2, 1, Math.max(3, Math.round(w / 6)), seed, C.stone, MEADOW);
 }
 
 function field(b, s, f, ox, oy) {

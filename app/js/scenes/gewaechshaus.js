@@ -15,17 +15,20 @@
 // Rahmenfarbe). Draußen: Rasen, Außenbeete, Regentonne, Trittsteine.
 // Große Möbel und Gefäße sind Hintergrund (liegen immer hinter den Pflanzen);
 // Teile sind nur Deko (weicht Pflanzen) – so verdeckt nie etwas eine Pflanze.
-import { PixelArt, OUTLINE, SHADE, BASE, LIGHT, HIGH, C, Buf, rgbRamp, mix, trap, text, textWidth, fin, sprite } from '../scenekit/draw.js';
+import { PixelArt, OUTLINE, SHADE, BASE, LIGHT, HIGH, C, Buf, rgbRamp, mix, trap, text, textWidth, fin, sprite, rampAt, ditherPick } from '../scenekit/draw.js';
 import { gridSequence } from '../scenekit/engine.js';
-import { rng, noise, hashString, pick } from '../scenekit/rng.js';
+import { rng, noise, hashString, pick, vnoise, bayer } from '../scenekit/rng.js';
 import { prop, propBox } from '../scenekit/props.js';
+import { tileLayer, paintBeds, paintShadow, paintStones, embedPieces, fgSlots } from '../scenekit/ground.js';
+import { coneBeam } from '../scenekit/light.js';
+import { ART, SZ2 } from './gewaechshaus_art.js';
 
 // --- Maße ------------------------------------------------------------------------
 const CW = 144, CH = 112; // Joch (Boden)
 const WALL = 68; // Höhe der Glaswand-Zone in Reihe 0 (über dem Boden)
 const KNEE = 50; // Oberkante Ziegelsockel (lokal in der Wandzone)
 const ROOF = 36;
-const PAD = { top: ROOF, left: 14, right: 14, bottom: 40 };
+const PAD = { top: ROOF, left: 28, right: 28, bottom: 72 };
 const GRID = { cw: CW, ch: CH, aspect: 1.5, start: [1, 1] };
 
 // --- eigene Rampen [outline, shade, base, light, highlight] ------------------------
@@ -149,6 +152,7 @@ const floorOff = (r) => (r === 0 ? WALL : 0); // Bodenzeile 0 im Rechteck
 export default {
   id: 'gewaechshaus',
   nofoot: true,
+  shadow: { dx: 2, dy: 0, a: 0.32, a2: 0.16, rgb: '34,20,12', min: 4, max: 10, grow: 2 },
   anchor: 'top',
   pad: PAD,
   minSections: 1,
@@ -220,13 +224,26 @@ export default {
         }
       }
     }
+    out.push(...embedPieces(scene, feetPlan));
     void cells;
     return out;
   },
 
   sprite(p) {
+    if (ART[p.kind]) return S2(p.kind, p.v || 0);
     const b = BUILD[p.kind];
     return b ? sprite(`gh|${p.kind}|${p.v || 0}`, () => b(p.v || 0)) : null;
+  },
+
+  front(scene) {
+    const out = [], rf = rng('gh:fg'), { W } = scene;
+    const s0 = scene.sections.find((q) => q.c === 0), keep = s0 ? [s0.rect.x - 12, s0.rect.x + 70] : [0, 0];
+    for (const sl of fgSlots(scene, rf, { sides: ['bottom'], n: Math.max(3, Math.round(W / 70)), w: 40, h: 34, gap: 60, depth: 0.7 })) {
+      if (sl.x > keep[0] && sl.x < keep[1]) continue;
+      out.push({ kind: pick(rf, ['fgpot', 'fgpalm', 'fgpalm']), v: Math.floor(rf() * 2), x: sl.x, y: sl.y, z: 1, flip: rf() < 0.5 });
+    }
+    for (const side of ['left', 'right']) for (const sl of fgSlots(scene, rf, { sides: [side], n: 1, w: 34, h: 20, gap: 50, depth: 0.75 })) out.push({ kind: 'fgsprig', v: Math.floor(rf() * 2), x: sl.x, y: sl.y, z: 1, flip: side === 'right' });
+    return out;
   },
 
   paint(scene) {
@@ -235,6 +252,24 @@ export default {
 };
 
 // Sitzplätze für das Rotkehlchen (lokal Boden)
+
+// --- Einbettung (v0.6) -----------------------------------------------------------------------
+
+const SOILBED = { ramp: C.gh_earth, alt: C.soil, specks: [C.soil[4], C.stone[2], C.gh_pumpkin_beige[3]], blades: C.leaf, dark: C.gh_earth[0] };
+const INBED = new Set(['bed', 'trough', 'spiral', 'tub']);
+/** Erdbett unter Pflanzen, die direkt im Beet stehen (Töpfe/Regale: keins). */
+function bedPlan(sp, rnd) {
+  if (sp.pot || !INBED.has(sp.kind)) return null;
+  return { bed: { style: SOILBED, rx: 8 + Math.floor(rnd() * 3), ry: 2.8 + rnd() * 0.6, blades: 2, mixRim: 0.6 } };
+}
+/** Fuß-Büschel vor dem Pflanzenfuß: Klee/Gras/Blümchen am Beetboden. */
+function feetPlan(sp, rnd) {
+  if (sp.pot || !INBED.has(sp.kind)) return null;
+  const feet = [{ prop: rnd() < 0.55 ? 'foot_clover' : 'foot_grass' }];
+  if (rnd() < 0.35) feet.push({ prop: 'foot_flower' });
+  return { feet };
+}
+
 const PERCH = { rundbeet: [120, 49], kuebel: [18, 32], spirale: [70, 34], pflanztisch: [12, 33], hochbeet: [92, 48] };
 const CLUTTER = ['potstack', 'sack', 'soilbox', 'crate', 'broom', 'can', 'potstack', 'seedtray'];
 const DECO = ['can', 'boots', 'barrow', 'harvest', 'flantern', 'hose', 'can', 'catsit', 'seedtray', 'boots', 'flantern'];
@@ -285,10 +320,12 @@ function paintAll(scene) {
   };
 
   // 1) draußen: Himmel (durchsichtig), Hecke am Horizont, Rasen
-  paintOutside(b, scene, horizon, inHall, halos, fireflies);
+  const yard = { maxBot: Math.max(...colBottom.values()), fenceY: Math.max(...colBottom.values()) + 58, hallX0, hallX1 };
+  paintOutside(b, scene, horizon, inHall, halos, fireflies, yard);
 
   // 2) Böden aller Joche
   scene._clutter = [];
+  scene._fx = { glints: [], flicker: [], anim: [], motes: [] };
   for (const s of scene.sections) paintFloor(b, s, scene);
   const clutter = scene._clutter;
   delete scene._clutter;
@@ -296,8 +333,9 @@ function paintAll(scene) {
   // 3) Glaswand, Giebel
   for (const s of r0) paintWall(b, s, scene, halos, beams);
 
-  // 4) Ränder: Seitenwände, Vorderkante mit Tür
+  // 4) Ränder: Seitenwände, Vorderkante mit Tür, Hof mit Gemüsegarten, Zaun und Sitzecke
   paintEdges(b, scene, cells, colBottom, halos);
+  paintYard(b, scene, cells, colBottom, yard, halos);
 
   // 5) Pflanz-Ecken (Beete, Tische, Gefäße) – in Zeilen-Reihenfolge
   const arts = [];
@@ -310,6 +348,9 @@ function paintAll(scene) {
       if (q) arts.push([q(p.pv), p.x, p.y, p.y]);
     }
   }
+  // Einbettung: Erdbetten unter den Pflanzen, Kontaktschatten unter Töpfen und Säcken
+  paintBeds(b, scene, bedPlan);
+  for (const sp of scene.spots) if (sp.pot && sp.kind !== 'hang' && sp.kind !== 'sill' && sp.kind !== 'stage' && sp.kind !== 'table') paintShadow(b, sp.x, sp.y, sp.pot === 'big' ? 11 : 9, 2.8, { dx: 2, dy: 0, t: 0.36 });
   for (const [name, x, y, v] of clutter) {
     const art = BUILD[name] ? sprite(`gh|${name}|${v}`, () => BUILD[name](v)) : prop(name, name === 'crate' ? 2 : v);
     arts.push([art, x, y, y - 0.5]);
@@ -317,19 +358,25 @@ function paintAll(scene) {
   }
   for (const s of scene.sections) { const f = floorRect(s); halos.push({ x: f.x + CW / 2, y: f.y + CH / 2, r: 80, rgb: [255, 170, 90], a: 0.08 }); }
   arts.sort((a, z) => a[3] - z[3]);
-  for (const [art, x, y] of arts) b.art(art, x, y);
+  for (const [art, x, y, , flip] of arts) b.art(art, x, y, !!flip);
 
-  // 6) Licht: Sonnenstrahlen + Staub, Lichterketten, Laternen
+  // 6) Licht: weiche Sonnenkegel durchs Glas, Staub in den Strahlen, Mondlicht nachts, Feuchtedunst
+  const mist = [], motes = [];
   for (const s of r0) {
     const x = s.rect.x, yt = s.rect.y + 2, bot = colBottom.get(s.c);
-    const len = Math.min(bot - yt, 260);
-    beams.push({ pts: [[x + 14, yt], [x + 70, yt], [x + 70 + len * 0.42, yt + len], [x + 14 + len * 0.42, yt + len]], rgb: [255, 238, 196], a: 0.11, when: 'day' });
+    const len = Math.min(bot - yt, 260), lean = len * 0.42;
+    beams.push(coneBeam({ x: x + 12, y: yt, len, w0: 26, w1: 30, lean, rgb: [255, 238, 196], a: 0.13, when: 'day', soft: 3 }));
+    beams.push(coneBeam({ x: x + 84, y: yt, len: len * 0.85, w0: 14, w1: 20, lean: lean * 0.85, rgb: [255, 240, 204], a: 0.1, when: 'day', soft: 3 }));
+    beams.push(coneBeam({ x: x + 40, y: yt, len: len * 0.9, w0: 30, w1: 34, lean: lean * 0.9, rgb: [150, 172, 226], a: 0.09, when: 'night', soft: 3 }));
     const rd = rng(`gh:dust:${s.c}`);
-    for (let k = 0; k < 18; k++) {
-      const t = rd(), u = rd();
-      const yy = yt + 30 + t * (len - 40), xx = x + 18 + u * 48 + (yy - yt) * 0.42;
-      b.set(xx, yy, [255, 246, 214], 110);
+    for (let k = 0; k < 11; k++) {
+      const t = rd(), u = rd(), yy = yt + 24 + t * (len - 34), xx = x + 14 + u * 50 + (yy - yt) * 0.42;
+      motes.push({ x: xx, y: yy, p: rd() * 6.28 });
     }
+  }
+  for (const s of scene.sections) {
+    const f = floorRect(s);
+    mist.push({ x: f.x + CW / 2, y: f.y + 22, rx: 86, ry: 22, rgb: [226, 240, 232], a: 0.09, aNight: 0.03 });
   }
   for (const s of scene.sections) {
     if (scene.sections.length > 1 && s.r > 0 && s.r % 2 === 0) continue;
@@ -343,47 +390,55 @@ function paintAll(scene) {
 
   const { canvas, glow } = b.finish();
   const indoor = scene.sections.map((s) => ({ x: s.rect.x, y: s.rect.y, w: CW, h: s.rect.h }));
-  return { canvas, glow, halos, beams, indoor, indoorWarm: [216, 176, 136], sky: true, skySeed: 5, outside: [52, 76, 44], fx: { fireflies, critters } };
+  const F2 = scene._fx;
+  delete scene._fx;
+  for (const [x, y] of clutter.filter((q) => q[0] === 'flantern').map((q) => [q[1], q[2]])) F2.flicker.push({ x, y: y - 6, r: 22, rgb: [255, 196, 110], a: 0.14, p: x * 0.13 });
+  const edges = [
+    { side: 'top', size: 30, rgb: [214, 232, 236], a: 0.2, aNight: 0.1 },
+    { side: 'left', size: 20, rgb: [10, 22, 14], a: 0.2, aNight: 0.24 },
+    { side: 'right', size: 20, rgb: [10, 22, 14], a: 0.2, aNight: 0.24 },
+    { side: 'bottom', size: 26, rgb: [10, 22, 14], a: 0.26, aNight: 0.28 },
+  ];
+  return {
+    canvas, glow, halos, beams, mist, edges, indoor, indoorWarm: [216, 176, 136], sky: true, skySeed: 5, outside: [52, 76, 44],
+    fx: { fireflies, critters, glints: F2.glints, motes: [...motes, ...F2.motes], flicker: F2.flicker, anim: F2.anim },
+  };
 }
 
 // --- draußen ------------------------------------------------------------------------
 
-function paintOutside(b, scene, horizon, inHall, halos, fireflies) {
+function paintOutside(b, scene, horizon, inHall, halos, fireflies, yard) {
   const { W, H, ox, oy } = scene;
   const L = R.lawn, HG = R.hedge;
-  // Hecke und Büsche hinter dem Glashaus (nur sichtbar neben dem Haus und durchs Glas)
+  // Hecke und Büsche hinter dem Glashaus (nur sichtbar neben dem Haus und durchs Glas), dunstig
   const hedgeTop = (x) => horizon - 14 + Math.round(Math.sin((x - ox) / 9) * 2 + Math.sin((x - ox) / 23 + 1) * 3);
   for (let x = 0; x < W; x++) {
     const t = hedgeTop(x);
     for (let y = Math.max(0, t); y < horizon; y++) {
       const n = noise((x - ox) >> 1, (y - oy) >> 1, 71);
-      b.set(x, y, y === t ? HG[3] : n > 0.78 ? HG[3] : n < 0.18 ? HG[1] : HG[2]);
+      const sh = vnoise(x - ox, y - oy, 7, 75);
+      b.set(x, y, y === t ? HG[3] : n > 0.78 ? HG[3] : n < 0.18 || (sh < 0.3 && y > t + 3 && bayer(x, y) < 0.5) ? HG[1] : HG[2]);
     }
     // ferne Baumkronen
     const tt = horizon - 26 + Math.round(Math.sin((x - ox) / 17 + 2) * 6 + Math.sin((x - ox) / 7) * 2);
     for (let y = Math.max(0, tt); y < t; y++) b.set(x, y, noise((x - ox) >> 1, (y - oy) >> 1, 73) > 0.7 ? mix(HG[2], [120, 150, 170], 0.35) : mix(HG[1], [120, 150, 170], 0.35));
   }
-  // Rasen
-  for (let y = horizon; y < H; y++)
+  // Rasen (kachelweise gecacht), Horizontlinie
+  blitRect(lawnLayer, b, ox, oy, 0, horizon, W, H - horizon);
+  for (let x = 0; x < W; x++) b.set(x, horizon, L[1]);
+  for (let x = 0; x < W; x++) if (bayer(x, 0) < 0.5) b.set(x, horizon + 1, mix(L[1], L[2], 0.5));
+  // Wiese hinter dem Zaun: höheres, wilderes Gras mit Wildblumen
+  const fy = yard.fenceY;
+  for (let y = fy + 2; y < H; y++)
     for (let x = 0; x < W; x++) {
-      const cx = x - ox, cy = y - oy;
-      const n = noise(cx, cy, 77), n2 = noise(cx >> 3, cy >> 2, 79);
-      let col = n2 > 0.6 ? mix(L[2], L[3], 0.6) : L[2];
-      if (n > 0.93) col = mix(L[3], L[4], 0.5);
-      else if (n < 0.07) col = mix(L[1], L[2], 0.5);
-      if (y === horizon) col = L[1];
-      b.set(x, y, col);
+      const cx = x - ox, cy = y - oy, m = vnoise(cx, cy, 11, 431), n = noise(cx, cy, 433);
+      if (m > 0.55 && bayer(x, y) < (m - 0.55) * 1.6) b.mixAt(x, y, [30, 74, 40], 0.3);
+      if (n > 0.93) { b.set(x, y, L[3]); b.set(x, y - 1, n > 0.965 ? L[4] : L[3]); if (n > 0.975) b.set(x + (n > 0.987 ? 1 : -1), y - 2, L[4]); }
+      else if (n < 0.012 && m > 0.45) b.set(x, y, [C.petal_red[2], C.petal_blue[3], C.petal_white[3], C.petal_yellow[3], C.petal_pink[3]][Math.floor(noise(cx, cy, 437) * 5)]);
     }
-  // Blümchen und Klee im Rasen
-  for (let y = horizon + 2; y < H; y += 3)
-    for (let x = 0; x < W; x += 3) {
-      const n = noise((x - ox) / 3 | 0, (y - oy) / 3 | 0, 83);
-      if (n > 0.965 && !inHall(x, y, 4)) {
-        const col = n > 0.985 ? C.petal_white[3] : n > 0.975 ? C.petal_yellow[3] : C.petal_pink[3];
-        b.set(x, y, col); b.set(x + 1, y + 1, L[1]);
-      }
-    }
-  // Außenbeete und Kleinkram in freien Rasenflächen (Kacheln in Inhaltskoordinaten)
+  const rf2 = rng(`gh:meadowff:${W}:${H}`);
+  for (let k = 0, n = Math.min(14, Math.round((W * (H - fy)) / 5000) + 3); k < n; k++) fireflies.push({ x: 6 + Math.floor(rf2() * (W - 12)), y: fy + 4 + Math.floor(rf2() * Math.max(4, H - fy - 8)), p: rf2() * 6.28 });
+  // Außenbeete und Kleinkram in freien Rasenflächen neben dem Haus (Kacheln in Inhaltskoordinaten)
   const TW = 52, TH = 44;
   for (let ty = Math.floor((horizon - oy) / TH); ty * TH + oy < H; ty++)
     for (let tx = Math.floor(-ox / TW) - 1; tx * TW + ox < W; tx++) {
@@ -392,13 +447,26 @@ function paintOutside(b, scene, horizon, inHall, halos, fireflies) {
       const k = rr();
       const x = x0 + 8 + Math.floor(rr() * (TW - 16)), y = y0 + 14 + Math.floor(rr() * (TH - 18));
       let art = null, w = 0, h = 0, ay = 0;
-      if (k < 0.3) { art = outBed(Math.floor(rr() * 3)); w = 30; h = 16; ay = 15; }
-      else if (k < 0.45) { art = bushArt(Math.floor(rr() * 2)); w = 24; h = 16; ay = 15; }
-      else if (k < 0.62) { art = flowerClump(Math.floor(rr() * 3)); w = 14; h = 10; ay = 9; }
-      else if (k < 0.72) { art = stones(); w = 18; h = 8; ay = 7; }
+      if (y > fy + 10) { // Wiese hinter dem Zaun: Blumeninseln, Büsche, Steine
+        if (k < 0.3) { art = S1('flowers', Math.floor(rr() * 3)); w = 14; h = 10; ay = 9; }
+        else if (k < 0.52) { art = S1('bush', Math.floor(rr() * 2)); w = 24; h = 16; ay = 15; }
+        else if (k < 0.6) { art = S1('stones'); w = 18; h = 8; ay = 7; }
+        else if (k < 0.66) { art = S2('tepee', 1); w = 20; h = 40; ay = 40; }
+      } else if (k < 0.2) { art = S1('outbed', Math.floor(rr() * 3)); w = 30; h = 16; ay = 15; }
+      else if (k < 0.32) { art = S1('bush', Math.floor(rr() * 2)); w = 24; h = 16; ay = 15; }
+      else if (k < 0.46) { art = S1('flowers', Math.floor(rr() * 3)); w = 14; h = 10; ay = 9; }
+      else if (k < 0.53) { art = S1('stones'); w = 18; h = 8; ay = 7; }
+      else if (k < 0.59) { art = S2('tepee', Math.floor(rr() * 2)); w = 20; h = 40; ay = 40; }
+      else if (k < 0.64) { art = S2('compost'); w = 24; h = 14; ay = 14; }
+      else if (k < 0.68) { art = S2('scarecrow'); w = 18; h = 32; ay = 32; }
+      else if (k < 0.73) { art = S2('coldframe'); w = 34; h = 16; ay = 15; }
       if (!art) continue;
       if (y - ay < horizon + 4 || x - w / 2 < 2 || x + w / 2 > W - 2 || y > H - 2) continue;
       if (inHall(x - w / 2, y - ay, 6) || inHall(x + w / 2, y - ay, 6) || inHall(x - w / 2, y, 6) || inHall(x + w / 2, y, 6)) continue;
+      // Hof des Hauses (Gemüsegarten, Zaun) bleibt frei
+      const inYardX = x + w / 2 > yard.hallX0 - 8 && x - w / 2 < yard.hallX1 + 8;
+      if (inYardX && y > horizon && (y < fy + 14)) continue;
+      paintShadow(b, x, y, w * 0.4, 2.2, { dx: 2, dy: 0, t: 0.3 });
       b.art(art, x, y);
       if (rr() < 0.3) fireflies.push({ x, y: y - ay - 4, p: rr() * 6.28 });
     }
@@ -407,42 +475,127 @@ function paintOutside(b, scene, horizon, inHall, halos, fireflies) {
 
 // --- Böden -------------------------------------------------------------------------
 
+// --- Boden- und Rasenkacheln (Inhaltskoordinaten, gecacht) ------------------------------
+
+const WOODP = rgbRamp(['#5a4028', '#8a6a46', '#b08c60', '#c8a878', '#e0c898']); // helle, gealterte Eiche
+const EARTH = rgbRamp(['#4a3624', '#6e5238', '#8c6a48', '#a88660', '#c4a47c']); // festgetretener Erdweg
+const DIRT = [26, 16, 10];
+
+/** Farbe des Bodens im Joch-Stil (0 Dielen, 1 Terrakotta-Fliesen, 2 Ziegel) an Inhaltspixel (cx, cy). */
+function floorPx(cx, cy, style) {
+  const ly = ((cy % CH) + CH) % CH;
+  const G = R.gravel;
+  // Erdweg an der Vorderkante (Dielen, Ziegel): Kantbrett, dann festgetretene Erde mit Rillen und Kieseln
+  const edge = CH - 19 + Math.round((vnoise(cx, 7, 9, 311) - 0.5) * 4);
+  if (style !== 1 && ly >= edge - 2) {
+    const d = ly - edge;
+    if (d === -2) return WOODP[4];
+    if (d === -1) return WOODP[2];
+    if (d === 0) return WOODP[0];
+    const t = 1.5 + vnoise(cx, cy, 10, 313) * 1.3 + (vnoise(cx, cy * 5, 36, 315) > 0.72 ? -0.55 : 0);
+    const k = Math.floor(t);
+    let col = ditherPick(EARTH[k], EARTH[Math.min(4, k + 1)], t - k, cx, cy);
+    const n = noise(cx, cy, 317);
+    if (n > 0.968) col = C.stone[n > 0.985 ? 3 : 2];
+    else if (n < 0.03) col = EARTH[0];
+    else if (d < 5 && n > 0.93) col = C.wa_moos[2];
+    if (d === 1) col = mix(col, DIRT, 0.4);
+    else if (d === 2) col = mix(col, DIRT, 0.18);
+    return col;
+  }
+  let col;
+  if (style === 0) {
+    const row = Math.floor(cy / 6), ry = ((cy % 6) + 6) % 6;
+    const off = Math.floor(noise(row, 0, 301) * 46);
+    const k = Math.floor((cx + off) / 46), sx = (((cx + off) % 46) + 46) % 46;
+    const t = 1.55 + noise(k, row, 303) * 1.45 + (vnoise(cx, cy, 26, 305) - 0.5) * 0.9;
+    const kk = Math.floor(t);
+    col = ditherPick(WOODP[kk], WOODP[Math.min(4, kk + 1)], t - kk, cx, cy);
+    const g = noise(cx >> 2, cy, 307);
+    if (g > 0.87) col = mix(col, WOODP[3], 0.5);
+    else if (g < 0.1) col = mix(col, WOODP[1], 0.5);
+    if (ry === 5) col = mix(col, WOODP[0], 0.62);
+    else if (ry === 0) col = mix(col, WOODP[4], 0.28);
+    if (sx === 0) col = mix(col, WOODP[0], 0.6);
+    else if ((sx === 3 || sx === 42) && ry === 2) col = WOODP[1];
+    const m = vnoise(cx, cy, 18, 309);
+    if (m > 0.74 && ry === 5) col = mix(col, C.wa_moos[2], 0.5);
+    else if (m < 0.22 && noise(cx, cy, 319) > 0.5) col = mix(col, DIRT, 0.12);
+  } else if (style === 1) {
+    const lx = cx - (Math.floor(cy / 10) % 2) * 6, tx = Math.floor(lx / 12), ty = Math.floor(cy / 10);
+    const tn = noise(tx, ty, 17), T = R.tile;
+    const base = mix(T[3], C.gh_pumpkin_beige[2], 0.3 + (vnoise(cx, cy, 30, 21) - 0.5) * 0.5);
+    col = tn > 0.7 ? mix(base, T[2], 0.3) : tn > 0.35 ? base : mix(base, C.gh_pumpkin_beige[3], 0.35);
+    const gx = ((lx % 12) + 12) % 12, gy = ((cy % 10) + 10) % 10;
+    if (gx === 11 || gy === 9) col = mix(T[2], G[1], 0.5);
+    else if (gx === 0 || gy === 0) col = mix(col, T[4], 0.25);
+    else if (noise(cx, cy, 19) > 0.965) col = mix(base, T[4], 0.5);
+    else if (noise(cx, cy, 23) < 0.03) col = mix(col, T[1], 0.5);
+    const m = vnoise(cx, cy, 14, 29);
+    if (m > 0.76 && (gx === 11 || gy === 9)) col = C.wa_moos[2];
+  } else {
+    const row = Math.floor(cy / 4), off = row % 2 ? 4 : 0;
+    const bx = Math.floor((cx + off) / 8), bn = noise(bx, row, 23), B = R.brick;
+    col = bn > 0.7 ? mix(B[3], B[2], 0.5) : bn > 0.3 ? mix(B[2], G[2], 0.25) : mix(B[2], B[1], 0.3);
+    col = mix(col, B[1], Math.max(0, vnoise(cx, cy, 24, 25) - 0.55) * 0.9);
+    if (((cy % 4) + 4) % 4 === 3 || (((cx + off) % 8) + 8) % 8 === 0) col = mix(G[1], B[1], 0.4);
+    else if (noise(cx, cy, 27) > 0.97) col = B[4];
+    if (vnoise(cx, cy, 12, 31) > 0.78 && ((cy % 4) + 4) % 4 === 3) col = C.wa_moos[2];
+  }
+  return col;
+}
+
+const FT = 64;
+const floorLayer = tileLayer(FT, (tx, ty, d, S) => {
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const cx = tx * S + i, cy = ty * S + j;
+    const c = Math.floor(cx / CW), style = ((c % 3) + 3) % 3;
+    const col = floorPx(cx, cy, style), o = (j * S + i) * 4;
+    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+  }
+}, { max: 600 });
+
+/** Rasen: Tonflächen aus Rampenwechsel mit Dithering, Halme, Klee, Blümchen (Inhaltskoordinaten). */
+const LAWN_FLOWERS = [C.petal_white[3], C.petal_yellow[3], C.petal_pink[3], C.petal_white[4]];
+const lawnLayer = tileLayer(FT, (tx, ty, d, S) => {
+  const L = R.lawn;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const cx = tx * S + i, cy = ty * S + j;
+    const t = 1.75 + (vnoise(cx, cy, 26, 401) - 0.5) * 1.5 + (vnoise(cx, cy, 8, 403) - 0.5) * 0.55 + (((cx + cy) >> 5) % 2 ? 0.12 : 0);
+    const k = Math.max(0, Math.min(3, Math.floor(t)));
+    let col = ditherPick(L[k], L[k + 1], Math.max(0, Math.min(1, t - k)), cx, cy);
+    const n = noise(cx, cy, 405);
+    if (n > 0.965) col = L[4];
+    else if (n < 0.035) col = L[1];
+    else if (noise(cx >> 1, cy, 407) > 0.975) col = L[3];
+    else if (noise(cx >> 1, (cy - 1) >> 0, 407) > 0.975) col = L[1];
+    const fx = Math.floor(cx / 3), fy = Math.floor(cy / 3);
+    if (noise(fx, fy, 409) > 0.985 && ((cx % 3) + 3) % 3 === 1 && ((cy % 3) + 3) % 3 === 1) col = LAWN_FLOWERS[Math.floor(noise(fx, fy, 411) * 4)];
+    else if (noise(fx, fy, 409) > 0.985 && ((cx % 3) + 3) % 3 === 1 && ((cy % 3) + 3) % 3 === 2) col = L[1];
+    const o = (j * S + i) * 4;
+    d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+  }
+}, { max: 600 });
+
+/** Rechteck (Welt) aus einem Kachel-Boden in den Buf kopieren. */
+function blitRect(layer, b, ox, oy, x, y, w, h) {
+  const { W, H } = b, bd = b.d, S = FT;
+  const xa = Math.max(0, x), xb = Math.min(W, x + w), ya = Math.max(0, y), yb = Math.min(H, y + h);
+  for (let py = ya; py < yb; py++) {
+    const cy = py - oy, ty = Math.floor(cy / S), j = cy - ty * S;
+    for (let px = xa; px < xb;) {
+      const cx = px - ox, tx = Math.floor(cx / S), i = cx - tx * S;
+      const n = Math.min(xb - px, S - i), t = layer.get(tx, ty), so = (j * S + i) * 4;
+      bd.set(t.subarray(so, so + n * 4), (py * W + px) * 4);
+      px += n;
+    }
+  }
+}
+
 function paintFloor(b, s, scene) {
   const f = floorRect(s);
   const ox = scene.ox, oy = scene.oy;
-  const style = s.c % 3; // 0 Kies, 1 Terrakotta-Fliesen (Anbau), 2 Ziegelpflaster
-  const G = R.gravel;
-  for (let y = f.y; y < f.y + f.h; y++)
-    for (let x = f.x; x < f.x + f.w; x++) {
-      const cx = x - ox, cy = y - oy;
-      let col;
-      if (style === 0) {
-        const n = noise(cx, cy, 11), n2 = noise(cx >> 2, cy >> 2, 13);
-        col = n2 > 0.7 ? mix(G[2], G[3], 0.35) : G[2];
-        if (n > 0.94) col = mix(G[3], G[4], 0.4);
-        else if (n < 0.05) col = mix(G[1], G[2], 0.4);
-        else if (n < 0.12) col = mix(G[1], G[2], 0.7);
-      } else if (style === 1) {
-        const lx = cx - (Math.floor(cy / 10) % 2) * 6, tx = Math.floor(lx / 12), ty = Math.floor(cy / 10);
-        const tn = noise(tx, ty, 17);
-        const T = R.tile;
-        const base = mix(T[3], C.gh_pumpkin_beige[2], 0.3);
-        col = tn > 0.66 ? mix(base, T[2], 0.25) : tn > 0.33 ? base : mix(base, C.gh_pumpkin_beige[3], 0.3);
-        if (((lx % 12) + 12) % 12 === 11 || cy % 10 === 9) col = mix(T[2], G[1], 0.45);
-        else if (noise(cx, cy, 19) > 0.96) col = mix(base, T[4], 0.5);
-      } else {
-        const row = Math.floor(cy / 4), off = row % 2 ? 4 : 0;
-        const bx = Math.floor((cx + off) / 8);
-        const bn = noise(bx, row, 23);
-        const B = R.brick;
-        col = bn > 0.7 ? mix(B[3], B[2], 0.5) : bn > 0.3 ? mix(B[2], G[2], 0.25) : mix(B[2], B[1], 0.3);
-        if (cy % 4 === 3 || (cx + off) % 8 === 0) col = mix(G[1], B[1], 0.4);
-      }
-      // Moos in Ritzen/Ecken
-      const m = noise(cx >> 4, cy >> 3, 29) * 0.7 + noise(cx >> 1, cy >> 1, 31) * 0.3;
-      if (m > 0.72) col = mix(col, C.wa_moos[m > 0.78 ? 3 : 2], m > 0.78 ? 0.42 : 0.22);
-      b.set(x, y, col);
-    }
+  blitRect(floorLayer, b, ox, oy, f.x, f.y, f.w, f.h);
   // Trittsteine an der Vorderkante des Jochs: geschwungen, mit Lücken
   const rp = rng(`gh:path:${s.c}:${s.r}`);
   const ph = rp() * 6.28, amp = 1 + rp() * 3, gapAt = rp() < 0.6 ? Math.floor(rp() * 8) : -1;
@@ -574,6 +727,19 @@ function paintWall(b, s, scene, halos, beams) {
     b.set(x, y, [236, 246, 250], 120);
     if (rd() < 0.25) { b.set(x, y + 1, [236, 246, 250], 70); b.set(x, y + 2, [236, 246, 250], 40); }
   }
+  // Lichtreflexe (breite Diagonalen über das ganze Glas), Kondenswasser-Rinnsale, Glitzertropfen
+  for (let y = glassTop; y < y0 + KNEE - 1; y++) for (let x = x0 + 1; x < x0 + CW - 1; x++) {
+    if (roofY(x) > y) continue;
+    const k = (x + y * 2 + 999 + s.c * 17) % 61;
+    if (k < 4) b.set(x, y, [255, 255, 255], k < 2 ? 26 : 14);
+  }
+  const rv = rng(`gh:rivulet:${s.c}`);
+  for (let k = 0; k < 8; k++) {
+    const x = x0 + 4 + Math.floor(rv() * (CW - 8)), len = 6 + Math.floor(rv() * 12);
+    for (let j = 0; j < len; j++) b.set(x, y0 + KNEE - 2 - j, [236, 246, 250], Math.max(20, 80 - j * 5));
+    b.set(x, y0 + KNEE - 2 - len, [250, 254, 255], 150);
+    if (k < 3) scene._fx.glints.push({ x, y: y0 + KNEE - 2 - len, p: rv() * 6.28, rgb: [240, 250, 255] });
+  }
   // Ziegelsockel mit Abdeckung
   for (let y = y0 + KNEE; y < y0 + WALL; y++) for (let x = x0; x < x0 + CW; x++) {
     const row = y - y0 - KNEE, off = Math.floor(row / 4) % 2 ? 4 : 0;
@@ -656,18 +822,13 @@ function paintEdges(b, scene, cells, colBottom, halos) {
         const e = y === my || y === my + 7 || x === dx0 + 3 || x === dx1 - 4;
         b.set(x, y, e ? R.wicker[1] : (x + y) % 3 ? R.wicker[2] : R.wicker[3]);
       }
-      b.art(BUILD.boots(1), dx1 + 8, bot + 14);
-      b.art(lampPost(), dx0 - 14, bot + 34);
-      halos.push({ x: dx0 - 14, y: bot + 6, r: 30, rgb: [255, 200, 120], a: 0.4 });
-      // Trittsteine vom Eingang weg
+      b.art(sprite('gh|boots|1', () => BUILD.boots(1)), dx1 + 8, bot + 14);
+      b.art(lampPost(), dx1 + 20, bot + 34);
+      halos.push({ x: dx1 + 20, y: bot + 6, r: 30, rgb: [255, 200, 120], a: 0.4 });
+      scene._fx.flicker.push({ x: dx1 + 20, y: bot + 6, r: 26, rgb: [255, 196, 110], a: 0.14, p: 2.1 });
+      // Trittsteine vom Eingang bis hinaus zum Gartentor und weiter in die Wiese
       const rp = rng('gh:frontpath');
-      for (let k = 0; k < 6; k++) stepStone(b, (dx0 + dx1) / 2 + Math.round((rp() - 0.5) * 8), bot + 22 + k * 11, 5 + rp() * 2, 3, rp);
-    } else {
-      const rr = rng(`gh:front:${c}`);
-      const k = rr();
-      const x = s.rect.x + 20 + Math.floor(rr() * (CW - 40));
-      if (k < 0.5) b.art(outBed(c % 3), x, bot + 30);
-      else b.art(flowerClump(c % 3), x, bot + 24);
+      for (let k = 0; k < 10 && bot + 22 + k * 11 < scene.H - 2; k++) stepStone(b, (dx0 + dx1) / 2 + Math.round((rp() - 0.5) * 8), bot + 22 + k * 11, 5 + rp() * 2, 3, rp);
     }
     // Regentonne an der rechten Ecke der letzten Spalte, Fallrohr
     if (c === Math.max(...colBottom.keys())) {
@@ -700,6 +861,92 @@ function paintEdges(b, scene, cells, colBottom, halos) {
   }
 }
 
+
+// --- Hof: Gemüsegarten, Gartenzaun, Sitzecke mit Tee --------------------------------------
+
+function paintFence(b, x0, x1, y, gx0, gx1) {
+  const F = R.frameW;
+  for (let x = x0; x < x1; x++) {
+    if (x >= gx0 && x < gx1) continue;
+    const ph = (((x - x0) % 4) + 4) % 4, idx = Math.floor((x - x0) / 4);
+    // Schatten auf dem Rasen, Querriegel (auch zwischen den Latten sichtbar)
+    b.set(x + 1, y + 1, [14, 26, 16], 110); b.set(x + 2, y + 2, [14, 26, 16], 50);
+    b.set(x, y - 8, F[1]); b.set(x, y - 3, F[1]);
+    if (ph === 3) { b.set(x, y - 7, F[0]); b.set(x, y - 2, F[0]); continue; }
+    const top = y - 11 + (noise(idx, 0, 451) > 0.72 ? 1 : 0);
+    for (let yy = top; yy < y; yy++) b.set(x, yy, ph === 0 ? F[3] : ph === 1 ? F[2] : F[1]);
+    if (ph === 1) b.set(x, top - 1, F[3]);
+    if (ph === 0) b.set(x, top, F[4]);
+    if (noise(x, 0, 453) > 0.8) b.set(x, y - 1, C.wa_moos[2]);
+  }
+  for (let x = x0 + 2; x < x1; x += 24) {
+    if ((x >= gx0 - 3 && x < gx1 + 3 && x < gx0) || (x > gx1 - 4 && x < gx1 + 3)) continue;
+    for (let yy = y - 13; yy < y; yy++) { b.set(x, yy, F[3]); b.set(x + 1, yy, F[2]); b.set(x + 2, yy, F[1]); }
+    b.hline(x - 1, x + 3, y - 14, F[4]); b.hline(x - 1, x + 3, y - 15, F[2]);
+  }
+  for (const gx of [gx0 - 3, gx1]) {
+    for (let yy = y - 14; yy < y; yy++) { b.set(gx, yy, F[3]); b.set(gx + 1, yy, F[2]); b.set(gx + 2, yy, F[1]); }
+    b.hline(gx - 1, gx + 3, y - 15, F[4]); b.hline(gx - 1, gx + 3, y - 16, F[2]);
+  }
+}
+
+function paintYard(b, scene, cells, colBottom, yard, halos) {
+  const { W } = scene, fx = scene._fx, fy = yard.fenceY;
+  const colX = (c) => [...cells.values()].find((q) => q.c === c).rect.x;
+  const s0 = colX(0), bot0 = colBottom.get(0);
+  const doorX = s0 + 72;
+  // Gemüsegarten: Reihen im Hof je Spalte (Beete, Rankhilfen, Kaltbeet, Komposter, Vogelscheuche …)
+  const kinds = [['outbed', 0], ['outbed', 1], ['outbed', 2], ['tepee', 0], ['coldframe', 0], ['compost', 0], ['scarecrow', 0], ['flowers', 0], ['flowers', 1], ['flowers', 2]];
+  const wts = [3.4, 3.4, 3.4, 1.4, 1.5, 1, 1, 1.6, 1.6, 1.6];
+  const wsum = wts.reduce((a, z) => a + z, 0);
+  for (const c of [...colBottom.keys()].sort((a, z) => a - z)) {
+    const bot = colBottom.get(c), x0 = colX(c);
+    for (let row = 0, yb = bot + 38; yb <= fy - 4; row++, yb += 25) {
+      const rr = rng(`gh:yard:${c}:${row}`);
+      for (let k = 0; k < 3; k++) {
+        const cx = x0 + 24 + k * 48 + Math.round((rr() - 0.5) * 10);
+        let u = rr() * wsum, idx = 0;
+        while (idx < wts.length - 1 && u > wts[idx]) u -= wts[idx++];
+        if (c === 0 && (k === 1 || (row === 0 && k !== 1))) continue; // Sitzecke, Weg, Laterne
+
+        const [name, v] = kinds[idx];
+        const art = ART[name] ? S2(name, v) : S1(name, v);
+        const yy = yb + Math.round((rr() - 0.5) * 3);
+        paintShadow(b, cx, yy, name === 'outbed' ? 14 : 9, 2.4, { dx: 2, dy: 0, t: 0.28 });
+        b.art(art, cx, yy);
+      }
+    }
+  }
+  // Sitzecke vor der Tür: Teppich, Bistrotisch mit Tee, Hocker, Katze im Körbchen
+  {
+    const tx = s0 + 30, ty = bot0 + 36;
+    const cy = ty - 2;
+    b.ellipse(tx + 1, cy + 1, 19, 6, C.dark[2], 70);
+    b.ellipse(tx, cy, 18, 5.4, R.glazeB[1]);
+    b.ellipse(tx, cy, 16, 4.4, R.glazeC[2]);
+    b.ellipse(tx, cy, 13, 3.4, R.glazeB[2]);
+    b.ellipse(tx, cy, 10, 2.4, R.glazeC[3]);
+    for (let x = tx - 18; x <= tx + 18; x += 3) { b.set(x, cy + 6, R.glazeC[3]); b.set(x - 1, cy - 6, R.glazeC[2]); }
+    b.art(S2('stool', 1), s0 + 12, bot0 + 38);
+    b.art(S2('teatable'), tx, ty);
+    b.art(S2('stool', 0), s0 + 49, bot0 + 38);
+    b.art(S2('catbed'), tx, bot0 + 43);
+    halos.push({ x: tx, y: ty - 20, r: 34, rgb: [255, 200, 120], a: 0.3 });
+    fx.flicker.push({ x: tx, y: ty - 20, r: 26, rgb: [255, 190, 100], a: 0.22, p: 0.7 });
+    fx.anim.push({ x: tx, y: bot0 + 41, frames: [0, 1, 2].map((v) => S2('catsleep', v)), seq: [0, 0, 1, 1, 0, 0, 1, 1, 0, 2, 0, 0, 1, 1], fps: 1.1, p: 0.2, when: 'always' });
+  }
+  // Gartenzaun mit Tor, Spatzen darauf
+  paintFence(b, 0, W, fy, doorX - 12, doorX + 12);
+  const ps = rng('gh:sparrows');
+  for (let k = 0; k < 2; k++) {
+    const sx = 2 + 24 * (1 + Math.floor(ps() * Math.max(1, Math.floor((W - 30) / 24)))) + 1 + (k ? 7 : 0);
+    if (Math.abs(sx - doorX) < 20) continue;
+    fx.anim.push({ x: sx, y: fy - 11, frames: [0, 1, 2].map((v) => S2('sparrow', v)), seq: k ? [0, 0, 0, 2, 2, 0, 1, 1, 0, 0, 0, 0] : [0, 0, 1, 1, 0, 0, 0, 2, 0, 0], fps: 1.2, p: 0.15 + k * 0.4, when: 'day' });
+  }
+  // Wildblumen-Tupfer am Zaunfuß
+  for (let x = 4; x < W - 4; x += 5) if (noise(x, fy, 457) > 0.55 && Math.abs(x - doorX) > 14) { b.set(x, fy + 1, C.leaf[3]); b.set(x, fy, [C.petal_white[3], C.petal_yellow[3], C.petal_pink[3], C.petal_blue[3]][Math.floor(noise(x, fy, 459) * 4)]); }
+}
+
 // --- Pflanz-Ecken (Hintergrund) --------------------------------------------------------
 
 function paintCorner(b, s, arts, scene) {
@@ -714,16 +961,29 @@ function paintCorner(b, s, arts, scene) {
       const st = ['wood', 'wicker', 'brick', 'stone'];
       const a = st[seed % 4], c = st[(seed >> 3) % 4 === seed % 4 ? (seed % 4 + 1) % 4 : (seed >> 3) % 4];
       const [ax0, ax1] = MX(8, 86);
-      raisedBed(b, ax0, Y(20), ax1, Y(42), 9, a, seed);
+      raisedBed(b, ax0, Y(20), ax1, Y(42), 9, a, seed, scene._fx);
       const [bx0, bx1] = MX(96, 138);
-      raisedBed(b, bx0, Y(46), bx1, Y(70), 8, c, seed + 7);
-      // Erdsack und Schaufel neben dem Beet
-      arts.push([prop('soilbox', seed % 2), M(100), Y(36), Y(36)]);
+      raisedBed(b, bx0, Y(46), bx1, Y(70), 8, c, seed + 7, scene._fx);
+      // Rankhilfe (Schnurgitter) hinter dem linken Beet
+      stringTrellis(b, ax0 + 8, ax0 + 44, Y(20), 24, seed);
+      // Wasserfass mit Hahn, Gießkanne und Schlauch zur Tropfbewässerung
+      const fl = !s.mirror, bxp = M(116), byp = Y(38), tapX = bxp + (fl ? -9 : 9);
+      arts.push([S2('waterbarrel'), bxp, byp, byp, fl]);
+      arts.push([prop('can', seed % 3), M(130), Y(40), Y(40)]);
+      const hx1 = s.mirror ? ax0 - 2 : ax1 + 2;
+      hose(b, tapX, Y(34), hx1, Y(33));
+      scene._fx.glints.push({ x: tapX, y: Y(35), p: 1.3, rgb: [180, 222, 250] });
+      arts.push([prop('soilbox', seed % 2), M(100), Y(20), Y(20)]);
       break;
     }
     case 'pflanztisch': {
       const [tx0, tx1] = MX(6, 76);
       pottingTable(b, tx0, Y(36), tx1, s.mirror, rr);
+      // Werkbank: Anzuchtschalen mit Keimlingen, Topfstapel; Werkzeugeimer daneben
+      arts.push([sprite('gh|seedtray|0', () => BUILD.seedtray(0)), M(35), Y(34), Y(34) + 0.2]);
+      arts.push([prop('potstack', seed % 3), M(48), Y(34), Y(34) + 0.3]);
+      arts.push([S2('toolbucket'), M(88), Y(34), Y(34)]);
+      arts.push([prop('can', 1), M(104), Y(30), Y(30)]);
       break;
     }
     case 'spirale':
@@ -739,6 +999,8 @@ function paintCorner(b, s, arts, scene) {
     case 'rundbeet': {
       roundBed(b, M(64), Y(60), 52, 25, seed);
       birdbath(b, M(126), Y(62));
+      arts.push([S2('tepee', seed % 2), M(94), Y(47), Y(47)]);
+      arts.push([S2('tepee', (seed + 1) % 2), M(36), Y(44), Y(44)]);
       break;
     }
   }
@@ -779,20 +1041,60 @@ function paintWallCorner(b, s, arts, halos, scene) {
 
 // --- Bausteine (Buf) ------------------------------------------------------------------
 
-/** Erde mit Rauschen und Furchen. */
+/** Gartenschlauch von (x0,y0) nach (x1,y1) mit leichtem Durchhang, Kupplung am Ende. */
+function hose(b, x0, y0, x1, y1) {
+  const n = Math.max(1, Math.abs(x1 - x0));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 3);
+    b.set(x, y, [46, 54, 58]);
+    if (i % 2 === 0) b.set(x, y - 1, [98, 110, 114]);
+    b.set(x + 1, y + 2, C.dark[2], 50);
+  }
+  b.set(x1, y1, R.zinc[3]); b.set(x0, y0, R.zinc[3]);
+}
+
+/** Rankhilfe: zwei Pfosten mit Schnurgitter und ein paar Ranken. */
+function stringTrellis(b, x0, x1, y, h, seed) {
+  const W = C.wood, top = y - h;
+  for (const px of [x0, x1]) for (let yy = top; yy <= y; yy++) { b.set(px, yy, W[3]); b.set(px + 1, yy, W[1]); }
+  for (let yy = top + 3; yy < y; yy += 5) for (let x = x0 + 2; x < x1; x++) b.set(x, yy, x % 2 ? C.cream[2] : C.cream[1]);
+  for (let x = x0 + 5; x < x1; x += 6) for (let yy = top + 3; yy < y - 1; yy++) b.set(x, yy, yy % 2 ? C.cream[1] : C.cream[2]);
+  const rr = rng(`gh:strvine:${seed}`);
+  for (let k = 0; k < 3; k++) {
+    let x = x0 + 4 + Math.floor(rr() * (x1 - x0 - 8)), yy = y - 1;
+    while (yy > top + 7) {
+      b.set(x, yy, C.stem[2]);
+      if (rr() < 0.35) { b.set(x - 1, yy, C.leaf[3]); b.set(x - 2, yy + (rr() < 0.5 ? 0 : 1), C.leaf[2]); }
+      if (rr() < 0.3) { b.set(x + 1, yy, C.leaf[2]); b.set(x + 2, yy, C.leaf[3]); }
+      yy--; if (rr() < 0.4) x += rr() < 0.5 ? -1 : 1;
+      x = Math.max(x0 + 1, Math.min(x1 - 1, x));
+    }
+    b.set(x, top + 6, C.petal_red[3]);
+  }
+  b.set(x0, top - 1, W[4]); b.set(x1, top - 1, W[4]);
+}
+
+/** Erde mit Tonvariation, Furchen, Klumpen, Kieseln, Stroh- und Keimlings-Tupfern. */
 function soilPx(b, x, y, inside) {
   const E = C.gh_earth;
+  const fr = (((y + Math.round(Math.sin(x / 9) * 0.6)) % 4) + 4) % 4;
+  let t = 2 + (vnoise(x, y, 14, 9) - 0.5) * 1.3 + (fr === 0 ? 0.55 : fr === 3 ? -0.6 : 0);
+  const k = Math.max(0, Math.min(3, Math.floor(t)));
+  let col = ditherPick(E[k], E[k + 1], Math.max(0, Math.min(1, t - k)), x, y);
   const n = noise(x, y, 5);
-  let col = E[2];
-  if (n > 0.86) col = E[3];
-  else if (n < 0.12) col = E[1];
-  if (n > 0.975) col = E[4];
-  if (inside && noise(x >> 1, y, 7) > 0.985) col = mix(C.leaf[2], E[2], 0.3);
+  if (n > 0.95) col = E[4];
+  else if (n < 0.05) col = E[1];
+  if (inside) {
+    const m = noise(x >> 1, y >> 1, 15);
+    if (m > 0.987) col = C.stone[2];
+    else if (noise(x, y, 17) > 0.988) col = C.gh_pumpkin_beige[3];
+    else if (noise(x >> 1, y, 7) > 0.988) col = mix(C.leaf[2], E[2], 0.3);
+  }
   b.set(x, y, col);
 }
 
 /** Hochbeet in Aufsicht: Erde x0..x1/y0..y1, Vorderwand depth px. style: wood|wicker|brick|stone */
-function raisedBed(b, x0, y0, x1, y1, depth, style, seed) {
+function raisedBed(b, x0, y0, x1, y1, depth, style, seed, fx = null) {
   const ramp = style === 'wood' ? C.wood : style === 'wicker' ? R.wicker : style === 'brick' ? R.brick : C.stone;
   for (let y = y0 + 2; y <= y1 - 1; y++) for (let x = x0 + 2; x <= x1 - 2; x++) soilPx(b, x, y, true);
   // Schatten der Hinterkante auf der Erde
@@ -838,13 +1140,35 @@ function raisedBed(b, x0, y0, x1, y1, depth, style, seed) {
   // Bodenschatten rechts unten
   for (let x = x0 + 2; x <= x1 + 2; x++) b.set(x, y1 + depth + 2, C.dark[2], 60);
   for (let y = y0 + 2; y <= y1 + depth + 1; y++) b.set(x1 + 2, y, C.dark[2], 50);
-  // Namensschild an der Front
-  if (seed % 3 === 0) {
-    const sx = x0 + 6 + (seed % 7);
-    b.rect(sx, y1 + 2, 7, 4, C.cream[3]);
-    b.hline(sx + 1, sx + 5, y1 + 3, C.cream[1]);
-    b.hline(sx + 1, sx + 3, y1 + 4, C.cream[1]);
-    b.hline(sx, sx + 6, y1 + 6, C.cream[0]);
+  // Beschriftung: Holzschild an der Front (Farbpunkt + Strichschrift), Stecketiketten in der Erde
+  {
+    const sx = x0 + 6 + (seed % 9), sy = y1 + 2, tag = [C.petal_red, C.petal_yellow, C.leaf, C.petal_blue, C.petal_orange][(seed >>> 2) % 5];
+    b.rect(sx, sy, 12, 6, C.cream[3]);
+    b.hline(sx, sx + 11, sy, C.cream[4]);
+    b.hline(sx, sx + 11, sy + 5, C.cream[1]);
+    b.vline(sx + 11, sy, sy + 5, C.cream[2]);
+    b.rect(sx + 1, sy + 1, 2, 3, tag[2]); b.set(sx + 1, sy + 1, tag[3]);
+    b.hline(sx + 4, sx + 9, sy + 2, C.wood[1]);
+    b.hline(sx + 4, sx + 7, sy + 4, C.wood[2]);
+    b.set(sx, sy - 1, C.cream[0]); b.hline(sx, sx + 11, sy + 6, C.wood[0]);
+    b.set(sx + 1, sy + 2, tag[1]);
+  }
+  for (const [k, dx] of [[0, 11], [1, 57]]) {
+    const sx = x0 + dx + (seed % 5), sy = y0 + 6 + (k ? 3 : 0), tg = [C.petal_red, C.petal_blue, C.petal_yellow, C.petal_pink][(seed + k) % 4];
+    if (sx > x1 - 6) continue;
+    b.vline(sx + 1, sy + 3, sy + 7, C.wood[2]);
+    b.rect(sx, sy, 3, 3, C.cream[3]); b.set(sx, sy, C.cream[4]); b.set(sx + 2, sy + 2, tg[2]);
+  }
+  // Tropfbewässerung: Schlauch mit Tropfern entlang der Vorderkante, glitzernde Tropfen
+  if (seed % 2 === 0 && x1 - x0 > 30) {
+    for (let x = x0 + 3; x <= x1 - 3; x++) {
+      b.set(x, y1 - 3, [46, 54, 58]);
+      if (x % 3 === 0) b.set(x, y1 - 4, [92, 104, 108]);
+    }
+    for (let x = x0 + 9; x < x1 - 4; x += 11) {
+      b.set(x, y1 - 2, [128, 184, 226]);
+      if (fx) fx.glints.push({ x, y: y1 - 2, p: noise(x, y1, 91) * 6.28, rgb: [180, 222, 250] });
+    }
   }
 }
 
@@ -982,8 +1306,8 @@ function pottingTable(b, x0, ty, x1, mirror, rr) {
   // auf der Platte: Saatgut-Tütchen, Schaufel, Bindfaden (zwischen den Topfplätzen)
   const L = (lx) => (mirror ? x1 - (lx - x0) : lx);
   const pc = [C.petal_red, C.petal_yellow, C.leaf, C.petal_blue, C.petal_orange];
-  for (let k = 0; k < 3; k++) {
-    const px = L(x0 + 30 + k * 4) - (mirror ? 4 : 0), py = ty - 6 + (k % 2);
+  for (let k = 0; k < 2; k++) {
+    const px = L(x0 + 52 + k * 4) - (mirror ? 4 : 0), py = ty - 6 + (k % 2);
     const col = pc[Math.floor(rr() * pc.length)];
     b.rect(px, py, 4, 5, C.cream[3]);
     b.hline(px, px + 3, py, C.cream[4]);
@@ -997,9 +1321,7 @@ function pottingTable(b, x0, ty, x1, mirror, rr) {
   b.rect(mirror ? sx - 9 : sx + 2, ty - 3, 4, 3, R.zinc[3]);
   b.set(mirror ? sx - 9 : sx + 5, ty - 1, R.zinc[1]);
   // Bindfadenrolle
-  const bx = L(x0 + 42) + (mirror ? -2 : 2);
-  b.ellipse(bx + 0.5, ty - 2, 2, 1.5, C.gh_pumpkin_beige[3]);
-  b.set(bx, ty - 3, C.gh_pumpkin_beige[4]);
+
 }
 
 function sillPx(b, x0, x1, y) {
@@ -1252,6 +1574,9 @@ function stones() {
     return fin(a, 10, 8);
   });
 }
+
+const S2 = (k, v = 0) => sprite(`gh2|${k}|${v}`, () => ART[k](v));
+const S1 = (k, v = 0) => sprite(`gh1|${k}|${v}`, () => ({ outbed: outBed, bush: bushArt, flowers: flowerClump, stones }[k](v)));
 
 const BUILD = {
   stake(v) {

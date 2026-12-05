@@ -1,72 +1,40 @@
-// Pflanzenhandlung – Referenz-Szene (API und Stilregeln: docs/SZENEN.md).
+// Pflanzenhandlung (v0.6) – ein gemütlicher, lebendiger Pflanzenladen als „Puppenhaus“ im Querschnitt.
+// API und Stilregeln: docs/SZENEN.md. Sprites und Kleinteile: pflanzenhandlung_art.js.
 //
-// Ein gemütlicher Pflanzenladen als „Puppenhaus“ im Querschnitt: Jeder Abschnitt
-// ist ein Zimmer (160×200 Welt-Pixel). Zimmer 0 ist der Laden (Schaufenster,
-// Wandregal, Hängeampel, Theke mit Kasse und Glocke). Danach wächst das Haus um
-// Zimmer im Wechsel – Leseecke, Werkstatt mit Pflanztisch, Wintergarten,
-// Treppenhaus – nach oben (Etagen) und zur Seite (Anbauten). Jedes Zimmer hat
-// feste, organisch verteilte Stellplätze auf verschiedenen Höhen (Fensterbank,
-// Regalbretter, Hängeampeln, Theke, Pflanzenständer, Bodengruppen, Treppenstufen).
-// Über jeder Spalte sitzt ein Dach, unten liegt ein Gehweg mit Laterne.
-import { PixelArt, OUTLINE, SHADE, BASE, LIGHT, HIGH, C, Buf, rgbRamp, mix, slab, post, trap, text, textWidth, fin, sprite } from '../scenekit/draw.js';
+// Jeder Abschnitt ist ein Zimmer (160×200 Welt-Pixel). Zimmer 0 ist der Laden (Schaufenster mit
+// Hängeschild, Wandregale mit Deko-Gruppen, Hängeampel, Theke mit Kasse, Tüten und Glocke,
+// Gießstation, Katzenkorb). Danach wächst das Haus im Wechsel um Leseecke, Werkstatt, Wintergarten
+// und Treppenhaus – nach oben (Etagen) und zur Seite (Anbauten). Jedes Zimmer hat feste, organisch
+// verteilte Stellplätze auf verschiedenen Höhen (Fensterbank, Regalbretter, Hängeampeln, Theke,
+// Pflanzenständer, Bodengruppen, Treppenstufen).
+// Einbettung: Jeder Stellplatz hat ein Kontaktteil (weicher Schatten nach rechts unten, oft Untersetzer,
+// Korbmatte, Schiefertablett oder Holzscheibe) – Töpfe stehen *auf* dem Möbel, nicht davor.
+// Außen: Gasse mit Nachbarhäusern (Fensterläden, Blumenkästen), Pflaster, Bordstein, Kopfsteinstraße,
+// Laternen, Auslage (Kreideschild, Blumeneimer, Fahrrad, Bank); Himmel mit Wolken, Spatz, Rauch.
+// Nacht: warmes Innenlicht (Lampen, Lichterkette, erleuchtete Fenster) vor blauer Gasse.
+import { PixelArt, SHADE, BASE, LIGHT, HIGH, C, Buf, rgbRamp, mix, rampAt, ditherPick, text, textWidth } from '../scenekit/draw.js';
 import { gridSequence } from '../scenekit/engine.js';
-import { rng, noise, hashString, pick } from '../scenekit/rng.js';
+import { rng, noise, vnoise, bayer, hashString, pick } from '../scenekit/rng.js';
 import { prop, propBox } from '../scenekit/props.js';
+import { fgSlots, paintPuddle, paintLeaves, speckle } from '../scenekit/ground.js';
+import { R, RH_, S, SIZE, boxOf, hangSign, shopSign, tools, RW, RH, CEIL, WALL, SLAB, ROOF, GROUND, PAD } from './pflanzenhandlung_art.js';
 
-// --- Maße (Welt-Pixel, lokal im Zimmer) ---------------------------------------
-export const RW = 160, RH = 200;
-const CEIL = 6; // Deckenbalken 0..5
-const WALL = 112; // Wandfuß = Beginn Boden
-const SLAB = 194; // Vorderkante Boden (Querschnitt bis RH)
-const ROOF = 40, GROUND = 30;
-const PAD = { top: ROOF + 6, left: 30, right: 30, bottom: GROUND };
+export { RW, RH };
 const GRID = { cw: RW, ch: RH, aspect: 1.25, start: [1, 1] };
 
-// eigene Rampen (Tapeten, Stoffe) – je 5 Töne: outline, shade, base, light, highlight
-const R = {
-  cream: rgbRamp(['#7a5a40', '#c8a882', '#e6d2b0', '#f0e2c6', '#f8f0de']),
-  sage: rgbRamp(['#3e4a3a', '#7d9476', '#a3b897', '#bccbae', '#d6e0c8']),
-  rose: rgbRamp(['#5e3a3a', '#b88a84', '#d8b0a6', '#e6c6bc', '#f2dcd4']),
-  ochre: rgbRamp(['#5e4420', '#b8904c', '#d8b06a', '#e6c688', '#f2deb0']),
-  teal: rgbRamp(['#24403e', '#4f7a72', '#78a098', '#9cbcb2', '#c4dcd2']),
-  brick: rgbRamp(['#4a2a22', '#7e4636', '#a45c44', '#c27a5a', '#dca084']),
-  roof: rgbRamp(['#3a1e1c', '#6e3428', '#9a4a34', '#c06a48', '#de9468']),
-  slate: rgbRamp(['#1e2430', '#36404e', '#4e5a6a', '#6e7c8c', '#98a6b4']),
-  plank: C.wood,
-  darkwood: rgbRamp(['#2a1a14', '#432a1e', '#5e3c28', '#7a5236', '#966c48']),
-};
-const RH_ = { // dieselben als Hex für PixelArt-Ebenen
-  sage: ['#3e4a3a', '#7d9476', '#a3b897', '#bccbae', '#d6e0c8'],
-  rose: ['#5e3a3a', '#b88a84', '#d8b0a6', '#e6c6bc', '#f2dcd4'],
-  ochre: ['#5e4420', '#b8904c', '#d8b06a', '#e6c688', '#f2deb0'],
-  teal: ['#24403e', '#4f7a72', '#78a098', '#9cbcb2', '#c4dcd2'],
-  wicker: ['#5a3c1c', '#9a6a34', '#c8944c', '#e0b46c', '#f2d494'],
-  darkwood: ['#2a1a14', '#432a1e', '#5e3c28', '#7a5236', '#966c48'],
-  brass: ['#4a3410', '#8a6420', '#c09030', '#e0b850', '#f8e090'],
-};
-
-// Tapeten-Themen pro Zimmer
-const THEMES = [
-  { wall: 'cream', paper: 'sprig', wains: 'sage', rug: ['terracotta', 'cream'] },
-  { wall: 'sage', paper: 'stripe', wains: 'wood', rug: ['petal_red', 'cream'] },
-  { wall: 'rose', paper: 'dot', wains: 'sage', rug: ['leaf_sage', 'cream'] },
-  { wall: 'ochre', paper: 'diamond', wains: 'darkwood', rug: ['petal_blue', 'cream'] },
-  { wall: 'teal', paper: 'stripe', wains: 'wood', rug: ['ochre', 'cream'] },
-];
-
-// --- Zimmer-Typen: Stellplätze (lokal; z lokal, Engine addiert rect.y) --------
-// Wand-z: Hängeampel 4, Fensterbank 8, Regalebenen gestaffelt (Brett liegt vor
-// den Pflanzen der Ebene darunter). Boden: z = y.
+// --- Stellplätze (lokal im Zimmer; z lokal, Engine addiert rect.y) ------------------------------------
+// Wand-z: Hängeampel 4, Fensterbank 8, Regalebenen gestaffelt (Brett liegt vor den Pflanzen der Ebene
+// darunter). Boden: z = y. shadow:false → der Renderer malt keinen Standardstrich; Kontaktteile übernehmen.
 const SPOTS = {
   laden: [
     ...[24, 44, 64].map((x) => ({ x, y: 92, z: 8, kind: 'sill' })),
     { x: 86, y: 38, z: 4, kind: 'hang' },
     ...[105, 124, 143].map((x) => ({ x, y: 46, z: 15, kind: 'shelf' })),
     ...[105, 124, 143].map((x) => ({ x, y: 78, z: 11, kind: 'shelf' })),
-    { x: 140, y: 150, z: 176.2, kind: 'counter' },
-    { x: 40, y: 140, z: 156.2, kind: 'stand' },
-    { x: 16, y: 138, kind: 'floor' }, { x: 64, y: 160, kind: 'floor' }, { x: 20, y: 172, kind: 'floor' },
-    { x: 46, y: 184, kind: 'floor' }, { x: 74, y: 190, kind: 'floor' }, { x: 102, y: 190, kind: 'floor' },
+    { x: 142, y: 150, z: 176.2, kind: 'counter' },
+    { x: 62, y: 140, z: 156.2, kind: 'stand' },
+    { x: 76, y: 168, kind: 'floor' }, { x: 46, y: 172, kind: 'floor' }, { x: 72, y: 188, kind: 'floor' },
+    { x: 104, y: 192, kind: 'floor' }, { x: 134, y: 192, kind: 'floor' },
   ],
   nook: [
     { x: 22, y: 44, z: 14, kind: 'shelf' }, { x: 44, y: 72, z: 12, kind: 'shelf' }, { x: 26, y: 100, z: 10, kind: 'shelf' },
@@ -106,6 +74,15 @@ const cellOf = (i) => {
   return seq[i];
 };
 
+// Tapeten-Themen pro Zimmer
+export const THEMES = [
+  { wall: 'cream', paper: 'sprig', wains: 'sage', rug: 'oval', rugCols: ['terracotta', 'cream'] },
+  { wall: 'sage', paper: 'stripe', wains: 'wood', rug: 'kilim', rugCols: ['petal_red', 'cream'] },
+  { wall: 'rose', paper: 'dot', wains: 'sage', rug: 'round', rugCols: ['leaf_sage', 'cream'] },
+  { wall: 'ochre', paper: 'diamond', wains: 'darkwood', rug: 'runner', rugCols: ['rose', 'cream'] },
+  { wall: 'teal', paper: 'stripe', wains: 'wood', rug: 'oval', rugCols: ['ochre', 'cream'] },
+];
+
 /** Zimmer i: Typ, Spiegelung, Thema – nur von i abhängig. */
 export function roomInfo(i) {
   const [c, r] = cellOf(i);
@@ -130,7 +107,7 @@ export default {
   section(i) {
     const info = roomInfo(i);
     const mx = (x) => (info.mirror ? RW - x : x);
-    const spots = SPOTS[info.type].map((s) => ({ ...s, x: mx(s.x), z: s.z ?? s.y }));
+    const spots = SPOTS[info.type].map((s) => ({ ...s, x: mx(s.x), z: s.z ?? s.y, shadow: false }));
     // Zimmer wachsen nach oben (Etagen) und zur Seite
     return { rect: { x: info.c * RW, y: -(info.r + 1) * RH, w: RW, h: RH }, ...info, spots };
   },
@@ -138,6 +115,8 @@ export default {
   pieces(scene) {
     const out = [];
     for (const s of scene.sections) furnish(s, out, scene);
+    contactPieces(scene, out);
+    streetPieces(scene, out);
     return out;
   },
 
@@ -151,38 +130,211 @@ export default {
       if (rr() < 0.75) out.push({ kind: 'ivy', v: Math.floor(rr() * 3), x: x0 + 1, y: t.y + 2, z: 0, flip: false });
       if (rr() < 0.5) out.push({ kind: 'ivy', v: Math.floor(rr() * 3), x: x1 - 2, y: t.y + 2, z: 0, flip: true });
     }
+    // Zweige und Blätter ragen vom Weltrand ins Bild (nur Plätze, an denen nie eine Pflanze steht)
+    const rf = rng(`ph:fg:${scene.W}`);
+    const { x0, x1 } = houseSpan(scene);
+    for (const sl of fgSlots(scene, rf, { sides: ['left', 'right', 'top'], n: 6, w: 22, h: 26, gap: 50, depth: 0.8 })) {
+      if (sl.x > x0 - 6 && sl.x < x1 + 6 && sl.side === 'top') continue;
+      if (sl.side === 'top' && (sl.x > x0 - 20 && sl.x < x1 + 20)) continue;
+      out.push({ kind: 'branch', v: Math.floor(rf() * 3) + (sl.side === 'top' ? 10 : 0), x: sl.x, y: sl.y, z: 1, flip: sl.side === 'right' });
+    }
     return out;
   },
 
   sprite(p) {
-    const b = BUILD[p.kind];
-    if (!b) return null;
-    return sprite(`ph|${p.kind}|${p.v ?? 0}|${p.len ?? ''}`, () => b(p.v ?? 0, p));
+    return S(p.kind, p.v ?? 0, p);
   },
 
   paint(scene) {
     const { W, H } = scene;
     const b = new Buf(W, H);
-    const halos = [], beams = [];
+    const halos = [], beams = [], motes = [], smoke = [], anim = [], flicker = [], glints = [];
     const groundY = scene.content.y1 - GROUND;
-    paintExterior(b, scene, groundY, halos);
+    const ex = { halos, smoke, anim, flicker, glints, motes };
+    paintExterior(b, scene, groundY, ex);
     for (const s of scene.sections) {
-      const room = paintRoom(s);
+      const room = paintRoom(s, scene);
       b.queue.push(['room', room, s]);
-      for (const h of room.halos) halos.push({ ...h, x: s.rect.x + (s.mirror ? RW - h.x : h.x), y: s.rect.y + h.y });
-      for (const bm of room.beams) beams.push({ ...bm, pts: bm.pts.map(([x, y]) => [s.rect.x + (s.mirror ? RW - x : x), s.rect.y + y]) });
+      const wx = (x) => s.rect.x + (s.mirror ? RW - x : x);
+      for (const h of room.halos) halos.push({ ...h, x: wx(h.x), y: s.rect.y + h.y });
+      for (const bm of room.beams) beams.push({ ...bm, pts: bm.pts.map(([x, y]) => [wx(x), s.rect.y + y]) });
+      for (const m of room.motes) motes.push({ ...m, x: wx(m.x), y: s.rect.y + m.y });
+      for (const a of room.anim) anim.push({ ...a, x: wx(a.x), y: s.rect.y + a.y });
+      for (const f of room.flicker) flicker.push({ ...f, x: wx(f.x), y: s.rect.y + f.y });
       // warmer Raumschein nachts
-      halos.push({ x: s.rect.x + RW / 2, y: s.rect.y + 120, r: 92, rgb: [255, 170, 90], a: 0.1 });
+      halos.push({ x: s.rect.x + RW / 2, y: s.rect.y + 124, r: 100, rgb: [255, 170, 90], a: 0.09 });
     }
-    paintRoofs(b, scene, halos);
+    paintRoofs(b, scene, halos, ex);
     const res = finishWithRooms(b);
     // Innenräume werden nachts warm gegradet (Lampenlicht), draußen bleibt es blau
     const indoor = scene.sections.map((s) => ({ x: s.rect.x, y: s.rect.y, w: RW, h: RH }));
-    return { ...res, halos, beams, indoor, sky: true, skySeed: 11, outside: [70, 52, 40] };
+    const edges = [
+      { side: 'top', size: 26, rgb: [196, 214, 236], a: 0.22, aNight: 0.1 },
+      { side: 'bottom', size: 14, rgb: [14, 12, 16], a: 0.28, aNight: 0.3 },
+      { side: 'left', size: 14, rgb: [14, 12, 16], a: 0.2, aNight: 0.26 },
+      { side: 'right', size: 14, rgb: [14, 12, 16], a: 0.2, aNight: 0.26 },
+    ];
+    const mist = [];
+    for (let k = 0; k < 3; k++) mist.push({ x: scene.W * (0.2 + k * 0.3), y: groundY - 4, rx: 60, ry: 9, rgb: [226, 220, 210], a: 0.07, aNight: 0.1 });
+    return {
+      ...res, halos, beams, indoor, indoorWarm: [226, 176, 128], sky: true, skySeed: 11, outside: [70, 52, 40], mist, edges,
+      fx: { motes, smoke, anim, flicker, glints },
+    };
   },
 };
 
-// --- Hilfen ------------------------------------------------------------------
+function houseSpan(scene) {
+  return { x0: scene.content.x0 + PAD.left, x1: scene.content.x1 - PAD.right };
+}
+
+// --- Möbel, Deko, Kontaktteile (rein) -------------------------------------------------------------------
+
+/** Teil in Zimmer-Koordinaten (lx, ly, lz) → Welt; spiegelt mit dem Zimmer. */
+const put = (s, kind, lx, ly, lz, extra = {}) => ({
+  ...extra, kind, x: s.rect.x + (s.mirror ? RW - lx : lx), y: s.rect.y + ly, z: s.rect.y + lz, flip: !!extra.flip !== s.mirror,
+});
+const putProp = (s, name, v, lx, ly, lz, extra = {}) => {
+  const p = put(s, undefined, lx, ly, lz, extra);
+  delete p.kind;
+  return { ...p, prop: name, v };
+};
+
+/** Frei stehende Deko, die Pflanzen ausweicht: Name → [Sprite-Art, Box-Funktion]. */
+const BIG = { sink: 1, barrow: 1, stepl: 1, pouf: 1, bucket: 1, coatrack: 1, boots: 1, umbrella: 1, soilbin: 1, catbed: 1 };
+
+/** Deko auf freien Spots, je nach Art: [Wahrscheinlichkeit, Liste]. Einträge mit 'g:' sind Deko-Gruppen (art), 'x:' eigene Teile. */
+const FREE = {
+  sill: [0.8, ['g:0', 'g:4', 'candle', 'teacup', 'books', 'sprayer', 'jar', 'g:6', 'g:7', 'candle']],
+  shelf: [0.88, ['g:1', 'g:2', 'g:3', 'g:5', 'g:7', 'bookpile', 'jar', 'potstack', 'stand', 'g:0', 'g:4', 'candle']],
+  counter: [0, []],
+  table: [1, ['teacup', 'candle', 'books', 'g:4', 'g:1']],
+  bench: [0.85, ['potstack', 'soilbox', 'sprayer', 'can', 'jar', 'g:6', 'g:2']],
+  ladder: [0.7, ['potstack', 'jar', 'can', 'books', 'g:2', 'g:6']],
+  step: [0.75, ['potstack', 'candle', 'books', 'can', 'g:5', 'g:7']],
+  stand: [1, ['potstack', 'jar', 'g:2']],
+  floor: [0.78, ['can', 'sack', 'crate', 'potstack', 'stool', 'soilbox', 'books', 'x:bucket', 'x:pouf', 'x:boots', 'x:barrow', 'x:umbrella', 'x:stepl', 'x:soilbin', 'can', 'crate']],
+};
+
+function furnish(s, out, scene) {
+  const L = SPOTS[s.type];
+  const P = (kind, lx, ly, lz, extra) => out.push(put(s, kind, lx, ly, lz, extra));
+  const free = new Set(scene.free.filter((f) => f.section === s.index).map((f) => f.key));
+  // Deko auf freien Spots (verschwindet, sobald dort eine Pflanze wächst)
+  s.spots.forEach((sp, n) => {
+    const kind = sp.kind;
+    const local = L[n];
+    if (kind === 'hang') {
+      if (!free.has(sp.key)) {
+        // Makramee-Ampel: Schnüre von der Decke zum Topf (hinter der Pflanze)
+        out.push({ kind: 'hanger', len: local.y - 8 - CEIL, x: sp.x, y: s.rect.y + CEIL, z: sp.z - 0.05, flip: false });
+      } else if (rng(`ph:hang:${sp.key}`)() < 0.9) out.push({ prop: 'basket', v: s.index % 2, x: sp.x, y: s.rect.y + CEIL, z: sp.z, spot: sp.key });
+      return;
+    }
+    if (!free.has(sp.key)) return;
+    if (s.type === 'laden' && kind === 'counter') {
+      out.push({ kind: 'bags', v: 1, x: sp.x, y: sp.y, z: sp.z, flip: false, spot: sp.key });
+      return;
+    }
+    const [p, list] = FREE[kind] || FREE.floor;
+    const r2 = rng(`ph:free:${s.index}:${local.x}:${local.y}`);
+    if (r2() > p) return;
+    const name = pick(r2, list);
+    const v = Math.floor(r2() * 3);
+    const dx = kind === 'floor' ? Math.round((r2() - 0.5) * 6) : 0;
+    const x = sp.x + dx, y = sp.y, flip = r2() < 0.5;
+    if (name.startsWith('g:')) {
+      const gv = Number(name.slice(2));
+      out.push({ kind: 'grp', v: gv, x, y, z: sp.z, flip: gv === 6 ? flip : false, spot: sp.key });
+    } else if (name.startsWith('x:')) {
+      const nm = name.slice(2), vv = nm === 'pouf' || nm === 'catbed' ? v : 0;
+      out.push({ kind: nm, v: vv, x, y, z: sp.z, flip, spot: sp.key, yield: true, box: boxOf(nm, x, y) });
+    } else {
+      out.push({ prop: name, v, x, y, z: sp.z, flip, spot: sp.key, yield: kind === 'floor', box: propBox(name, x, y) });
+    }
+  });
+
+  if (s.type === 'laden') {
+    P('board', 124, 78, 10, { v: 0 });
+    P('board', 124, 46, 14, { v: 2 });
+    P('counter', 124, 176, 176);
+    P('register', 114, 150, 176.1);
+    P('bags', 100, 150, 176.1, { v: 0 });
+    P('bell', 128, 150, 176.1);
+    P('pstand', 62, 156, 156, { v: 0 });
+    P('sink', 30, 150, 150);
+    P('catbed', 20, 190, 190, { v: 1 });
+    // Obstkiste und Topfstapel im Laden (weichen Pflanzen aus)
+    { const q = put(s, 'potrow', 104, 127, 127, { v: 0 }); out.push({ ...q, yield: true, box: boxOf('potrow', q.x, q.y) }); }
+  } else if (s.type === 'nook') {
+    for (const [y, z, v] of [[100, 9, 0], [72, 11, 1], [44, 13, 2]]) P('bookboard', 33, y, z, { v });
+    P('lamp', 148, 166, 166);
+    P('armchair', 124, 168, 168, { v: (s.theme + 1) % 3, flip: false });
+    P('sidetable', 96, 160, 160);
+    const bk = putProp(s, 'books', 1, 72, 186, 186);
+    { const q = put(s, 'potrow', 36, 128, 128, { v: 1 }); out.push({ ...q, yield: true, box: boxOf('potrow', q.x, q.y) }); }
+    out.push({ ...bk, yield: true, box: propBox('books', bk.x, bk.y) });
+  } else if (s.type === 'potting') {
+    P('bench', 43, 122, 122);
+    P('wallboard', 40, 66, 11);
+    P('ladder', 128, 164, 164);
+    const sk = putProp(s, 'sack', 1, 132, 192, 192);
+    out.push({ ...sk, yield: true, box: propBox('sack', sk.x, sk.y) });
+  } else if (s.type === 'glass') {
+    P('wicker', 118, 166, 166, { flip: false });
+    P('roundtable', 92, 170, 170);
+    out.push(putProp(s, 'teacup', 1, 92, 161, 170.1));
+  } else if (s.type === 'stairs') {
+    P('bench2', 44, 128, 128);
+    out.push(putProp(s, 'catsit', 0, 34, 120, 128.1));
+  }
+}
+
+/** Kontaktteile an jedem Stellplatz: weicher Schatten, Untersetzer, Matten – bleiben auch bei Belegung stehen. */
+function contactPieces(scene, out) {
+  for (const sp of scene.spots) {
+    if (sp.kind === 'hang') continue;
+    const r = rng(`ph:contact:${sp.section}:${sp.lx}:${sp.ly}`);
+    const u = r(), w = Math.floor(r() * 4);
+    if (sp.kind === 'floor') {
+      if (u < 0.42) out.push({ kind: 'mat', v: w, x: sp.x, y: sp.y + 1, z: sp.z - 0.07, flip: false });
+      else {
+        out.push({ kind: 'cfloor', v: 0, x: sp.x, y: sp.y, z: sp.z - 0.05, flip: false });
+        if (u < 0.7) out.push({ kind: 'saucer', v: w, x: sp.x, y: sp.y, z: sp.z - 0.03, flip: false });
+      }
+    } else {
+      out.push({ kind: 'cshelf', v: 0, x: sp.x, y: sp.y, z: sp.z - 0.05, flip: false });
+      if (u < 0.55) out.push({ kind: 'saucer', v: w, x: sp.x, y: sp.y, z: sp.z - 0.03, flip: false });
+    }
+  }
+}
+
+/** Straßenmöbel und Auslage außen (Inhaltskoordinaten: stabil beim Wachsen). */
+function streetPieces(scene, out) {
+  const groundY = scene.content.y1 - GROUND;
+  const { x0, x1 } = houseSpan(scene);
+  const L = [['lamp', 0], ['chalkA', 0], ['bike', 0], ['barrel', 0], ['parkbench', 1], ['lamp', 0], ['chalkA', 2]];
+  const Rt = [['buckets', 0], ['lamp', 0], ['parkbench', 0], ['barrel', 0], ['bike', 0], ['chalkA', 1], ['buckets', 2]];
+  const place = (list, side) => {
+    let x = side < 0 ? x0 - 18 : x1 + 18;
+    list.forEach(([kind, v], k) => {
+      const w = kind === 'lamp' ? 14 : SIZE[kind][0];
+      x += side * (w / 2 + (k ? 6 : 0));
+      const y = groundY + 9 + (kind === 'lamp' ? 5 : kind === 'barrel' || kind === 'buckets' ? 3 : 0) + (k % 2) * 2;
+      if (x - w / 2 > 2 && x + w / 2 < scene.W - 2) {
+        const flip = side > 0 && kind !== 'chalkA';
+        if (kind === 'lamp') out.push({ kind: 'streetlamp', v: 0, x, y: groundY + 12 + (k % 2) * 2, z: groundY + 12, flip: side < 0 });
+        else out.push({ kind, v, x, y, z: y, flip: flip && (kind === 'bike' || kind === 'parkbench') });
+      }
+      x += side * (w / 2);
+    });
+  };
+  place(L, -1);
+  place(Rt, 1);
+}
+
+// =====================================================================================================
+// Hintergrund (paint) – Hilfen
+// =====================================================================================================
 
 function columnTops(scene) {
   const tops = new Map();
@@ -222,177 +374,75 @@ function finishWithRooms(b) {
   return res;
 }
 
-/** Teil in Zimmer-Koordinaten (lx, ly, lz) → Welt; spiegelt mit dem Zimmer. */
-const put = (s, kind, lx, ly, lz, extra = {}) => ({
-  ...extra, kind, x: s.rect.x + (s.mirror ? RW - lx : lx), y: s.rect.y + ly, z: s.rect.y + lz, flip: !!extra.flip !== s.mirror,
-});
-const putProp = (s, name, v, lx, ly, lz, extra = {}) => {
-  const p = put(s, undefined, lx, ly, lz, extra);
-  delete p.kind;
-  return { ...p, prop: name, v };
-};
+const CLOUD = rgbRamp(['#7f98bc', '#a9c0de', '#d0e0f2', '#eaf3fb', '#ffffff']);
 
-// --- Möbel und Deko pro Zimmer (rein) ---------------------------------------------
-
-/** Deko auf freien Spots, je nach Art. */
-const FREE = {
-  sill: [0.75, ['candle', 'teacup', 'books', 'sprayer', 'jar', 'candle']],
-  shelf: [0.8, ['bookpile', 'jar', 'potstack', 'stand', 'sprayer', 'bookpile', 'candle']],
-  counter: [0, []], // Ladenkatze schläft dort
-  table: [1, ['teacup', 'candle', 'books']],
-  bench: [0.8, ['potstack', 'soilbox', 'sprayer', 'can', 'jar']],
-  ladder: [0.6, ['potstack', 'jar', 'can', 'books']],
-  step: [0.7, ['potstack', 'candle', 'books', 'can']],
-  stand: [1, ['potstack', 'jar']],
-  floor: [0.7, ['can', 'sack', 'crate', 'potstack', 'stool', 'soilbox', 'books', 'can', 'crate']],
-};
-
-function furnish(s, out, scene) {
-  const L = SPOTS[s.type];
-  const P = (kind, lx, ly, lz, extra) => out.push(put(s, kind, lx, ly, lz, extra));
-  const free = new Set(scene.free.filter((f) => f.section === s.index).map((f) => f.key));
-  let cat = false;
-  // Deko auf freien Spots (verschwindet, sobald dort eine Pflanze wächst)
-  s.spots.forEach((sp, n) => {
-    const kind = sp.kind;
-    const local = L[n];
-    if (kind === 'hang') {
-      if (!free.has(sp.key)) {
-        // Makramee-Ampel: Schnüre von der Decke zum Topf (hinter der Pflanze)
-        out.push({ kind: 'hanger', len: local.y - 8 - CEIL, x: sp.x, y: s.rect.y + CEIL, z: sp.z - 0.05, flip: false });
-      } else if (rng(`ph:hang:${sp.key}`)() < 0.85) out.push({ prop: 'basket', v: s.index % 2, x: sp.x, y: s.rect.y + CEIL, z: sp.z, spot: sp.key });
-      return;
-    }
-    if (!free.has(sp.key)) return;
-    const [p, list] = FREE[kind] || FREE.floor;
-    const r2 = rng(`ph:free:${sp.key}`);
-    if (r2() > p) return;
-    let name = pick(r2, list);
-    if (kind === 'floor' && !cat && r2() < 0.25) { name = 'catsit'; cat = true; }
-    if (kind === 'sill' && !cat && r2() < 0.2) { name = 'cat'; cat = true; }
-    const v = Math.floor(r2() * 3);
-    const dx = kind === 'floor' ? Math.round((r2() - 0.5) * 6) : 0;
-    const x = sp.x + dx, y = sp.y;
-    out.push({ prop: name, v, x, y, z: sp.z, flip: r2() < 0.5, spot: sp.key, yield: kind === 'floor', box: propBox(name, x, y) });
-  });
-
-  if (s.type === 'laden') {
-    P('board', 124, 78, 10, { v: 0 });
-    P('board', 124, 46, 14, { v: 1 });
-    P('counter', 128, 176, 176);
-    P('register', 112, 150, 176.1);
-    P('bell', 125, 150, 176.1);
-    P('pstand', 40, 156, 156, { v: 0 });
-    P('bench2', 30, 124, 124);
-    // Obstkiste und Topfstapel hinten im Laden (weichen Pflanzen aus)
-    for (const [name, v, lx, ly] of [['crate', 2, 92, 130], ['potstack', 0, 104, 132], ['can', 2, 154 - 6, 192]]) {
-      const q = putProp(s, name, v, lx, ly, ly);
-      out.push({ ...q, yield: true, box: propBox(name, q.x, q.y) });
-    }
-    // Ladenkatze schläft auf der Theke, wenn sie frei ist
-    out.push({ ...putProp(s, 'cat', 1, 140, 150, 176.15), spot: `${s.index}.10` });
-  } else if (s.type === 'nook') {
-    for (const [y, z, v] of [[100, 9, 0], [72, 11, 1], [44, 13, 2]]) P('bookboard', 33, y, z, { v });
-    P('lamp', 148, 166, 166);
-    P('armchair', 124, 168, 168, { v: (s.theme + 1) % 3, flip: false });
-    out.push(putProp(s, 'cat', (s.index + 2) % 3, 121, 157, 168.1));
-    P('sidetable', 96, 160, 160);
-  } else if (s.type === 'potting') {
-    P('bench', 43, 122, 122);
-    P('wallboard', 40, 66, 11);
-    P('ladder', 128, 164, 164);
-    const sk = putProp(s, 'sack', 1, 132, 192, 192);
-    out.push({ ...sk, yield: true, box: propBox('sack', sk.x, sk.y) });
-  } else if (s.type === 'glass') {
-    P('wicker', 118, 166, 166, { flip: false });
-    P('roundtable', 92, 170, 170);
-    out.push(putProp(s, 'teacup', 1, 92, 161, 170.1));
-  } else if (s.type === 'stairs') {
-    P('bench2', 44, 128, 128);
-    out.push(putProp(s, 'catsit', 0, 34, 120, 128.1));
+/** Pixel-Wolke: Haufen aus Ellipsen mit flachem Boden, oben hell, unten bläulich (gedithert). */
+function cloud(b, cx, base, w, h, seed) {
+  const rnd = rng(`ph:cl:${seed}`);
+  const n = 3 + Math.floor(rnd() * 3), puffs = [];
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    const r = h * (0.5 + 0.5 * Math.sin(Math.PI * (0.15 + t * 0.7))) * (0.75 + rnd() * 0.3);
+    puffs.push({ x: cx - w / 2 + t * w, y: base - r * 0.62, rx: r * 1.3, ry: r });
   }
+  const top = base - h * 1.05;
+  for (let y = Math.floor(top); y <= base; y++)
+    for (let x = Math.floor(cx - w / 2 - h * 1.4); x <= Math.ceil(cx + w / 2 + h * 1.4); x++) {
+      let inside = false;
+      for (const p of puffs) if (((x + 0.5 - p.x) / p.rx) ** 2 + ((y + 0.5 - p.y) / p.ry) ** 2 <= 1) { inside = true; break; }
+      if (!inside) continue;
+      const u = (y - top) / (base - top + 1);
+      const t = 4 - u * 2.9 + (noise(x, y, 9) - 0.5) * 0.5 + (x < cx ? 0.12 : -0.1);
+      const k = Math.max(0.6, Math.min(3.99, t)), f = k - Math.floor(k);
+      b.set(x, y, ditherPick(CLOUD[Math.floor(k)], CLOUD[Math.floor(k) + 1], f, x, y));
+    }
 }
 
-// --- Hintergrund: Außen ---------------------------------------------------------
-
-function paintExterior(b, scene, groundY, halos) {
-  const { W, H } = scene;
-  const seed = 97;
-  paintBackdrop(b, scene, groundY, halos);
-  // Boden: Gras, dann Gehweg aus Pflaster vor dem Haus
-  for (let y = groundY; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const k = y - groundY;
-      let col;
-      if (k < 4) col = noise(x >> 1, y, seed) > 0.5 ? C.leaf[2] : C.leaf[1];
-      else if (k === 4) col = C.stone[1];
-      else {
-        // Pflastersteine, versetzt
-        const row = Math.floor((k - 5) / 5), off = row % 2 ? 4 : 0;
-        const edge = (k - 5) % 5 === 4 || (x + off) % 8 === 0;
-        const n = noise(Math.floor((x + off) / 8), row, seed + 3);
-        col = edge ? C.stone[1] : n > 0.66 ? C.stone[3] : n > 0.33 ? C.stone[2] : mix(C.stone[2], C.wood[2], 0.25);
-      }
-      b.set(x, y, col);
-    }
-  // Grasbüschel am Haus
-  for (let x = 0; x < W; x += 3) if (noise(x, 3, seed) > 0.45) { b.set(x, groundY - 1, C.leaf[3]); if (noise(x, 4, seed) > 0.7) b.set(x, groundY - 2, C.leaf[4]); }
-  // Sockel unter dem Haus (Steinstufe)
-  const cols = columnTops(scene);
-  for (const [, t] of cols) {
-    for (let x = t.x - 2; x < t.x + RW + 2; x++) {
-      b.set(x, groundY, C.stone[0]);
-      b.set(x, groundY + 1, C.stone[3]);
-      b.set(x, groundY + 2, C.stone[2]);
-      b.set(x, groundY + 3, C.stone[1]);
+function paintClouds(b, scene, groundY) {
+  const { W } = scene, ox = scene.ox;
+  const cw = 78, ch = 46;
+  for (let cy = 2; cy < 14; cy++) {
+    const yBase = groundY - 96 - cy * ch;
+    if (yBase < -10) break;
+    for (let cx = Math.floor(-ox / cw) - 1; cx * cw + ox < W + cw; cx++) {
+      const rnd = rng(`ph:cloud:${cx}:${cy}`);
+      if (rnd() < 0.5) continue;
+      const w = 24 + Math.floor(rnd() * 28), h = 7 + Math.floor(rnd() * 6);
+      cloud(b, cx * cw + ox + 12 + Math.floor(rnd() * 40), yBase + Math.floor(rnd() * 20) - 8, w, h, `${cx}:${cy}`);
     }
   }
-  // Laterne links, Bank/Kübel rechts (wenn Platz)
-  const x0 = scene.content.x0 + PAD.left, x1 = scene.content.x1 - PAD.right;
-  const lx = x0 - 14;
-  if (lx > 3) {
-    b.art(streetLamp(), lx - 4, groundY + 6 - 52, 'late');
-    halos.push({ x: lx + 1, y: groundY - 40, r: 30, rgb: [255, 200, 120], a: 0.34 });
-  }
-  if (x1 + 22 < W) {
-    b.art(prop('can', 1), x1 + 10, groundY + 10, 'late');
-    b.art(planterBox(), x1 + 4, groundY - 8, 'late');
-  }
-  if (x0 - 34 > 0) b.art(bush(0), x0 - 34, groundY - 12, 'late');
-  if (x1 + 36 < W) b.art(bush(1), x1 + 24, groundY - 14, 'late');
 }
 
 /** Kulisse hinter dem Haus: ferne Hügel, Bäume, kleine Häuser mit Licht im Fenster. */
-function paintBackdrop(b, scene, groundY, halos) {
+function paintBackdrop(b, scene, groundY, ex) {
   const { W } = scene;
-  // Inhaltskoordinaten, damit die Kulisse beim Auffüllen nicht springt
   const cx0 = scene.ox;
   const far = rgbRamp(['#3c5a5a', '#5e8078', '#7c9c8c', '#98b4a0', '#b4ccb4']);
   const near = rgbRamp(['#2e4a32', '#4a6e44', '#628a52', '#7ca462', '#9cc078']);
   const hill = (x, a, f, p) => Math.round(Math.sin((x - cx0) / f + p) * a + Math.sin((x - cx0) / (f * 0.43) + p * 2) * a * 0.35);
   for (let x = 0; x < W; x++) {
-    const t1 = groundY - 58 + hill(x, 9, 38, 1.3);
-    for (let y = t1; y < groundY; y++) b.set(x, y, y === t1 ? far[3] : noise(x >> 1, y >> 1, 41) > 0.8 ? far[1] : far[2]);
-    const t2 = groundY - 30 + hill(x, 7, 26, 4.1);
+    const t1 = groundY - 70 + hill(x, 10, 38, 1.3);
+    for (let y = t1; y < groundY; y++) {
+      const k = (y - t1) / 30;
+      b.set(x, y, y === t1 ? far[3] : ditherPick(far[2], far[3], Math.max(0, 0.5 - k), x, y) === far[3] && noise(x >> 1, y >> 1, 41) > 0.8 ? far[1] : ditherPick(far[2], far[3], Math.max(0, 0.45 - k), x, y));
+    }
+    const t2 = groundY - 38 + hill(x, 7, 26, 4.1);
     for (let y = t2; y < groundY; y++) b.set(x, y, y === t2 ? near[3] : y === t2 + 1 ? near[2] : noise(x >> 1, y >> 1, 43) > 0.75 ? near[1] : near[2]);
   }
-  // kleine Häuser und Bäume auf den Hügeln (in Inhaltskoordinaten verteilt)
   const step = 34;
   for (let k = Math.floor(-cx0 / step) - 1; k * step + cx0 < W + step; k++) {
     const rr = rng(`ph:backdrop:${k}`);
     const x = k * step + cx0 + Math.floor(rr() * 20);
-    const base = groundY - 30 + hill(x, 7, 26, 4.1) + 2;
+    const base = groundY - 38 + hill(x, 7, 26, 4.1) + 2;
     const kind = rr();
     if (kind < 0.3) {
-      // Häuschen
       const w = 10 + Math.floor(rr() * 5), h = 7 + Math.floor(rr() * 3);
       b.rect(x, base - h, w, h + 2, rr() < 0.5 ? R.cream[1] : R.rose[1]);
       for (let j = 0; j < 5; j++) b.hline(x - 1 + j, x + w - j, base - h - 1 - j, R.roof[j === 0 ? 0 : 1]);
       const wx = x + 2 + Math.floor(rr() * (w - 5)), wy = base - h + 2;
       b.glow(wx, wy, C.lamp[2]); b.glow(wx + 1, wy, C.lamp[2]); b.glow(wx, wy + 1, C.lamp[1]); b.glow(wx + 1, wy + 1, C.lamp[1]);
-      halos.push({ x: wx + 1, y: wy + 1, r: 6, rgb: [255, 200, 120], a: 0.3 });
+      ex.halos.push({ x: wx + 1, y: wy + 1, r: 6, rgb: [255, 200, 120], a: 0.3 });
     } else if (kind < 0.85) {
-      // runder Baum
       const r = 5 + Math.floor(rr() * 4), ty = base - 4 - r;
       b.rect(x, ty + r, 2, 6, C.wood[1]);
       b.ellipse(x + 1, ty, r, r * 0.9, near[0]);
@@ -402,7 +452,224 @@ function paintBackdrop(b, scene, groundY, halos) {
   }
 }
 
-function paintRoofs(b, scene, halos) {
+const NB = {
+  walls: ['plaster', 'plasterB', 'plasterY', 'plasterR', 'plaster', 'plasterY'],
+  doors: [R.teal, R.brick, R.shutter, R.slate],
+  shutters: [R.shutter, R.shutterB, R.shutter, R.brick],
+  roofs: [R.roof, R.slate, R.roof, R.brick],
+  box: [['petal_red', 'petal_pink'], ['petal_yellow', 'petal_orange'], ['petal_purple', 'petal_white'], ['petal_pink', 'petal_white']],
+};
+
+/** Fenster eines Nachbarhauses: Läden, Glas (nachts leuchtend, wenn lit), Sprossen, Blumenkasten. */
+function nbWindow(b, x, y, w, h, rnd, ex, wall, o) {
+  const sh = NB.shutters[o.shut], fl = NB.box[o.box];
+  // Läden
+  for (const sx of [x - 4, x + w + 1]) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < 3; i++) b.set(sx + i, y + j, i === 0 ? sh[3] : i === 2 ? sh[1] : j % 3 === 1 ? sh[1] : sh[2]);
+    b.vline(sx - 1, y - 1, y + h, sh[0]); b.vline(sx + 3, y - 1, y + h, sh[0]);
+    b.hline(sx, sx + 2, y - 1, sh[0]); b.hline(sx, sx + 2, y + h, sh[0]);
+  }
+  b.rect(x - 1, y - 1, w + 2, h + 2, wall[4]);
+  b.hline(x - 1, x + w, y - 1, R.cream[3]);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const lit = o.lit;
+    const col = lit ? (j < h / 2 ? C.lamp[3] : C.lamp[2]) : mix(R.glass[2], R.glass[1], j / h * 0.6);
+    if (lit) b.glow(x + i, y + j, col); else b.set(x + i, y + j, (i + j) % 7 === 0 && i < w / 2 ? R.glass[4] : col);
+  }
+  b.vline(x + (w >> 1), y, y + h - 1, wall[4]); b.hline(x, x + w - 1, y + (h >> 1), wall[4]);
+  if (o.lit) { ex.halos.push({ x: x + w / 2, y: y + h / 2, r: 14, rgb: [255, 196, 110], a: 0.3 }); }
+  // Vorhang-Zipfel
+  if (o.lit) for (let j = 0; j < h - 3; j++) { b.set(x, y + j, R.rose[2]); if (j < h / 2) b.set(x + w - 1, y + j, R.rose[2]); }
+  // Brett + Blumenkasten
+  b.hline(x - 2, x + w + 1, y + h, R.cream[3]);
+  b.hline(x - 2, x + w + 1, y + h + 1, wall[1]);
+  const by = y + h + 2;
+  b.rect(x - 2, by, w + 4, 3, C.wood[2]);
+  b.hline(x - 2, x + w + 1, by, C.wood[3]);
+  b.hline(x - 2, x + w + 1, by + 2, C.wood[0]);
+  for (let i = -2; i < w + 2; i++) {
+    const nz = noise(x + i, by, 3);
+    b.set(x + i, by - 1, nz > 0.3 ? C.leaf[2] : C.leaf[1]);
+    if (nz > 0.45) { b.set(x + i, by - 2, nz > 0.8 ? C[fl[0]][3] : C.leaf[3]); }
+    if (nz > 0.7) b.set(x + i, by - 3, C[fl[i & 1 ? 0 : 1]][i & 2 ? 3 : 2]);
+    if (nz < 0.22) { b.set(x + i, by + 3, C.leaf[2]); if (nz < 0.1) b.set(x + i, by + 4, C.leaf[1]); }
+  }
+}
+
+/** Reihenhaus-Fassade mit Dach, Fenstern, Tür, Kamin. x = linke Kante, w Breite, h Höhe über dem Boden. */
+function paintNeighbor(b, x, w, h, groundY, rnd, ex, k) {
+  const wall = R[NB.walls[Math.floor(rnd() * NB.walls.length)]];
+  const roof = NB.roofs[Math.floor(rnd() * NB.roofs.length)];
+  const top = groundY - h, seed = Math.floor(rnd() * 1000);
+  for (let y = top; y < groundY; y++) for (let xx = x; xx < x + w; xx++) {
+    const n = noise(xx, y, seed);
+    let col = wall[2];
+    if (n > 0.93) col = wall[3]; else if (n < 0.05) col = wall[1];
+    if (vnoise(xx, y, 9, seed) > 0.68) col = mix(col, wall[1], 0.22);
+    if (xx === x) col = wall[3]; else if (xx === x + w - 1) col = wall[1];
+    b.set(xx, y, col);
+  }
+  b.vline(x - 1, top, groundY - 1, wall[0]);
+  // Gurtband zwischen den Geschossen und Sockel
+  const mid = top + Math.round(h * 0.46);
+  b.hline(x, x + w - 1, mid, wall[4]); b.hline(x, x + w - 1, mid + 1, wall[1]);
+  for (let y = groundY - 5; y < groundY; y++) for (let xx = x; xx < x + w; xx++) b.set(xx, y, y === groundY - 5 ? C.stone[3] : (xx + (y & 1) * 3) % 6 === 0 ? C.stone[1] : noise(xx >> 1, y, 5) > 0.5 ? C.stone[2] : mix(C.stone[2], wall[2], 0.3));
+  // Dach (Giebel zur Gasse)
+  const rh = Math.round(w * 0.46);
+  const cx = x + w / 2;
+  for (let j = 0; j <= rh; j++) {
+    const hw = (w / 2 + 2) * (1 - j / (rh + 1));
+    for (let xx = Math.ceil(cx - hw); xx <= Math.floor(cx + hw - 1); xx++) {
+      const row = Math.floor(j / 3), off = row % 2 ? 2 : 0;
+      let col = roof[2];
+      if (j % 3 === 0) col = roof[1]; else if ((xx + off) % 5 === 0) col = roof[1]; else if (j % 3 === 2) col = roof[3];
+      if (xx === Math.ceil(cx - hw) || xx === Math.floor(cx + hw - 1)) col = roof[0];
+      b.set(xx, top - 1 - j, col);
+    }
+  }
+  b.hline(Math.ceil(cx - (w / 2 + 2)) - 0, Math.floor(cx + w / 2 + 1), top, C.wood[0]);
+  b.hline(Math.ceil(cx - (w / 2 + 2)) + 1, Math.floor(cx + w / 2), top - 1, C.wood[3]);
+  // Dachfenster
+  if (rh >= 12) {
+    const dx = Math.round(cx) - 1, dy = top - 7 - Math.floor(rh * 0.2);
+    b.rect(dx - 2, dy - 3, 7, 7, R.cream[3]);
+    b.rect(dx - 1, dy - 2, 5, 5, R.cream[0]);
+    const lit = rnd() < 0.6;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { if (lit) b.glow(dx - 1 + i + 0, dy - 2 + j, C.lamp[2]); else b.set(dx - 1 + i, dy - 2 + j, R.glass[2]); }
+    if (lit) ex.halos.push({ x: dx + 1, y: dy, r: 9, rgb: [255, 196, 110], a: 0.3 });
+  }
+  // Kamin
+  if (rnd() < 0.55) {
+    const chx = Math.round(cx + (rnd() < 0.5 ? -1 : 1) * w * 0.22), chy = top - Math.round(rh * 0.55);
+    for (let y = chy - 9; y < chy + 6; y++) for (let xx = chx; xx < chx + 6; xx++) b.set(xx, y, xx === chx ? R.brick[0] : xx === chx + 5 ? R.brick[1] : (y + (xx & 1)) % 3 === 0 ? R.brick[1] : R.brick[2]);
+    b.hline(chx - 1, chx + 6, chy - 10, C.stone[3]); b.hline(chx - 1, chx + 6, chy - 9, C.stone[1]);
+    ex.smoke.push({ x: chx + 3, y: chy - 11, p: rnd() * 6, n: 7, h: 28, a: 0.5 });
+  }
+  // Fenster und Tür
+  const doorLeft = rnd() < 0.5, o = () => ({ shut: Math.floor(rnd() * NB.shutters.length), box: Math.floor(rnd() * NB.box.length), lit: rnd() < 0.62 });
+  const ww = 7, wh = 9, upY = top + Math.round(h * 0.12) + 1, gY = mid + 7;
+  const slots = w >= 42 ? [x + 11, x + w - 11 - ww] : [Math.round(cx - ww / 2)];
+  for (const sx of slots) nbWindow(b, sx, upY, ww, wh, rnd, ex, wall, o());
+  const dxs = doorLeft ? x + 6 : x + w - 6 - 9;
+  const winx = w >= 42 ? (doorLeft ? x + w - 11 - ww : x + 11) : null;
+  if (winx !== null) nbWindow(b, winx, gY, ww, wh - 1, rnd, ex, wall, o());
+  // Tür mit Bogen, Fensterchen, Klinke, Stufen
+  const dr = NB.doors[Math.floor(rnd() * NB.doors.length)], dh = 17, dw = 9, dy = groundY - 5 - dh;
+  b.rect(dxs - 1, dy - 2, dw + 2, dh + 2, R.cream[4]);
+  for (let j = 0; j < dh; j++) for (let i = 0; i < dw; i++) {
+    const arch = j < 3 && Math.hypot(i - 4, j - 3) > 4.6;
+    b.set(dxs + i, dy + j, arch ? wall[2] : i === 0 ? dr[3] : i === dw - 1 ? dr[1] : (j > 8 && (i === 2 || i === 6)) ? dr[1] : dr[2]);
+  }
+  const lit = rnd() < 0.6;
+  for (let i = 2; i < 7; i++) for (let j = 2; j < 6; j++) { if (lit) b.glow(dxs + i, dy + j, C.lamp[2]); else b.set(dxs + i, dy + j, R.glass[2]); }
+  b.vline(dxs + 4, dy + 2, dy + 5, dr[1]);
+  b.set(dxs + 7, dy + 11, C.lamp[3]);
+  if (lit) ex.halos.push({ x: dxs + 4, y: dy + 4, r: 12, rgb: [255, 196, 110], a: 0.26 });
+  b.hline(dxs - 2, dxs + dw + 1, groundY - 5, C.stone[3]);
+  // Topfpflanzen neben der Tür und Wandlaterne
+  const px = doorLeft ? dxs + dw + 3 : dxs - 6;
+  for (let i = 0; i < 2; i++) {
+    const bx = px + i * 4, by = groundY - 6;
+    b.rect(bx, by - 3, 3, 3, C.terracotta[2]); b.hline(bx, bx + 2, by - 3, C.terracotta[3]);
+    b.ellipse(bx + 1.5, by - 6, 2.6, 3, C.leaf[2]); b.set(bx + 1, by - 8, C.leaf[4]); b.set(bx, by - 6, C.leaf[3]);
+    if (i === 1 && k % 2) { b.set(bx + 2, by - 7, C.petal_pink[3]); b.set(bx + 1, by - 5, C.petal_pink[2]); }
+  }
+  const lx = doorLeft ? dxs + dw + 3 : dxs - 3;
+  b.glow(lx, dy + 2, C.lamp[2]); b.glow(lx, dy + 3, C.lamp[1]); b.set(lx, dy + 1, C.dark[3]); b.set(lx, dy + 4, C.dark[3]);
+  ex.halos.push({ x: lx, y: dy + 3, r: 14, rgb: [255, 200, 120], a: 0.3 });
+  // Rosenranke an der Wand
+  if (rnd() < 0.6) {
+    const rx = x + 1 + Math.floor(rnd() * 3);
+    for (let j = 0; j < 22; j++) for (let i = 0; i < 3; i++) if (noise(rx + i, groundY - 6 - j, seed + 7) > 0.35 + j / 40) { b.set(rx + i, groundY - 6 - j, noise(i, j, seed) > 0.8 ? C.petal_pink[3] : noise(i, j, seed + 1) > 0.5 ? C.leaf[2] : C.leaf[1]); }
+  }
+}
+
+function paintNeighbors(b, scene, groundY, ex) {
+  const { W } = scene;
+  const { x0, x1 } = houseSpan(scene);
+  for (const side of [-1, 1]) {
+    let edge = side < 0 ? x0 : x1;
+    for (let k = 0; k < 10; k++) {
+      const rnd = rng(`ph:nb:${side}:${k}`);
+      const w = 34 + Math.floor(rnd() * 14), h = 56 + Math.floor(rnd() * 34);
+      const xa = side < 0 ? edge - w : edge;
+      if (xa > W + 4 || xa + w < -4) break;
+      paintNeighbor(b, xa, w, h, groundY, rnd, ex, k);
+      edge += side * w;
+    }
+  }
+}
+
+/** Straße: Pflaster, Bordstein, Kopfsteinpflaster; Moos in den Fugen, Pfützen, Laub. */
+function paintStreet(b, scene, groundY, ex) {
+  const { W, H } = scene, ox = scene.ox;
+  const stoneW = rgbRamp(['#4a423c', '#6e6258', '#8e8072', '#aa9c8a', '#c8baa6']);
+  const cob = rgbRamp(['#2e2a2c', '#46403e', '#5e5650', '#7a7066', '#968a7c']);
+  for (let y = groundY; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = y - groundY, xi = x - ox;
+    let col;
+    if (k < 3) col = k === 0 ? C.stone[0] : k === 1 ? C.stone[2] : C.stone[1];
+    else if (k < 19) {
+      const row = Math.floor((k - 3) / 5), off = row % 2 ? 6 : 0, cell = Math.floor((xi + off) / 12);
+      const n = noise(cell, row, 31), inRow = (k - 3) % 5;
+      const edge = inRow === 4 || (xi + off) % 12 === 0;
+      col = n > 0.66 ? stoneW[3] : n > 0.33 ? stoneW[2] : mix(stoneW[2], R.wicker[2], 0.22);
+      if (inRow === 0 && !edge) col = mix(col, stoneW[4], 0.3);
+      if (noise(xi, y, 4) > 0.94) col = mix(col, stoneW[4], 0.4);
+      if (edge) col = noise(xi, y, 8) > 0.85 ? C.moss[2] : stoneW[1];
+      if (k < 7) col = mix(col, [20, 14, 12], 0.3 * (1 - (k - 3) / 4)); // Schatten am Sockel
+    } else if (k < 21) col = k === 19 ? stoneW[4] : k === 20 ? stoneW[2] : stoneW[1];
+    else {
+      const row = Math.floor((k - 21) / 3), off = row % 2 ? 2 : 0, cell = Math.floor((xi + off) / 5);
+      const n = noise(cell, row, 71), inRow = (k - 21) % 3;
+      col = n > 0.7 ? cob[3] : n > 0.35 ? cob[2] : cob[1];
+      if (inRow === 2 || (xi + off) % 5 === 0) col = cob[0];
+      else if (inRow === 0) col = mix(col, cob[4], 0.2);
+      if (k === 21) col = mix(col, [10, 8, 10], 0.5);
+    }
+    b.set(x, y, col);
+  }
+  // Gras und Blümchen in den Fugen am Sockel
+  for (let x = 0; x < W; x++) {
+    const xi = x - ox;
+    if (noise(xi, 3, 12) > 0.8) { b.set(x, groundY - 1, C.leaf[3]); b.set(x, groundY - 2, C.leaf[4]); if (noise(xi, 4, 12) > 0.7) b.set(x, groundY - 3, noise(xi, 5, 12) > 0.5 ? C.petal_yellow[3] : C.petal_white[3]); }
+  }
+  // Pfützen auf der Straße (Himmel spiegelt, Mondglanz) und Laub am Bordstein
+  for (let i = 0; i < 4; i++) {
+    const rr = rng(`ph:pud:${i}`), cx = Math.floor(rr() * 200) + i * 160 + ox, cy = groundY + 26 + Math.floor(rr() * 5);
+    if (cx < W - 10) paintPuddle(b, cx, cy, 8 + rr() * 5, 2, { rgb: [70, 86, 98], shine: [200, 218, 232], moon: true, seed: i });
+  }
+  for (let i = 0; i < 6; i++) {
+    const rr = rng(`ph:lv:${i}`), cx = Math.floor(rr() * 140) + i * 90 + ox;
+    paintLeaves(b, cx, groundY + 17 + Math.floor(rr() * 3), 14, 3, 6, [C.petal_orange[2], C.bw_russet[3], C.petal_yellow[2]], i);
+  }
+  // Glitzern in den Pfützen und Tau-Glanz
+  for (let i = 0; i < 6; i++) { const rr = rng(`ph:gl:${i}`); ex.glints.push({ x: Math.floor(rr() * W), y: groundY + 22 + Math.floor(rr() * 10), p: rr() * 6 }); }
+}
+
+/** Sockel unter den Häusern (Steinstufe) und Hausecken. */
+function paintPlinth(b, scene, groundY) {
+  for (const [, t] of columnTops(scene)) {
+    for (let x = t.x - 2; x < t.x + RW + 2; x++) {
+      b.set(x, groundY, C.stone[0]);
+      b.set(x, groundY + 1, C.stone[3]);
+      b.set(x, groundY + 2, C.stone[2]);
+      b.set(x, groundY + 3, C.stone[1]);
+    }
+  }
+}
+
+function paintExterior(b, scene, groundY, ex) {
+  paintClouds(b, scene, groundY);
+  paintBackdrop(b, scene, groundY, ex);
+  paintNeighbors(b, scene, groundY, ex);
+  paintStreet(b, scene, groundY, ex);
+  paintPlinth(b, scene, groundY);
+  // Spatz auf dem Ladenschild
+  void speckle;
+}
+
+function paintRoofs(b, scene, halos, ex) {
   const tops = columnTops(scene);
   const list = [...tops.entries()].sort((a, z) => a[0] - z[0]);
   for (const [c, t] of list) {
@@ -420,14 +687,17 @@ function paintRoofs(b, scene, halos) {
         if (y % 4 === 0) col = roofRamp[1];
         else if ((x + off) % 6 === 0) col = roofRamp[1];
         else if (y % 4 === 3) col = roofRamp[3];
+        // einzelne Ziegel heller/dunkler, Moos an der Kante
+        const nz = noise(Math.floor((x + off) / 6), row, 17 + c);
+        if (nz > 0.9 && y % 4 !== 0) col = roofRamp[3];
+        else if (nz < 0.08 && y % 4 !== 0) col = mix(col, roofRamp[1], 0.5);
+        if (y < 3 && noise(x, y, 6) > 0.86) col = C.moss[2];
         if (x === xa || x === xz) col = roofRamp[0];
         b.set(x, yy, col);
       }
     }
-    // Traufbrett
     b.hline(x0 - 1, x1 + 1, yb + 1, C.wood[0]);
     b.hline(x0, x1, yb, C.wood[3]);
-    // First
     const ty = yb - h;
     b.hline(x0 + Math.round(h * 1.15) - 1, x1 - Math.round(h * 1.15) + 1, ty, roofRamp[0]);
     // Gaube mit rundem Fenster (leuchtet nachts)
@@ -445,6 +715,9 @@ function paintRoofs(b, scene, halos) {
     }
     b.vline(cx, cy - 4, cy + 3, C.wood[1]);
     b.hline(cx - 4, cx + 4, cy, C.wood[1]);
+    // Blumenkasten unter dem Gaubenfenster
+    b.rect(cx - 7, cy + 6, 15, 3, C.wood[2]); b.hline(cx - 7, cx + 7, cy + 6, C.wood[3]); b.hline(cx - 7, cx + 7, cy + 8, C.wood[0]);
+    for (let i = -7; i <= 7; i++) { const nz = noise(cx + i, 6, 5 + c); b.set(cx + i, cy + 5, nz > 0.3 ? C.leaf[2] : C.leaf[1]); if (nz > 0.55) b.set(cx + i, cy + 4, C[['petal_pink', 'petal_red', 'petal_white'][(i + 9) % 3]][3]); if (nz < 0.3) b.set(cx + i, cy + 9, C.leaf[2]); }
     halos.push({ x: cx + 0.5, y: cy, r: 16, rgb: [255, 196, 110] });
     // Schornstein (erste Spalte)
     if (c === list[0][0]) {
@@ -456,37 +729,48 @@ function paintRoofs(b, scene, halos) {
       b.rect(sx - 1, sy - 12, 12, 2, C.stone[2]);
       b.hline(sx - 1, sx + 10, sy - 12, C.stone[3]);
       b.hline(sx - 1, sx + 10, sy - 11, C.stone[1]);
-      // Rauchwölkchen
-      for (const [dx, dy, r] of [[4, -16, 2.2], [7, -21, 2.8], [3, -27, 3.2], [8, -33, 2.6]]) b.ellipse(sx + dx, sy + dy, r, r * 0.8, [236, 232, 226], 150);
+      ex.smoke.push({ x: sx + 5, y: sy - 14, p: 0.3, n: 9, h: 34, a: 0.6 });
     }
   }
-  // Ladenschild auf dem Dach über der Traufe der ersten Spalte
+  // Ladenschild auf dem Dach über der Traufe der ersten Spalte, Spatz darauf
   const t0 = tops.get(scene.sections[0].c);
-  b.art(shopSign(), t0.x + RW / 2, t0.y - 14, 'late');
+  const ss = shopSign();
+  b.art(ss, t0.x + RW / 2, t0.y - 14, 'late');
+  const sx = t0.x + RW / 2 - 26, sy = t0.y - 14;
+  ex.anim.push({ x: sx, y: sy + 1, frames: [S('sparrow', 0, { f: 0 }), S('sparrow', 0, { f: 1 }), S('sparrow', 0, { f: 2 })], seq: [0, 0, 0, 2, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2], fps: 1.4, p: 0.3, when: 'day' });
 }
 
-// --- Hintergrund: Zimmer ----------------------------------------------------------
+// =====================================================================================================
+// Hintergrund: Zimmer
+// =====================================================================================================
 
+const roomCache = new Map();
 function paintRoom(s) {
+  const hit = roomCache.get(s.index);
+  if (hit) { roomCache.delete(s.index); roomCache.set(s.index, hit); return hit; }
   const b = new Buf(RW, RH);
   const th = THEMES[s.theme];
-  const room = { halos: [], beams: [] };
+  const room = { halos: [], beams: [], motes: [], anim: [], flicker: [] };
   const rr = rng(`ph:paint:${s.index}`);
-  paintWall(b, th, s.seed, s.type === 'glass');
+  paintWall(b, th, s.seed);
   paintFloor(b, s.type === 'glass' ? 'tiles' : s.type === 'potting' ? 'boards' : 'planks', s.seed);
   // Teppich
-  if (s.type !== 'potting') rug(b, s.type === 'nook' ? 112 : s.type === 'stairs' ? 96 : 74, s.type === 'nook' ? 176 : 168, s.type === 'glass' ? 40 : 34, 13, th.rug, s.seed);
-  else rug(b, 70, 176, 24, 10, ['leaf_sage', 'cream'], s.seed); // Fußmatte
+  if (s.type === 'laden') rug(b, 'oval', 70, 172, 40, 13, th.rugCols, s.seed);
+  else if (s.type === 'nook') rug(b, th.rug === 'oval' ? 'kilim' : th.rug, 110, 177, 38, 12, th.rugCols, s.seed);
+  else if (s.type === 'stairs') rug(b, th.rug === 'kilim' ? 'runner' : th.rug, 96, 170, 40, 11, th.rugCols, s.seed);
+  else if (s.type === 'glass') rug(b, th.rug === 'oval' ? 'round' : th.rug, 72, 168, 40, 12, th.rugCols, s.seed);
+  else rug(b, 'kilim', 70, 178, 24, 8, ['leaf_sage', 'cream'], s.seed); // Fußmatte
   ROOMS[s.type](b, s, room, rr);
-  // Lichterkette unter der Decke
   fairyLights(b, 6, RW - 7, CEIL + 1, s.seed, room);
-  // Rahmen: Deckenbalken, Seitenwände (Ziegel), Boden-Querschnitt
   frame(b);
   const res = b.finish();
-  return { ...res, ...room };
+  const out = { ...res, ...room };
+  roomCache.set(s.index, out);
+  if (roomCache.size > 64) roomCache.delete(roomCache.keys().next().value);
+  return out;
 }
 
-function paintWall(b, th, seed, glass) {
+function paintWall(b, th, seed) {
   const w = R[th.wall];
   for (let y = CEIL; y < WALL; y++)
     for (let x = 0; x < RW; x++) {
@@ -499,9 +783,13 @@ function paintWall(b, th, seed, glass) {
         col = (cx === 5 && cy >= 3 && cy <= 5) ? w[1] : (cx === 4 || cx === 6) && cy === 4 ? C.leaf_sage[3] : w[2];
       }
       if (noise(x, y, seed) > 0.96) col = w[3];
+      // Raumtiefe: unter der Decke und in den Ecken dunkler (gedithert), Tapete vergilbt fleckig
+      const dTop = (y - CEIL) / 16, dSide = Math.min(x, RW - 1 - x) / 14;
+      const shade = Math.max(0, 1 - dTop) * 0.7 + Math.max(0, 1 - dSide) * 0.55;
+      if (shade > 0 && bayer(x, y) < shade) col = mix(col, w[1], 0.55);
+      else if (vnoise(x, y, 14, seed) > 0.72 && bayer(x + 1, y) < 0.35) col = mix(col, w[1], 0.2);
       b.set(x, y, col);
     }
-  // Schatten unter der Decke
   b.hline(0, RW - 1, CEIL, w[1]);
   // Vertäfelung unten
   const top = WALL - 22;
@@ -514,16 +802,17 @@ function paintWall(b, th, seed, glass) {
       else if (k === 1) col = wr[3];
       else if (y > top + 3 && y < WALL - 6 && (k === 3 || k === 14)) col = k === 3 ? wr[1] : wr[3];
       else if (noise(x, y >> 2, seed + 9) > 0.86) col = wr[3];
+      if (y > top + 2 && bayer(x, y) < (y - top) / 40) col = mix(col, wr[1], 0.35);
       b.set(x, y, col);
     }
   b.hline(0, RW - 1, top - 2, wr[3]);
   b.hline(0, RW - 1, top - 1, wr[4]);
   b.hline(0, RW - 1, top, wr[0]);
+  for (let x = 0; x < RW; x++) b.mixAt(x, top + 1, [20, 12, 8], 0.25);
   // Fußleiste
   b.rect(0, WALL - 4, RW, 3, C.wood[2]);
   b.hline(0, RW - 1, WALL - 4, C.wood[3]);
   b.hline(0, RW - 1, WALL - 1, C.wood[0]);
-  void glass;
 }
 
 function paintFloor(b, kind, seed) {
@@ -534,38 +823,79 @@ function paintFloor(b, kind, seed) {
         const tx = Math.floor(x / 10), ty = Math.floor((y - WALL) / 8);
         const dark = (tx + ty) % 2;
         col = dark ? mix(C.terracotta[3], C.gh_pumpkin_beige[2], 0.45) : C.gh_pumpkin_beige[3];
+        const wear = noise(tx, ty, seed + 4);
+        if (wear > 0.7) col = mix(col, C.gh_pumpkin_beige[4], 0.35); else if (wear < 0.2) col = mix(col, C.terracotta[2], 0.25);
         if ((x % 10 === 9) || ((y - WALL) % 8 === 7)) col = C.gh_pumpkin_beige[1];
+        else if (x % 10 === 0 || (y - WALL) % 8 === 0) col = mix(col, [255, 250, 230], 0.25);
         else if (noise(x, y, seed) > 0.9) col = dark ? C.terracotta[3] : C.gh_pumpkin_beige[4];
+        if (vnoise(x, y, 18, seed) > 0.7 && bayer(x, y) < 0.3) col = mix(col, C.moss[2], 0.15);
       } else {
         const ph = kind === 'boards' ? 8 : 6;
         const ramp = kind === 'boards' ? R.darkwood : C.wood;
         const row = Math.floor((y - WALL) / ph);
-        const off = (row * 37) % 53;
-        const n = noise(x >> 3, y, seed + row);
-        const base = row % 4 === 1 ? mix(ramp[2], ramp[3], 0.5) : row % 4 === 3 ? mix(ramp[2], ramp[1], 0.25) : ramp[2];
-        col = n > 0.88 ? mix(base, ramp[1], 0.35) : n < 0.08 ? mix(base, ramp[3], 0.5) : base;
-        if ((y - WALL) % ph === ph - 1) col = mix(ramp[1], ramp[2], 0.3);
-        if ((x + off) % 53 === 0) col = mix(ramp[1], ramp[2], 0.3);
+        const segLen = 46 + ((row * 13) % 22), off = (row * 37) % segLen, seg = Math.floor((x + off) / segLen);
+        const tone = noise(seg, row, seed + 11);
+        let col0 = tone > 0.7 ? mix(ramp[2], ramp[3], 0.55) : tone > 0.45 ? ramp[2] : tone > 0.2 ? mix(ramp[2], ramp[1], 0.3) : mix(ramp[2], ramp[1], 0.5);
+        const inRow = (y - WALL) % ph;
+        const grain = noise(x >> 3, y, seed + row);
+        col = grain > 0.86 ? mix(col0, ramp[1], 0.35) : grain < 0.1 ? mix(col0, ramp[3], 0.5) : col0;
+        if (inRow === 0) col = mix(col, ramp[3], 0.35);
+        if (inRow === ph - 1) col = mix(ramp[1], ramp[2], 0.3);
+        if ((x + off) % segLen === 0) col = mix(ramp[1], ramp[2], 0.3);
+        // Nägel und Astlöcher
+        if ((x + off) % segLen === 3 && (inRow === 2 || inRow === ph - 3)) col = ramp[0];
+        if (noise(seg, row, seed + 33) > 0.93 && Math.abs((x + off) % segLen - segLen / 2) < 3 && Math.abs(inRow - ph / 2) < 1.6) col = ramp[1];
+        // Fußboden: vorn leicht heller, hinten (Wand) dunkler
+        const dWall = (y - WALL) / 16;
+        if (dWall < 1 && bayer(x, y) < (1 - dWall) * 0.4) col = mix(col, [24, 14, 10], 0.22);
       }
       b.set(x, y, col);
     }
-  // weicher Schatten an der Wand
   for (let x = 0; x < RW; x++) { b.set(x, WALL, C.dark[2], 120); b.set(x, WALL + 1, C.dark[3], 60); }
 }
 
-function rug(b, cx, cy, rx, ry, [outer, inner], seed) {
+/** Teppich: 'oval' (Streifenrand), 'round' (geflochten), 'kilim' (Rauten), 'runner' (Streifen). */
+function rug(b, kind, cx, cy, rx, ry, [outer, inner], seed) {
   const o = R[outer] || C[outer], n = R[inner] || C[inner];
-  b.ellipse(cx, cy, rx + 1, ry + 1, o[0]);
-  b.ellipse(cx, cy, rx, ry, o[2]);
-  b.ellipse(cx, cy, rx - 4, ry - 2.5, n[3]);
-  for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
-    for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-      const d = ((x + 0.5 - cx) / (rx - 4)) ** 2 + ((y + 0.5 - cy) / (ry - 2.5)) ** 2;
-      if (d <= 1 && d > 0.55 && (x + y) % 4 === 0) b.set(x, y, o[3]);
-      if (d <= 0.18) b.set(x, y, (x + y) % 2 ? o[3] : n[4]);
+  const rect = kind === 'kilim' || kind === 'runner';
+  for (let y = Math.floor(cy - ry - 3); y <= cy + ry + 3; y++)
+    for (let x = Math.floor(cx - rx - 4); x <= cx + rx + 4; x++) {
+      const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+      let d;
+      if (rect) d = Math.max(Math.abs(dx), Math.abs(dy) * 1.02);
+      else d = Math.hypot(dx, dy);
+      if (d > 1.04) continue;
+      let col;
+      if (d > 0.98) col = o[0];
+      else if (kind === 'oval') {
+        col = d > 0.8 ? o[2] : n[3];
+        if (d > 0.8 && (x + y) % 4 === 0) col = o[3];
+        if (d > 0.74 && d <= 0.8) col = o[1];
+        if (d <= 0.18) col = (x + y) % 2 ? o[3] : n[4];
+        else if (d < 0.6 && d > 0.45 && (x + y) % 3 === 0) col = o[3];
+      } else if (kind === 'round') {
+        const ring = Math.floor(d * 7);
+        col = [o[2], n[3], o[3], n[2], o[1], n[4], o[2]][ring % 7];
+        if ((x * 2 + y) % 4 === 0) col = mix(col, o[1], 0.3);
+      } else if (kind === 'kilim') {
+        col = n[3];
+        if (d > 0.78) col = o[2];
+        if (d > 0.7 && d <= 0.78) col = o[1];
+        const u = Math.abs(((x - cx) % 8 + 8) % 8 - 4) + Math.abs(((y - cy) % 6 + 6) % 6 - 3) * 1.3;
+        if (d < 0.66 && u < 2.1) col = o[3];
+        else if (d < 0.66 && u < 2.8) col = o[1];
+        if (d < 0.66 && (x - cx) % 8 === 0 && (y - cy) % 6 === 0) col = n[4];
+      } else {
+        col = Math.floor((x - cx + rx) / 5) % 2 ? o[2] : n[3];
+        if (d > 0.82) col = o[1];
+        if ((x + y) % 5 === 0 && d < 0.8) col = mix(col, o[3], 0.4);
+      }
+      if (d > 0.9 && dy > 0.25 && bayer(x, y) < 0.5) col = mix(col, [20, 12, 8], 0.2); // Schattenkante unten
+      b.set(x, y, col);
     }
-  // Fransen
-  for (let x = Math.floor(cx - rx + 4); x <= cx + rx - 4; x += 2) { b.set(x, Math.round(cy - ry - 2), n[1]); }
+  // Fransen links und rechts bzw. oben und unten
+  if (rect) for (let y = Math.floor(cy - ry + 1); y < cy + ry; y += 2) { b.set(Math.round(cx - rx - 1), y, n[1]); b.set(Math.round(cx - rx - 2), y, n[2]); b.set(Math.round(cx + rx + 0), y, n[1]); b.set(Math.round(cx + rx + 1), y, n[2]); }
+  else for (let x = Math.floor(cx - rx + 5); x <= cx + rx - 5; x += 2) b.set(x, Math.round(cy - ry - 2 + 0.5 * Math.abs(x - cx) / rx), n[1]);
   void seed;
 }
 
@@ -587,8 +917,8 @@ function fairyLights(b, x0, x1, y, seed, room) {
 }
 
 function frame(b) {
-  // Deckenbalken (Boden der Etage darüber)
-  for (let y = 0; y < CEIL; y++) for (let x = 0; x < RW; x++) b.set(x, y, y === 0 ? R.darkwood[0] : y === CEIL - 1 ? R.darkwood[0] : y === 1 ? R.darkwood[3] : R.darkwood[2]);
+  // Deckenbalken (Boden der Etage darüber) mit Maserung und Eisenwinkeln
+  for (let y = 0; y < CEIL; y++) for (let x = 0; x < RW; x++) b.set(x, y, y === 0 ? R.darkwood[0] : y === CEIL - 1 ? R.darkwood[0] : y === 1 ? R.darkwood[3] : noise(x >> 2, y, 3) > 0.8 ? R.darkwood[1] : R.darkwood[2]);
   for (let x = 8; x < RW; x += 24) for (let y = 1; y < CEIL - 1; y++) b.set(x, y, R.darkwood[1]);
   // Boden-Querschnitt (Puppenhaus-Kante)
   for (let y = SLAB; y < RH; y++) for (let x = 0; x < RW; x++) {
@@ -603,14 +933,14 @@ function frame(b) {
   for (const x0 of [0, RW - 4])
     for (let y = 0; y < RH; y++) for (let x = x0; x < x0 + 4; x++) {
       const row = Math.floor(y / 3), off = row % 2 ? 2 : 0;
-      let col = (y % 3 === 2 || (x + off) % 4 === 0) ? R.brick[1] : R.brick[2];
+      let col = (y % 3 === 2 || (x + off) % 4 === 0) ? R.brick[1] : noise(x, y, 5) > 0.85 ? R.brick[3] : R.brick[2];
       if (x === x0) col = R.brick[0];
       if (x === x0 + 3) col = R.brick[0];
       b.set(x, y, col);
     }
 }
 
-/** Fenster mit Löchern für den Himmel. style: 'shop' | 'round' | 'small' */
+/** Fenster mit Löchern für den Himmel. */
 function windowAt(b, x, y, w, h, opts = {}) {
   const fr = opts.paint ? R.cream : C.wood;
   b.rect(x - 3, y - 3, w + 6, h + 6, fr[0]);
@@ -620,14 +950,12 @@ function windowAt(b, x, y, w, h, opts = {}) {
   b.clear(x, y, w, h);
   // Spiegelung im Glas
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((i + j) % 11 === 0 && i < w / 2) b.set(x + i, y + j, [255, 255, 255], 46);
-  // Sprossen
   const bars = opts.bars ?? [Math.floor(w / 2)];
   for (const bx of bars) b.vline(x + bx, y, y + h - 1, fr[2]);
   for (const by of opts.hbars ?? [Math.floor(h / 2)]) b.hline(x, x + w - 1, y + by, fr[2]);
 }
 
 function sill(b, x0, x1, sy) {
-  // Oberfläche sy-2..sy, Kante sy+1..sy+3, Schatten darunter
   for (let x = x0; x <= x1; x++) {
     b.set(x, sy - 3, C.wood[0]);
     b.set(x, sy - 2, C.wood[2]);
@@ -636,9 +964,11 @@ function sill(b, x0, x1, sy) {
     b.set(x, sy + 1, C.wood[4]);
     b.set(x, sy + 2, C.wood[2]);
     b.set(x, sy + 3, C.wood[0]);
-    b.set(x, sy + 4, C.dark[3], 70);
+    b.set(x, sy + 4, C.dark[3], 90);
+    if (noise(x, sy, 7) > 0.8) b.set(x, sy - 1, C.wood[4]);
   }
   for (let y = sy - 3; y <= sy + 3; y++) { b.set(x0, y, C.wood[0]); b.set(x1, y, C.wood[0]); }
+  for (let x = x0 + 1; x < x1; x++) { b.mixAt(x, sy + 5, [20, 12, 8], 0.2); b.mixAt(x, sy + 6, [20, 12, 8], 0.1); }
 }
 
 function curtain(b, x, y, h, ramp, left) {
@@ -649,7 +979,6 @@ function curtain(b, x, y, h, ramp, left) {
       b.set(xx, y + j, i === w - 1 ? ramp[0] : (i + j) % 3 === 0 ? ramp[1] : i === 0 ? ramp[3] : ramp[2]);
     }
   }
-  // Raffband
   const ty = y + Math.round(h * 0.55);
   for (let i = 0; i < 4; i++) b.set(left ? x + i : x - i, ty, C.petal_yellow[2]);
 }
@@ -661,162 +990,41 @@ function sconce(b, x, y, room) {
   for (let i = -1; i <= 1; i++) { b.glow(x + i, y, C.lamp[3]); b.glow(x + i, y + 2, C.lamp[1]); }
   b.hline(x - 3, x + 3, y - 1, C.petal_white[1]);
   room.halos.push({ x: x + 0.5, y: y + 1, r: 22, rgb: [255, 196, 120], a: 0.36 });
+  room.flicker.push({ x: x + 0.5, y: y + 1, r: 16, rgb: [255, 190, 110], a: 0.1, p: x * 0.13 });
 }
 
-const ROOMS = {
-  laden(b, s, room) {
-    // Schaufenster mit Gardinen, OFFEN-Schild, Fensterbank
-    windowAt(b, 12, 18, 64, 66, { bars: [21, 42], hbars: [24] });
-    curtain(b, 10, 16, 40, R.rose, true);
-    curtain(b, 78, 16, 40, R.rose, false);
-    b.hline(8, 80, 15, C.wood[1]);
-    b.hline(8, 80, 14, C.wood[3]);
-    b.art(sign('OFFEN'), 44 - Math.floor((textWidth('OFFEN') + 6) / 2), 28);
-    sill(b, 8, 80, 92);
-    // Sonnenstrahlen durchs Schaufenster
-    room.beams.push({ pts: [[14, 20], [74, 20], [128, 186], [50, 186]], rgb: [255, 236, 190], a: 0.12, when: 'day' });
-    // Wandregal-Rückwand (Schattenkante) und Konsolen
-    for (const yb of [46, 78]) for (let x = 92; x <= 156; x++) b.set(x, yb + 4, C.dark[3], 60);
-    for (const yb of [46, 78]) for (const bx of [96, 150]) { b.vline(bx, yb + 2, yb + 9, C.wood[0]); b.line(bx, yb + 9, bx + (bx < 120 ? 5 : -5), yb + 3, C.wood[1]); }
-    // Wandleuchte zwischen Fenster und Regal
-    sconce(b, 86, 62, room);
-    // Bilderrahmen
-    b.art(prop('frame', 1), 86, 92 - 6);
-    // Kreidetafel mit Preisen am Thekenende (Wand)
-    chalkboard(b, 120, 92);
-  },
-  nook(b, s, room) {
-    // Bücherregal (Rückwand mit Büchern), Bretter kommen als Teile
-    const x0 = 8, x1 = 58;
-    for (let y = 16; y < WALL; y++) for (let x = x0; x <= x1; x++) b.set(x, y, x === x0 || x === x1 ? R.darkwood[0] : (x - x0) % 12 === 11 ? R.darkwood[1] : R.darkwood[2]);
-    b.rect(x0 - 1, 14, x1 - x0 + 3, 3, C.wood[2]);
-    b.hline(x0 - 1, x1 + 1, 14, C.wood[3]);
-    const bookCols = [C.petal_red, C.leaf_deep, C.petal_blue, R.ochre, C.cream, C.terracotta, C.petal_purple, C.leaf_sage];
-    const rr = rng(`ph:books:${s.index}`);
-    for (const [yb, skip] of [[44, [16, 30]], [72, [38, 52]], [100, [18, 34]]]) {
-      let x = x0 + 2;
-      while (x < x1 - 2) {
-        const w = 2 + Math.floor(rr() * 2), h = 8 + Math.floor(rr() * 6);
-        if (x + w >= skip[0] && x <= skip[1]) { x = skip[1] + 1; continue; }
-        const col = bookCols[Math.floor(rr() * bookCols.length)];
-        const lean = rr() < 0.1;
-        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.set(x + i + (lean ? Math.floor(j / 5) - 1 : 0), yb - 3 - j, i === 0 ? col[3] : i === w - 1 ? col[1] : col[2]);
-        if (h > 9) b.hline(x, x + w - 1, yb - 3 - h + 3, col[4]);
-        x += w + (rr() < 0.15 ? 2 : 0);
-      }
-    }
-    // Fenster mit Fenstersitz
-    windowAt(b, 70, 26, 44, 50, { bars: [22], hbars: [20] });
-    curtain(b, 68, 24, 34, R.sage, true);
-    curtain(b, 116, 24, 34, R.sage, false);
-    b.hline(64, 120, 22, C.wood[1]);
-    sill(b, 66, 118, 84);
-    // Sitzkissen-Bank unter dem Fenster
-    b.rect(66, 96, 52, 12, C.wood[2]);
-    b.hline(66, 117, 96, C.wood[3]);
-    b.rect(68, 92, 48, 5, R.rose[2]);
-    b.hline(68, 115, 92, R.rose[3]);
-    b.hline(68, 115, 96, R.rose[1]);
-    // Uhr und Bilder
-    clock(b, 140, 70);
-    b.art(prop('frame', 2), 132, 102 - 10);
-    b.art(prop('frame', 0), 148, 100 - 10);
-    room.beams.push({ pts: [[72, 28], [112, 28], [150, 186], [104, 186]], rgb: [255, 236, 190], a: 0.1, when: 'day' });
-  },
-  potting(b, s, room) {
-    // Lochwand mit Werkzeug
-    const x0 = 10, x1 = 74, y0 = 24, y1 = 56;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      let col = C.gh_pumpkin_beige[2];
-      if (x === x0 || y === y0) col = C.gh_pumpkin_beige[3];
-      if (x === x1 || y === y1) col = C.gh_pumpkin_beige[0];
-      else if ((x - x0) % 4 === 2 && (y - y0) % 4 === 2) col = C.gh_pumpkin_beige[1];
-      b.set(x, y, col);
-    }
-    b.art(tools(), x0 + 3, y0 + 2);
-    // Schaufel- und Rechen-Silhouetten an Haken: in tools()
-    // rundes Fenster
-    for (let y = 22; y <= 58; y++) for (let x = 108; x <= 144; x++) {
-      const d = Math.hypot(x + 0.5 - 126, y + 0.5 - 40);
-      if (d <= 18) b.set(x, y, d > 16.5 ? C.wood[0] : d > 15 ? C.wood[3] : C.wood[1]);
-    }
-    for (let y = 26; y <= 54; y++) for (let x = 112; x <= 140; x++) if (Math.hypot(x + 0.5 - 126, y + 0.5 - 40) <= 14) b.clear(x, y);
-    b.vline(126, 26, 54, C.wood[2]);
-    b.hline(112, 140, 40, C.wood[2]);
-    room.beams.push({ pts: [[114, 30], [138, 30], [156, 186], [120, 186]], rgb: [255, 236, 190], a: 0.09, when: 'day' });
-    // Saatgut-Schubladen an der Wand (rechts unten)
-    seedDrawers(b, 106, 70);
-    sconce(b, 86, 60, room);
-  },
-  glass(b, s, room) {
-    // Glaswand mit Sprossen (weiß lackiert), Kniestock aus Ziegeln
-    const gy0 = 9, gy1 = 92;
-    b.clear(5, gy0, RW - 10, gy1 - gy0);
-    for (let y = gy0; y < gy1; y++) for (let x = 5; x < RW - 5; x++) if ((x + y) % 13 === 0 && y > 30) b.set(x, y, [255, 255, 255], 44);
-    const fr = R.cream;
-    for (let x = 5; x < RW - 5; x += 25) { b.vline(x, gy0, gy1, fr[3]); b.vline(x + 1, gy0, gy1, fr[1]); }
-    b.vline(RW - 6, gy0, gy1, fr[1]);
-    for (const y of [gy0, 36, 64]) { b.hline(5, RW - 6, y, fr[3]); b.hline(5, RW - 6, y + 1, fr[1]); }
-    // Bogenmuster oben
-    for (let x = 5; x < RW - 5; x++) { const k = (x - 5) % 25; b.set(x, gy0 + 2 + Math.round(Math.abs(k - 12) / 4), fr[2]); }
-    for (let y = gy1; y < WALL; y++) for (let x = 0; x < RW; x++) {
-      const row = y - gy1, off = Math.floor(row / 4) % 2 ? 4 : 0;
-      b.set(x, y, row % 4 === 3 || (x + off) % 8 === 0 ? R.brick[1] : noise(x, y, s.seed) > 0.85 ? R.brick[3] : R.brick[2]);
-    }
-    sill(b, 4, RW - 5, 96);
-    room.beams.push({ pts: [[10, 12], [150, 12], [160, 190], [40, 190]], rgb: [255, 240, 200], a: 0.08, when: 'day' });
-    // Lampions an einer Schnur
-    for (const lx of [55, 105]) {
-      b.vline(lx, CEIL, CEIL + 8, C.dark[3]);
-      for (let j = 0; j < 6; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) < 3 - (j === 0 || j === 5 ? 1 : 0)) b.glow(lx + i, CEIL + 9 + j, j < 2 ? C.lamp[3] : C.lamp[2]);
-      room.halos.push({ x: lx + 0.5, y: CEIL + 12, r: 20, rgb: [255, 200, 120], a: 0.34 });
-    }
-  },
-  stairs(b, s, room) {
-    // Treppe an der Rückwand, von links unten nach rechts oben durch die Decke
-    const steps = 12;
-    for (let i = 0; i < steps; i++) {
-      const sx = 8 + i * 12, top = WALL - 9 * (i + 1);
-      // Stufe: Trittfläche + Setzstufe; darunter die Wange
-      for (let x = sx; x < sx + 12; x++) {
-        b.set(x, top - 2, C.wood[2]);
-        b.set(x, top - 1, C.wood[3]);
-        b.set(x, top, C.wood[3]);
-        b.set(x, top + 1, C.wood[4]);
-        for (let y = top + 2; y < top + 9; y++) b.set(x, y, y === top + 2 ? C.wood[1] : C.wood[2]);
-        for (let y = top + 9; y < WALL - 4; y++) b.set(x, y, (x + y) % 9 === 0 ? R.darkwood[1] : R.darkwood[2]);
-      }
-      b.vline(sx, top - 2, top + 8, C.wood[1]);
-      // Handlauf-Pfosten an der Wand
-      if (i % 2 === 0) b.vline(sx + 6, top - 14, top - 3, C.wood[1]);
-    }
-    // Handlauf
-    b.line(8, WALL - 9 - 14, 8 + 12 * steps, WALL - 9 * (steps + 1) - 14, C.wood[3]);
-    b.line(8, WALL - 9 - 13, 8 + 12 * steps, WALL - 9 * (steps + 1) - 13, C.wood[1]);
-    // Unter der Treppe: Schrank mit Tür und Herz
-    b.rect(14, 80, 40, WALL - 84, R.darkwood[1]);
-    b.rect(16, 82, 18, WALL - 88, C.wood[2]);
-    b.rect(36, 82, 16, WALL - 88, C.wood[2]);
-    b.set(32, 96, C.lamp[2]); b.set(38, 96, C.lamp[2]);
-    // Bilder entlang der Treppe
-    b.art(prop('frame', 0), 30, 50);
-    b.art(prop('frame', 2), 62, 26);
-    b.art(prop('stand', 1), 136, 98);
-    sconce(b, 100, 70, room);
-  },
-};
-
-function chalkboard(b, x, y) {
-  // kleine Tafel mit Pflanzenkreide, Unterkante y (Wand neben dem Regal unten)
-  const x0 = x - 12, y0 = y - 2;
-  for (let j = 0; j < 12; j++) for (let i = 0; i < 26; i++) {
-    const edge = i === 0 || j === 0 || i === 25 || j === 11;
-    b.set(x0 + i, y0 + j, edge ? C.wood[1] : i === 1 || j === 1 ? C.wood[3] : C.dark[2]);
+/** Staubkörnchen im Lichtstrahl (Viereck oben links/rechts, unten rechts/links). */
+function beamMotes(room, rnd, pts, n) {
+  const [p0, p1, p2, p3] = pts;
+  for (let i = 0; i < n; i++) {
+    const t = 0.08 + rnd() * 0.8, u = rnd();
+    const l = [p0[0] + (p3[0] - p0[0]) * t, p0[1] + (p3[1] - p0[1]) * t], r = [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t];
+    room.motes.push({ x: Math.round(l[0] + (r[0] - l[0]) * u), y: Math.round(l[1] + (r[1] - l[1]) * u), p: rnd() * 6.28 });
   }
-  // Kreide: kleines Blatt-Doodle, Herz und zwei Zeilen
-  for (const [i, j] of [[5, 3], [4, 4], [5, 4], [6, 4], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [5, 6], [5, 7], [5, 8]]) b.set(x0 + i, y0 + j, j === 8 || j === 7 ? C.petal_white[2] : C.leaf[3]);
-  for (let i = 10; i <= 19; i++) { if (i % 4 !== 1) b.set(x0 + i, y0 + 4, C.petal_white[2]); if (i < 17 && i % 3) b.set(x0 + i, y0 + 7, C.petal_white[1]); }
-  for (const [i, j] of [[20, 6], [22, 6], [19, 7], [20, 7], [21, 7], [22, 7], [23, 7], [20, 8], [21, 8], [22, 8], [21, 9]]) b.set(x0 + i, y0 + j, C.petal_pink[3]);
+}
+
+/** Kleine Tafel mit Kreide (PixelArt, oben links). */
+function chalkMenu(w, h, rows) {
+  const a = new PixelArt(w, h);
+  a.layer('wood').rect(0, 0, w, h);
+  const bd = a.layer(RH_.chalk, { outline: false, shading: false });
+  bd.rect(2, 2, w - 4, h - 4, BASE);
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) if (noise(x, y, 17) > 0.93) bd.set(x, y, LIGHT);
+  const ch = a.layer('petal_white', { outline: false, shading: false });
+  const gr = a.layer('leaf', { outline: false, shading: false });
+  const pk = a.layer('petal_pink', { outline: false, shading: false });
+  const yl = a.layer('petal_yellow', { outline: false, shading: false });
+  let y = 4;
+  for (const r of rows) {
+    if (r.t) { text(ch, r.cx ?? 4, y, r.t, HIGH); y += 7; continue; }
+    // Zeile mit Symbol, gepunkteter Linie und Preis
+    const sym = r.s === 'leaf' ? gr : r.s === 'heart' ? pk : yl;
+    sym.set(4, y + 1, LIGHT).set(5, y, LIGHT).set(5, y + 1, BASE).set(5, y + 2, SHADE).set(6, y + 1, LIGHT);
+    for (let x = 9; x < w - 12; x += 2) ch.set(x, y + 3, SHADE);
+    if (r.n) text(ch, w - 10, y, r.n, HIGH);
+    y += 6;
+  }
+  return a;
 }
 
 function clock(b, cx, cy) {
@@ -839,320 +1047,194 @@ function seedDrawers(b, x, y) {
     }
     b.hline(x0 + 4, x0 + 6, y0 + 5, C.lamp[1]);
     b.set(x0 + 3, y0 + 3, [C.petal_red, C.petal_yellow, C.leaf, C.petal_blue][(i + j) % 4][2]);
+    b.set(x0 + 4, y0 + 3, C.cream[3]); b.set(x0 + 5, y0 + 3, C.cream[3]);
   }
   b.rect(x, y + 27, 45, 1, C.wood[0]);
 }
 
-// --- PixelArt-Teile ------------------------------------------------------------------
-
-function sign(str) {
-  const w = textWidth(str) + 6;
-  const a = new PixelArt(w + 2, 14);
-  a.layer('dark', { outline: false, shading: false }).line(Math.floor(w / 2), 0, 3, 5, HIGH).line(Math.floor(w / 2), 0, w - 2, 5, HIGH);
-  a.layer('wood').rect(1, 5, w, 8);
-  a.layer('cream', { outline: false, shading: false }).rect(2, 6, w - 2, 6, LIGHT);
-  text(a.layer('leaf_deep', { outline: false, shading: false }), 4, 7, str, BASE);
-  return a;
+/** Regalwand: gestrichene Lamellen als ruhiger Hintergrund hinter den Brettern (Pflanzen heben sich ab). */
+function shelfWall(b, x0, y0, x1, y1, ramp = R.teal) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const k = (x - x0) % 7;
+    let col = k === 0 ? ramp[1] : k === 1 ? ramp[3] : ramp[2];
+    if (noise(x, y, 61) > 0.95) col = ramp[3];
+    const d = (y - y0) / (y1 - y0);
+    if (bayer(x, y) < d * 0.35) col = mix(col, ramp[1], 0.4);
+    b.set(x, y, col);
+  }
+  for (let y = y0 - 2; y <= y1 + 1; y++) { b.set(x0 - 1, y, C.wood[0]); b.set(x0 - 2, y, C.wood[3]); b.set(x1 + 1, y, C.wood[0]); }
+  for (let x = x0 - 2; x <= x1 + 1; x++) { b.set(x, y0 - 2, C.wood[0]); b.set(x, y0 - 1, C.wood[3]); b.set(x, y0, C.wood[1]); }
 }
 
-function shopSign() {
-  // Holzschild mit Schriftzug, Anker = Mitte oben
-  const str = 'WURZELWERK';
-  const w = textWidth(str) + 12;
-  const a = new PixelArt(w + 4, 13);
-  const bd = a.layer('wood');
-  bd.rect(2, 2, w, 9);
-  const pl = a.layer('leaf_deep', { outline: false, shading: false });
-  pl.rect(3, 3, w - 2, 7, BASE);
-  for (let x = 3; x < w + 1; x++) pl.set(x, 3, LIGHT);
-  text(a.layer('cream', { outline: false, shading: false }), 8, 4, str, HIGH);
-  const lf = a.layer('leaf', { outline: false, shading: false });
-  lf.set(4, 6, LIGHT).set(5, 5, HIGH).set(5, 6, BASE).set(4, 7, SHADE);
-  lf.set(w - 1, 6, LIGHT).set(w - 2, 5, HIGH).set(w - 2, 6, BASE).set(w - 1, 7, SHADE);
-  return { ...a.toCanvas(), ax: Math.floor((w + 4) / 2), ay: 0 };
-}
-
-function tools() {
-  const a = new PixelArt(60, 30);
-  // Schaufel
-  a.layer('wood', { outline: false, shading: false }).line(6, 1, 6, 18, LIGHT).line(7, 1, 7, 18, SHADE);
-  const bl = a.layer('ph_pot_slate');
-  bl.rect(4, 18, 6, 7);
-  bl.set(5, 25, BASE).set(6, 26, BASE).set(7, 25, BASE);
-  // Rechen
-  a.layer('wood', { outline: false, shading: false }).line(16, 1, 16, 20, LIGHT);
-  const rk = a.layer('dark');
-  rk.rect(12, 21, 9, 1);
-  for (let x = 12; x <= 20; x += 2) rk.set(x, 22, LIGHT);
-  // Schere
-  a.layer('ph_pot_slate', { outline: false, shading: false }).line(26, 3, 30, 11, HIGH).line(30, 3, 26, 11, LIGHT);
-  a.layer('petal_red').rect(25, 12, 2, 2).rect(29, 12, 2, 2);
-  // Handschuhe
-  const gl = a.layer('petal_yellow');
-  gl.rect(36, 4, 5, 8).rect(35, 2, 1, 3).rect(37, 1, 1, 3).rect(39, 1, 1, 3);
-  // Bindfaden-Rolle
-  a.layer('gh_pumpkin_beige').ellipse(50, 6, 3.5, 3.5);
-  a.layer('gh_pumpkin_beige', { outline: false, shading: false }).set(50, 6, SHADE).line(53, 7, 55, 14, BASE);
-  // kleine Harke
-  a.layer('wood', { outline: false, shading: false }).line(46, 14, 46, 22, LIGHT);
-  const hk = a.layer('ph_pot_slate');
-  hk.rect(44, 22, 5, 1);
-  hk.set(44, 23).set(46, 23).set(48, 23);
-  return a;
-}
-
-function streetLamp() {
-  const a = new PixelArt(10, 54);
-  const pole = a.layer('dark');
-  pole.rect(4, 10, 2, 40);
-  pole.rect(2, 48, 6, 4);
-  pole.rect(3, 46, 4, 2);
-  const head = a.layer('dark');
-  head.rect(1, 2, 8, 2);
-  head.rect(2, 9, 6, 1);
-  head.set(4, 0).set(5, 0).set(4, 1).set(5, 1);
-  const g = a.layer('lamp', { outline: false, shading: false, glow: true });
-  g.rect(2, 4, 6, 5, BASE);
-  g.rect(3, 4, 2, 3, HIGH);
-  const fr = a.layer('dark', { outline: false, shading: false });
-  for (let y = 4; y <= 8; y++) fr.set(1, y, LIGHT).set(8, y, LIGHT).set(5, y, BASE);
-  return a;
-}
-
-function planterBox() {
-  const a = new PixelArt(20, 12);
-  a.layer('wood').rect(1, 5, 18, 6);
-  const fl = a.layer('leaf');
-  for (const x of [3, 7, 11, 15]) fl.ellipse(x + 0.5, 3.5, 2.2, 2);
-  const bl = a.layer('petal_red', { outline: false, shading: false });
-  bl.set(4, 2, LIGHT).set(8, 1, BASE).set(12, 2, LIGHT).set(16, 1, BASE);
-  return a;
-}
-
-function bush(v) {
-  const a = new PixelArt(26, 16);
-  const l = a.layer(v ? 'leaf' : 'leaf_deep');
-  l.ellipse(9, 9, 8, 6).ellipse(17, 8, 8, 7);
-  const fl = a.layer(v ? 'petal_pink' : 'petal_white', { outline: false, shading: false });
-  for (const [x, y] of [[6, 6], [12, 4], [18, 5], [21, 9], [9, 10], [15, 11]]) fl.set(x, y, LIGHT);
-  return a;
-}
-
-const BUILD = {
-  // Regalbrett mit Konsolen (v: 0 unteres, 1 oberes), Anker = Mitte, Topfboden-Linie
-  board() {
-    const a = new PixelArt(66, 8);
-    slab(a.layer('wood'), 1, 64, 2, 3);
-    return fin(a, 33, 2);
-  },
-  wallboard() {
-    const a = new PixelArt(66, 10);
-    slab(a.layer('wood'), 1, 64, 2, 3);
-    const br = a.layer('wood', { outline: false, shading: false });
-    for (const x of [6, 58]) br.line(x, 5, x, 9, SHADE).line(x, 9, x + (x < 30 ? 4 : -4), 5, BASE);
-    return fin(a, 33, 2);
-  },
-  bookboard() {
-    const a = new PixelArt(54, 6);
-    slab(a.layer(RH_.darkwood), 1, 52, 2, 3);
-    return fin(a, 27, 2);
-  },
-  counter() {
-    // Theke: Platte bei y-26 (Topfboden 150), Front bis y; Anker = Mitte unten
-    const a = new PixelArt(56, 30);
-    const s = 2;
-    const body = a.layer('wood');
-    for (let y = s + 3; y <= 28; y++) for (let x = 2; x <= 53; x++) body.set(x, y, x === 2 ? LIGHT : x === 53 ? SHADE : (x - 2) % 10 === 0 ? SHADE : BASE);
-    const pan = a.layer('wood', { outline: false, shading: false });
-    for (let i = 0; i < 5; i++) {
-      const x0 = 4 + i * 10;
-      for (let y = s + 6; y <= 25; y++) pan.set(x0 + 1, y, SHADE).set(x0 + 8, y, LIGHT);
-      for (let x = x0 + 1; x <= x0 + 8; x++) pan.set(x, s + 6, SHADE).set(x, 25, LIGHT);
+/** Efeu an einem senkrechten Fensterpfosten. */
+function ivyAlong(b, x, y0, y1, seed) {
+  for (let y = y0; y < y1; y++) {
+    const n = noise(x, y, seed);
+    if (n > 0.55) {
+      const dx = n > 0.78 ? 1 : -1;
+      b.set(x + dx, y, n > 0.9 ? C.leaf[4] : n > 0.68 ? C.leaf[3] : C.leaf[2]);
+      if (n > 0.8) b.set(x + dx * 2, y + 1, C.leaf[1]);
     }
-    // grünes Band mit Blattmuster
-    const band = a.layer('leaf_deep', { outline: false, shading: false });
-    for (let x = 3; x <= 52; x++) band.set(x, s + 4, BASE).set(x, s + 5, x % 4 === 0 ? LIGHT : SHADE);
-    slab(a.layer(RH_.darkwood), 0, 55, s, 2);
-    return fin(a, 28, 28);
+    if (y % 2 === 0) b.set(x, y, C.stem[1]);
+  }
+}
+
+const ROOMS = {
+  laden(b, s, room, rr) {
+    shelfWall(b, 92, 12, 155, 90);
+    // Schaufenster mit Gardinen, OFFEN-Schild, Fensterbank
+    windowAt(b, 12, 18, 64, 66, { bars: [21, 42], hbars: [24] });
+    curtain(b, 10, 16, 40, R.rose, true);
+    curtain(b, 78, 16, 40, R.rose, false);
+    b.hline(8, 80, 15, C.wood[1]);
+    b.hline(8, 80, 14, C.wood[3]);
+    for (const x of [9, 79]) b.set(x, 14, C.petal_yellow[3]);
+    b.art(hangSign('OFFEN'), 44, 22);
+    sill(b, 8, 80, 92);
+    // Sonnenstrahlen durchs Schaufenster + Staub
+    const bm1 = [[14, 20], [74, 20], [134, 186], [58, 186]], bm2 = [[30, 20], [58, 20], [102, 186], [72, 186]];
+    room.beams.push({ pts: bm1, rgb: [255, 236, 190], a: 0.12, when: 'day', soft: 3 });
+    room.beams.push({ pts: bm2, rgb: [255, 240, 205], a: 0.08, when: 'day', soft: 2 });
+    room.beams.push({ pts: [[20, 20], [70, 20], [96, 120], [34, 120]], rgb: [190, 205, 255], a: 0.07, when: 'night', soft: 2 });
+    beamMotes(room, rr, bm1, 16);
+    // Konsolen, Leuchte, Bilder, Wanddeko
+    sconce(b, 86, 56, room);
+    b.art(prop('frame', 1), 86, 92 - 6);
+    b.art(chalkMenu(32, 24, [{ t: 'PREISE', cx: 7 }, { s: 'leaf', n: '10' }, { s: 'heart', n: '1' }]), 102, 90);
+    b.art(prop('frame', 2), 140, 98);
+    // Katze im Korb schläft (atmet, Schwanzspitze, Ohr)
+    room.anim.push({ x: 20, y: 187, frames: [0, 1, 2, 3].map((f) => S('catsleep', 0, { f })), seq: [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 1, 0, 0, 1, 1, 3, 1, 0], fps: 0.9, p: 0.1, when: 'always' });
   },
-  register() {
-    const a = new PixelArt(16, 14);
-    a.layer(RH_.brass).rect(3, 7, 10, 5);
-    const k = a.layer('cream');
-    k.rect(4, 4, 8, 3);
-    const kk = a.layer('cream', { outline: false, shading: false });
-    for (let x = 5; x <= 10; x += 2) kk.set(x, 5, SHADE);
-    const d = a.layer('dark');
-    d.rect(8, 1, 5, 2);
-    a.layer('wa_glow', { outline: false, shading: false, glow: true }).rect(9, 1, 3, 1, LIGHT);
-    a.layer(RH_.brass, { outline: false, shading: false }).rect(2, 12, 12, 1, SHADE);
-    const dr = a.layer(RH_.brass, { outline: false, shading: false });
-    for (let x = 4; x <= 11; x++) dr.set(x, 10, SHADE);
-    dr.set(7, 9, HIGH).set(8, 9, HIGH);
-    return fin(a, 8, 12, { halo: { dx: 2, dy: -11, r: 7, rgb: [120, 240, 210] } });
-  },
-  bell() {
-    const a = new PixelArt(8, 7);
-    a.layer('wood').rect(1, 5, 6, 1);
-    const d = a.layer(RH_.brass);
-    d.ellipse(4, 4, 2.5, 2);
-    d.set(4, 1, HIGH);
-    return fin(a, 4, 6);
-  },
-  pstand(v) {
-    // Pflanzenständer (Hocker mit Spreizbeinen), Platte 16 px über dem Boden
-    const a = new PixelArt(18, 20);
-    const legs = a.layer(v ? 'wood' : RH_.darkwood, { outline: false, shading: false });
-    legs.line(4, 5, 2, 19, SHADE).line(13, 5, 15, 19, OUTLINE).line(8, 6, 8, 18, BASE).line(3, 14, 14, 14, SHADE);
-    legs.set(2, 19, OUTLINE).set(15, 19, OUTLINE);
-    slab(a.layer(v ? 'wood' : RH_.darkwood), 2, 15, 3, 2);
-    return fin(a, 8, 19);
-  },
-  hanger(v, p) {
-    // Makramee-Schnüre von der Decke bis knapp über den Topfrand
-    const len = Math.max(6, p.len || 20);
-    const a = new PixelArt(22, len + 2);
-    const c = a.layer('gh_pumpkin_beige', { outline: false, shading: false });
-    for (let y = 0; y <= len; y++) {
-      const t = y / len;
-      c.set(11, Math.min(y, 3), LIGHT);
-      if (y > 3) {
-        c.set(Math.round(11 - t * 8), y, y % 3 ? LIGHT : SHADE);
-        c.set(Math.round(11 + t * 8), y, y % 3 ? BASE : SHADE);
+  nook(b, s, room, rr) {
+    // Bücherregal (Rückwand mit Büchern), Bretter kommen als Teile
+    const x0 = 8, x1 = 58;
+    for (let y = 16; y < WALL; y++) for (let x = x0; x <= x1; x++) b.set(x, y, x === x0 || x === x1 ? R.darkwood[0] : (x - x0) % 12 === 11 ? R.darkwood[1] : R.darkwood[2]);
+    b.rect(x0 - 1, 14, x1 - x0 + 3, 3, C.wood[2]);
+    b.hline(x0 - 1, x1 + 1, 14, C.wood[3]);
+    const bookCols = [C.petal_red, C.leaf_deep, C.petal_blue, R.ochre, C.cream, C.terracotta, C.petal_purple, C.leaf_sage];
+    const brr = rng(`ph:books:${s.index}`);
+    for (const [yb, skip] of [[44, [16, 30]], [72, [38, 52]], [100, [18, 34]]]) {
+      let x = x0 + 2;
+      while (x < x1 - 2) {
+        const w = 2 + Math.floor(brr() * 2), h = 8 + Math.floor(brr() * 6);
+        if (x + w >= skip[0] && x <= skip[1]) { x = skip[1] + 1; continue; }
+        const col = bookCols[Math.floor(brr() * bookCols.length)];
+        const lean = brr() < 0.1;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) b.set(x + i + (lean ? Math.floor(j / 5) - 1 : 0), yb - 3 - j, i === 0 ? col[3] : i === w - 1 ? col[1] : col[2]);
+        if (h > 9) b.hline(x, x + w - 1, yb - 3 - h + 3, col[4]);
+        x += w + (brr() < 0.15 ? 2 : 0);
       }
     }
-    c.rect(10, 3, 3, 2, SHADE);
-    for (let x = 4; x <= 18; x += 2) c.set(x, len - 2, HIGH);
-    return fin(a, 11, 0);
+    // Fenster mit Fenstersitz
+    windowAt(b, 70, 26, 44, 50, { bars: [22], hbars: [20] });
+    curtain(b, 68, 24, 34, R.sage, true);
+    curtain(b, 116, 24, 34, R.sage, false);
+    b.hline(64, 120, 22, C.wood[1]);
+    sill(b, 66, 118, 84);
+    // Sitzkissen-Bank unter dem Fenster mit Plaid und Kissen
+    b.rect(66, 96, 52, 12, C.wood[2]);
+    b.hline(66, 117, 96, C.wood[3]);
+    for (let x = 66; x < 118; x += 13) b.vline(x, 98, 106, C.wood[1]);
+    b.rect(68, 92, 48, 5, R.rose[2]);
+    b.hline(68, 115, 92, R.rose[3]);
+    b.hline(68, 115, 96, R.rose[1]);
+    for (let x = 69; x < 115; x += 4) b.set(x, 94, R.rose[1]);
+    b.rect(104, 88, 8, 6, R.teal[2]); b.hline(104, 111, 88, R.teal[3]); b.vline(111, 88, 93, R.teal[1]); b.set(107, 90, R.teal[4]);
+    // Uhr und Bilder
+    clock(b, 140, 70);
+    b.art(S('wall', 1), 145, 44);
+    b.art(prop('frame', 2), 132, 102 - 10);
+    b.art(prop('frame', 0), 148, 100 - 10);
+    const bm = [[72, 28], [112, 28], [150, 186], [104, 186]];
+    room.beams.push({ pts: bm, rgb: [255, 236, 190], a: 0.11, when: 'day', soft: 3 });
+    room.beams.push({ pts: [[76, 30], [108, 30], [130, 120], [98, 120]], rgb: [190, 205, 255], a: 0.07, when: 'night', soft: 2 });
+    beamMotes(room, rr, bm, 12);
+    // Katze schläft auf dem Fenstersitz
+    room.anim.push({ x: 92, y: 95, frames: [0, 1, 2, 3].map((f) => S('catsleep', 1 + (s.index % 3), { f })), seq: [0, 0, 1, 1, 0, 0, 1, 1, 3, 1, 0, 0, 1, 1, 2, 2], fps: 0.9, p: (s.index % 7) * 0.13, when: 'always' });
   },
-  armchair(v) {
-    const a = new PixelArt(30, 26);
-    const ramp = [RH_.sage, RH_.rose, RH_.ochre][v % 3];
-    const back = a.layer(ramp);
-    back.rect(5, 1, 20, 13);
-    back.ellipse(15, 2, 10, 2.5);
-    const tuft = a.layer(ramp, { outline: false, shading: false });
-    for (const x of [9, 15, 21]) tuft.set(x, 6, SHADE).set(x, 10, SHADE);
-    const seat = a.layer(ramp);
-    seat.rect(6, 13, 18, 5, LIGHT);
-    seat.rect(6, 18, 18, 4, SHADE);
-    for (let x = 6; x < 24; x++) seat.set(x, 13, HIGH);
-    const arms = a.layer(ramp);
-    arms.rect(1, 10, 6, 12);
-    arms.rect(23, 10, 6, 12);
-    arms.ellipse(4, 10, 3, 1.5).ellipse(26, 10, 3, 1.5);
-    const legs = a.layer('wood', { outline: false, shading: false });
-    for (const x of [3, 4, 25, 26]) legs.set(x, 23, x % 2 ? SHADE : OUTLINE).set(x, 24, OUTLINE);
-    // Decke über der Lehne
-    const bl = a.layer('petal_red', { outline: false, shading: false });
-    for (let y = 1; y <= 9; y++) bl.set(22, y, y % 2 ? BASE : LIGHT).set(23, y, SHADE);
-    for (let x = 18; x <= 23; x++) bl.set(x, 1, LIGHT);
-    return fin(a, 15, 24);
-  },
-  lamp() {
-    // Stehlampe mit Stoffschirm (leuchtet), Anker = Fuß
-    const a = new PixelArt(16, 66);
-    const pole = a.layer(RH_.brass, { outline: false, shading: false });
-    for (let y = 12; y <= 62; y++) pole.set(8, y, y % 9 === 0 ? HIGH : BASE);
-    const foot = a.layer(RH_.brass);
-    foot.ellipse(8, 63, 4.5, 1.5);
-    const shade = a.layer('cream');
-    trap(shade, 8, 2, 11, 8, 13);
-    const sg = a.layer('lamp', { outline: false, shading: false, glow: true });
-    for (let x = 4; x <= 12; x++) sg.set(x, 12, BASE);
-    sg.rect(6, 4, 5, 6, LIGHT);
-    const fringe = a.layer('cream', { outline: false, shading: false });
-    for (let x = 2; x <= 14; x += 2) fringe.set(x, 12, SHADE);
-    return fin(a, 8, 64, { halo: { dx: 0, dy: -56, r: 34, rgb: [255, 196, 120] } });
-  },
-  sidetable() {
-    // Beistelltisch rund, Platte 14 px hoch
-    const a = new PixelArt(22, 18);
-    const legs = a.layer('wood', { outline: false, shading: false });
-    legs.line(11, 5, 11, 16, BASE).line(10, 5, 10, 16, LIGHT);
-    legs.line(6, 17, 15, 17, SHADE);
-    const top = a.layer('wood');
-    top.ellipse(11, 3, 9, 2.4);
-    a.layer('wood', { outline: false, shading: false }).rect(3, 5, 17, 1, SHADE);
-    return fin(a, 11, 17);
-  },
-  bench() {
-    // Pflanztisch an der Wand, Platte bei y-18, unten Ablage mit Töpfen/Erde
-    const a = new PixelArt(80, 22);
-    const legs = a.layer(RH_.darkwood);
-    post(legs, 3, 4, 20);
-    post(legs, 74, 4, 20);
-    const shelf = a.layer('wood');
-    for (let x = 4; x <= 76; x++) shelf.set(x, 15, LIGHT).set(x, 16, SHADE);
-    const stuff = a.layer('terracotta');
-    trap(stuff, 14, 10, 14, 7, 5);
-    trap(stuff, 22, 11, 14, 6, 5);
-    const sk = a.layer('gh_butternut');
-    sk.rect(46, 8, 9, 7);
-    a.layer('cream', { outline: false, shading: false }).rect(48, 10, 5, 3, LIGHT);
-    a.layer('soil', { outline: false, shading: false }).rect(60, 12, 10, 3, BASE).set(62, 12, LIGHT).set(66, 13, HIGH);
-    slab(a.layer('wood'), 0, 79, 2, 3);
-    // Erdkrümel auf der Platte
-    a.layer('soil', { outline: false, shading: false }).set(30, 0, BASE).set(31, 0, LIGHT).set(52, 0, BASE).set(72, 1, BASE);
-    return fin(a, 40, 20);
-  },
-  ladder() {
-    // Treppenregal mit drei Stufen nach hinten rechts; Anker = Mitte unten (x 128 lokal)
-    const a = new PixelArt(52, 54);
-    const ax = 24, ay = 52; // lokale Mitte
-    const steps = [[-16, -8], [0, -28], [16, -48]]; // (dx, Topfboden relativ) – passend zu den Spots
-    const rails = a.layer('wood');
-    rails.line(ax - 22, ay, ax + 22, ay - 50, LIGHT);
-    rails.line(ax - 20, ay, ax + 24, ay - 50, BASE);
-    const legs = a.layer('wood', { outline: false, shading: false });
-    legs.line(ax + 24, ay - 49, ax + 24, ay, SHADE).line(ax + 25, ay - 49, ax + 25, ay, OUTLINE);
-    for (const [dx, dy] of steps) slab(a.layer('wood'), ax + dx - 9, ax + dx + 9, ay + dy, 2);
-    return fin(a, ax, ay);
-  },
-  wicker() {
-    // Korbsessel (Pfauenstuhl)
-    const a = new PixelArt(30, 34);
-    const back = a.layer(RH_.wicker);
-    back.ellipse(15, 11, 13, 11);
-    const weave = a.layer(RH_.wicker, { outline: false, shading: false });
-    for (let y = 2; y <= 20; y++) for (let x = 3; x <= 27; x++) {
-      const d = ((x + 0.5 - 15) / 12) ** 2 + ((y + 0.5 - 11) / 10) ** 2;
-      if (d < 1 && (x + y) % 3 === 0) weave.set(x, y, d > 0.6 ? SHADE : LIGHT);
+  potting(b, s, room, rr) {
+    // Lochwand mit Werkzeug
+    const x0 = 10, x1 = 74, y0 = 24, y1 = 56;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      let col = C.gh_pumpkin_beige[2];
+      if (x === x0 || y === y0) col = C.gh_pumpkin_beige[3];
+      if (x === x1 || y === y1) col = C.gh_pumpkin_beige[0];
+      else if ((x - x0) % 4 === 2 && (y - y0) % 4 === 2) col = C.gh_pumpkin_beige[1];
+      b.set(x, y, col);
     }
-    const seat = a.layer(RH_.wicker);
-    seat.ellipse(15, 21, 10, 3);
-    const cush = a.layer(RH_.teal);
-    cush.ellipse(15, 19.5, 8, 2.2);
-    const base = a.layer(RH_.wicker);
-    trap(base, 15, 24, 31, 8, 14);
-    return fin(a, 15, 32);
-  },
-  roundtable() {
-    const a = new PixelArt(20, 12);
-    a.layer(RH_.wicker, { outline: false, shading: false }).line(10, 4, 10, 11, BASE).line(6, 11, 14, 11, SHADE);
-    a.layer('petal_white').ellipse(10, 2.5, 8, 2);
-    return fin(a, 10, 11);
-  },
-  bench2() {
-    // Sitzbank im Treppenhaus mit Kissen
-    const a = new PixelArt(34, 16);
-    const legs = a.layer('wood', { outline: false, shading: false });
-    for (const x of [4, 29]) legs.line(x, 8, x, 15, SHADE).line(x + 1, 8, x + 1, 15, OUTLINE);
-    slab(a.layer('wood'), 1, 32, 7, 3);
-    a.layer(RH_.rose).ellipse(10, 4.5, 6, 2.5);
-    return fin(a, 17, 15);
-  },
-  ivy(v) {
-    // Efeu von der Traufe, Anker = oben links (gespiegelt rechts)
-    const len = 22 + v * 9;
-    const a = new PixelArt(10, len + 4);
-    const st = a.layer('stem', { outline: false, shading: false });
-    for (let y = 0; y < len; y++) st.set(2 + Math.round(Math.sin(y / 4) * 1.4), y, SHADE);
-    const lv = a.layer(v === 1 ? 'leaf' : 'leaf_deep');
-    for (let y = 2; y < len; y += 4) {
-      const x = 2 + Math.round(Math.sin(y / 4) * 1.4);
-      lv.rect(x + (y % 8 ? 1 : -1), y, 2, 2);
+    b.art(tools(), x0 + 3, y0 + 2);
+    // rundes Fenster
+    for (let y = 22; y <= 58; y++) for (let x = 108; x <= 144; x++) {
+      const d = Math.hypot(x + 0.5 - 126, y + 0.5 - 40);
+      if (d <= 18) b.set(x, y, d > 16.5 ? C.wood[0] : d > 15 ? C.wood[3] : C.wood[1]);
     }
-    return fin(a, 2, 0);
+    for (let y = 26; y <= 54; y++) for (let x = 112; x <= 140; x++) if (Math.hypot(x + 0.5 - 126, y + 0.5 - 40) <= 14) b.clear(x, y);
+    b.vline(126, 26, 54, C.wood[2]);
+    b.hline(112, 140, 40, C.wood[2]);
+    const bm = [[114, 30], [138, 30], [158, 186], [120, 186]];
+    room.beams.push({ pts: bm, rgb: [255, 236, 190], a: 0.1, when: 'day', soft: 3 });
+    room.beams.push({ pts: [[116, 32], [136, 32], [150, 130], [124, 130]], rgb: [190, 205, 255], a: 0.07, when: 'night', soft: 2 });
+    beamMotes(room, rr, bm, 10);
+    seedDrawers(b, 106, 70);
+    sconce(b, 86, 60, room);
+    b.art(S('wall', 4), 126, 11);
+    b.art(prop('stand', 1), 150, 98);
+    b.art(chalkMenu(24, 20, [{ s: 'leaf' }, { s: 'heart' }, { s: 'sun' }]), 80, 74);
+  },
+  glass(b, s, room, rr) {
+    // Glaswand mit Sprossen (weiß lackiert), Kniestock aus Ziegeln
+    const gy0 = 9, gy1 = 92;
+    b.clear(5, gy0, RW - 10, gy1 - gy0);
+    for (let y = gy0; y < gy1; y++) for (let x = 5; x < RW - 5; x++) if ((x + y) % 13 === 0 && y > 30) b.set(x, y, [255, 255, 255], 44);
+    const fr = R.cream;
+    for (let x = 5; x < RW - 5; x += 25) { b.vline(x, gy0, gy1, fr[3]); b.vline(x + 1, gy0, gy1, fr[1]); }
+    b.vline(RW - 6, gy0, gy1, fr[1]);
+    for (const y of [gy0, 36, 64]) { b.hline(5, RW - 6, y, fr[3]); b.hline(5, RW - 6, y + 1, fr[1]); }
+    for (let x = 5; x < RW - 5; x++) { const k = (x - 5) % 25; b.set(x, gy0 + 2 + Math.round(Math.abs(k - 12) / 4), fr[2]); }
+    for (let y = gy1; y < WALL; y++) for (let x = 0; x < RW; x++) {
+      const row = y - gy1, off = Math.floor(row / 4) % 2 ? 4 : 0;
+      b.set(x, y, row % 4 === 3 || (x + off) % 8 === 0 ? R.brick[1] : noise(x, y, s.seed) > 0.85 ? R.brick[3] : R.brick[2]);
+    }
+    // Efeu rankt an zwei Pfosten
+    for (const x of [5 + 25 * (1 + (s.index % 2)), 5 + 25 * 4]) ivyAlong(b, x + 2, 12, 56, s.seed + x);
+    sill(b, 4, RW - 5, 96);
+    const bm = [[10, 12], [150, 12], [160, 190], [40, 190]];
+    room.beams.push({ pts: bm, rgb: [255, 240, 200], a: 0.09, when: 'day', soft: 3 });
+    room.beams.push({ pts: [[30, 12], [130, 12], [140, 150], [50, 150]], rgb: [190, 205, 255], a: 0.06, when: 'night', soft: 2 });
+    beamMotes(room, rr, bm, 18);
+    // Lampions an einer Schnur
+    for (const lx of [55, 105]) {
+      b.vline(lx, CEIL, CEIL + 8, C.dark[3]);
+      for (let j = 0; j < 6; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) < 3 - (j === 0 || j === 5 ? 1 : 0)) b.glow(lx + i, CEIL + 9 + j, j < 2 ? C.lamp[3] : C.lamp[2]);
+      room.halos.push({ x: lx + 0.5, y: CEIL + 12, r: 20, rgb: [255, 200, 120], a: 0.34 });
+    }
+  },
+  stairs(b, s, room) {
+    // Treppe an der Rückwand, von links unten nach rechts oben durch die Decke
+    const steps = 12;
+    for (let i = 0; i < steps; i++) {
+      const sx = 8 + i * 12, top = WALL - 9 * (i + 1);
+      for (let x = sx; x < sx + 12; x++) {
+        b.set(x, top - 2, C.wood[2]);
+        b.set(x, top - 1, C.wood[3]);
+        b.set(x, top, C.wood[3]);
+        b.set(x, top + 1, C.wood[4]);
+        for (let y = top + 2; y < top + 9; y++) b.set(x, y, y === top + 2 ? C.wood[1] : C.wood[2]);
+        for (let y = top + 9; y < WALL - 4; y++) b.set(x, y, (x + y) % 9 === 0 ? R.darkwood[1] : R.darkwood[2]);
+      }
+      b.vline(sx, top - 2, top + 8, C.wood[1]);
+      if (i % 2 === 0) b.vline(sx + 6, top - 14, top - 3, C.wood[1]);
+    }
+    b.line(8, WALL - 9 - 14, 8 + 12 * steps, WALL - 9 * (steps + 1) - 14, C.wood[3]);
+    b.line(8, WALL - 9 - 13, 8 + 12 * steps, WALL - 9 * (steps + 1) - 13, C.wood[1]);
+    // Unter der Treppe: Schrank mit Tür und Herz
+    b.rect(14, 80, 40, WALL - 84, R.darkwood[1]);
+    b.rect(16, 82, 18, WALL - 88, C.wood[2]);
+    b.rect(36, 82, 16, WALL - 88, C.wood[2]);
+    b.set(32, 96, C.lamp[2]); b.set(38, 96, C.lamp[2]);
+    b.art(prop('frame', 0), 30, 50);
+    b.art(prop('frame', 2), 62, 26);
+    b.art(prop('stand', 1), 136, 98);
+    sconce(b, 100, 70, room);
   },
 };

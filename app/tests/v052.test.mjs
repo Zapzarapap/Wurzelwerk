@@ -43,9 +43,9 @@ const fnv = (d) => { let h = 2166136261; if (d) for (let i = 0; i < d.length; i+
 // Blumenwiese: mit dem um 2 px breiteren Seitenrand aus v0.5.2. Bei gewollten Änderungen am
 // Aussehen einer Region hier neu setzen (node-Skript: Hash von bg.canvas/bg.glow wie unten).
 const GOLDEN = {
-  'pflanzenhandlung:0': '257x359:4ee189f6:ab21447', 'pflanzenhandlung:60': '417x619:f9be39f0:8d29601d', 'pflanzenhandlung:300': '897x1399:b68a60fc:e51788ef',
-  'gewaechshaus:0': '209x333:76a60e72:8b915e75', 'gewaechshaus:60': '353x624:ff3765a9:285d809f', 'gewaechshaus:300': '785x1352:452b56b3:c0e51cbd',
-  'blumenwiese:0': '309x257:78a30b7b:af076d31', 'blumenwiese:60': '437x549:ff93c599:d78ea3b1', 'blumenwiese:300': '693x1131:cd95fb5:618cd5c9',
+  'pflanzenhandlung:0': '269x364:22a76edf:beb21628', 'pflanzenhandlung:60': '429x624:300ac08f:d77edcd', 'pflanzenhandlung:300': '909x1404:7fb937cb:5ec5cb1b',
+  'gewaechshaus:0': '237x374:b5298499:57bedd', 'gewaechshaus:60': '381x666:2c61577c:cedfaeff', 'gewaechshaus:300': '813x1394:208b0bd2:8eadc215',
+  'blumenwiese:0': '309x257:17dc515d:18b37866', 'blumenwiese:60': '437x549:66e35cbb:873c898e', 'blumenwiese:300': '693x1131:5d1e1e5e:77078d66',
   'wald:0': '209x343:3ae4923c:f5d7294c', 'wald:60': '465x614:e7b0336e:3eaea32f', 'wald:300': '849x1154:5a6fed89:7151e083',
 };
 
