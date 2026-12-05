@@ -46,3 +46,22 @@ Gilt für **alle** Sprites, damit der Look einheitlich bleibt, egal wer zeichnet
 - Gewächshaus zusätzlich ohne eigenen Beet-Fuß: `python3 -I tools/sprites/preview.py --nofoot <art>` → `stage<N>[_<variante>]_nofoot.png` (Erdpunkt bei y = 27). Die App setzt diese Sprites in die gezeichneten Beete. Nach Änderungen an Gewächshaus-Pflanzen beide Varianten rendern.
 - Danach immer `python3 -I tools/build_manifest.py`.
 - Referenzen: `monstera`, `mohn`, `fliegenpilz`.
+
+## Orte: Einbettung, Tiefe, Atmosphäre (v0.6)
+
+- **Keine aufgeklebten Pflanzen:** Jede Pflanze steht in einer Insel (Bett: Moos, Laub, Gras, Erde)
+  mit Kontaktschatten nach rechts unten und Büscheln vor dem Fuß. Den Sprite-Fuß blendet die App aus
+  (`footBlend`) – Pflanzen-Sprites für Wald/Wiese behalten ihren Fuß in der Datei.
+- **Betten wirken organisch:** Rand per geordnetem Dithering (`bayer`) in den Boden, Ton leicht links oben
+  heller / rechts unten dunkler, kleine Halme/Blättchen darin; Größe und Stil pro Spot variieren
+  (Radius 10–15, Stil nach Ort: Moos am Stamm/Bach, Laub unter Bäumen, Gras auf Lichtungen).
+- **Nie große einfarbige Flächen:** Ton in drei Schritten (Feinkorn + große ruhige Flächen, gedithert),
+  Details wie Nadeln, Kiesel, Laub, Pfützen, Wegränder mit Bewuchs.
+- **Tiefe:** Hintergrund (oben) dunstiger/heller und ruhiger (`edges` top), Ränder dunkler (Vignette),
+  Vordergrund dunkler als der Boden und nur am Weltrand (Farn, Gras, Laubzweige).
+- **Deko in Gruppen** aus 2–5 Teilen mit kleiner Geschichte (Hackklotz + Axt + Holzstapel, Wäscheleine,
+  Stumpf mit Tasse + Kerze, Feuerstelle mit Sitzstämmen); Pflanzen bleiben die Stars.
+- **Tiere:** je Ort 1–3, klein und ruhig (2–3 Bilder, ≤ 2 fps, Pausen); sie stehen nie auf Spots.
+- **Licht:** Strahlen mit weichem, stufigem Rand von links oben; nachts Nebel bläulich leuchtend, Wärme
+  nur aus Lichtquellen (Fenster, Laternen, Kerzen, Feuer, Feentür).
+- **Fotografisch weichzeichnen ist verboten** – Weichheit entsteht nur durch Dithering und Rampenmischung.

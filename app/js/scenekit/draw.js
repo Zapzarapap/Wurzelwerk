@@ -8,7 +8,7 @@
 // Nichts hier zeichnet beim Import – die Module laufen auch in Node (Tests).
 import { RAMPS, hexToRgb } from '../palette.js';
 import { PixelArt, makeCanvas, OUTLINE, SHADE, BASE, LIGHT, HIGH } from '../pixelart.js';
-import { noise } from './rng.js';
+import { noise, bayer } from './rng.js';
 
 export { PixelArt, makeCanvas, OUTLINE, SHADE, BASE, LIGHT, HIGH, RAMPS };
 
@@ -22,6 +22,15 @@ export const rgbRamp = (hexes) => hexes.map(hexToRgb);
 export const mix = (a, b, t) => (a.length === 3
   ? [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]
   : a.map((v, i) => Math.round(v + (b[i] - v) * t)));
+
+/** Stufenlose Stelle auf einer Rampe: t = 0..4 (z. B. 2.4 = zwischen base und light). */
+export const rampAt = (ramp, t) => {
+  const i = Math.max(0, Math.min(3.999, t)), k = Math.floor(i);
+  return mix(ramp[k], ramp[k + 1], i - k);
+};
+
+/** Geordnetes Dithering: liefert a oder b, b mit Anteil t (0..1) – ohne neue Mischfarben. */
+export const ditherPick = (a, b, t, x, y) => (bayer(x, y) < t ? b : a);
 
 /**
  * Pixelpuffer für Hintergründe. Pixel ohne set() bleiben durchsichtig – dort
@@ -59,6 +68,20 @@ export class Buf {
   }
   rect(x, y, w, h, rgb, a = 255) {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.set(i, j, rgb, a);
+  }
+  /** Vorhandenes Pixel zur Farbe hin mischen (t = 0..1, Alpha bleibt). Leere Pixel bleiben leer. */
+  mixAt(x, y, rgb, t) {
+    x |= 0; y |= 0;
+    if (x < 0 || y < 0 || x >= this.W || y >= this.H) return;
+    const i = (y * this.W + x) * 4, d = this.d;
+    if (!d[i + 3]) return;
+    d[i] = Math.round(d[i] + (rgb[0] - d[i]) * t);
+    d[i + 1] = Math.round(d[i + 1] + (rgb[1] - d[i + 1]) * t);
+    d[i + 2] = Math.round(d[i + 2] + (rgb[2] - d[i + 2]) * t);
+  }
+  /** Geordnet gedithert setzen: Pixel nur dort, wo bayer(x, y) < t (0..1). Weicher Rand ohne Verlauf. */
+  dither(x, y, rgb, t) {
+    if (bayer(x | 0, y | 0) < t) this.set(x, y, rgb);
   }
   hline(x0, x1, y, rgb) { for (let x = x0; x <= x1; x++) this.set(x, y, rgb); }
   vline(x, y0, y1, rgb) { for (let y = y0; y <= y1; y++) this.set(x, y, rgb); }

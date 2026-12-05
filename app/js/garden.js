@@ -12,7 +12,8 @@
 // Danach mit ganzzahliger (bzw. fein gestufter) Skalierung auf den Bildschirm.
 // Animiertes (Glühwürmchen, Falter) malt render() direkt, sparsam (≤ 12 fps).
 import { buildScene, hitTest } from './scenekit/engine.js';
-import { paintSky, drawGraded, drawHalos, drawBeams, tint, indoorMult } from './scenekit/light.js';
+import { paintSky, drawGraded, drawHalos, drawBeams, drawMist, drawEdges, tint, indoorMult } from './scenekit/light.js';
+import { softenFoot } from './scenekit/ground.js';
 import { drawSprite } from './scenekit/draw.js';
 import { prop } from './scenekit/props.js';
 import { SCENES } from './scenes/index.js';
@@ -40,7 +41,9 @@ function background(mod, scene) {
   bg = mod.paint(scene);
   bg.halos ||= [];
   bg.beams ||= [];
-  bg.fx = { fireflies: [], critters: [], ...(bg.fx || {}) };
+  bg.fx = { fireflies: [], critters: [], glints: [], motes: [], leaves: [], smoke: [], anim: [], flicker: [], ...(bg.fx || {}) };
+  bg.mist ||= [];
+  bg.edges ||= [];
   let total = bgPixels(bg);
   for (const v of bgCache.values()) total += bgPixels(v);
   for (const [k, v] of bgCache) {
@@ -157,16 +160,33 @@ export class GardenRenderer {
         ctx.restore();
       } else ctx.drawImage(img, x, y);
     };
+    // v0.6: Region kann den Pflanzenfuß weichzeichnen (footBlend: Fuß-Pixel entfernen, siehe
+    // scenekit/ground.js softenFoot) und einen Kontaktschatten (shadow) statt des Standardstrichs wählen.
+    const shadowOf = (e, footW) => {
+      const sh = mod.shadow;
+      if (!sh) {
+        o.fillStyle = 'rgba(30,20,16,0.2)';
+        o.fillRect(e.x - 6, e.y, 12, 1);
+        return;
+      }
+      const rx = Math.max(sh.min ?? 4, Math.min(sh.max ?? 11, Math.round(footW / 2 + (sh.grow ?? 2)))), x = e.x + (sh.dx ?? 2), y = e.y + (sh.dy ?? 0);
+      const rgb = sh.rgb || '18,14,16';
+      o.fillStyle = `rgba(${rgb},${sh.a2 ?? 0.16})`; // weicher Außenring
+      o.fillRect(x - rx - 1, y, rx * 2 + 2, 1);
+      o.fillRect(x - rx, y - 1, rx * 2, 1);
+      o.fillRect(x - rx + 1, y + 1, rx * 2 - 2, 1);
+      o.fillStyle = `rgba(${rgb},${sh.a ?? 0.3})`; // dunkler Kern
+      o.fillRect(x - rx + 2, y, rx * 2 - 3, 1);
+      o.fillRect(x - rx + 4, y + 1, Math.max(0, rx * 2 - 7), 1);
+    };
     const drawList = (list) => {
       o.globalCompositeOperation = 'source-over';
       o.clearRect(0, 0, W, H);
       for (const e of list) {
         if (e.plant) {
-          if (e.spot.shadow !== false) {
-            o.fillStyle = 'rgba(30,20,16,0.2)';
-            o.fillRect(e.x - 6, e.y, 12, 1);
-          }
-          drawPlant(o, e, e.sprite.img);
+          const soft = mod.footBlend && !e.sprite.nofoot && !e.sprite.placeholder ? softenFoot(e.sprite.img, mod.footBlend === true ? {} : mod.footBlend) : null;
+          if (e.spot.shadow !== false) shadowOf(e, soft ? soft.footW : 14);
+          drawPlant(o, e, soft ? soft.img : e.sprite.img);
           if (e.sprite.glow) glowList.push(['plant', e]);
           continue;
         }
@@ -179,8 +199,12 @@ export class GardenRenderer {
     };
     const objs = [...pieces, ...items].sort((a, b) => a.z - b.z || (a.plant ? 1 : 0) - (b.plant ? 1 : 0));
     drawList(objs);
+    // 2b) Nebel/Dunst zwischen Boden-Ebene und Vordergrund
+    if (bg.mist.length) drawMist(c, bg.mist, L);
     // 3) Vordergrund
     if (front.length) drawList(front);
+    // 3b) Randverläufe (Dunst oben, Vignette)
+    if (bg.edges.length) drawEdges(c, W, H, bg.edges, L);
 
     // 4) Licht
     if (bg.beams.length) drawBeams(c, bg.beams, L);
@@ -461,6 +485,7 @@ export class GardenRenderer {
         }
       }
     }
+    if (L) this._fx2(c, fx, t, L, wr);
     if (this.selected) {
       const it = this.selected;
       c.fillStyle = 'rgba(255,248,220,0.9)';
@@ -468,14 +493,126 @@ export class GardenRenderer {
     }
   }
 
+  /** Auf Licht abgestimmte Kopie eines Sprites (cache je Licht), für animierte Teile über der Welt. */
+  _graded(sp) {
+    const L = this.light, k = L.mult.join(',');
+    this._gc ||= new WeakMap();
+    let e = this._gc.get(sp);
+    if (e && e.k === k) return e.c;
+    const w = sp.img.width, h = sp.img.height, cv = makeCanvas(w, h), x = cv.getContext('2d');
+    x.drawImage(sp.img, 0, 0);
+    x.globalCompositeOperation = 'multiply';
+    x.fillStyle = `rgb(${L.mult.join(',')})`;
+    x.fillRect(0, 0, w, h);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(sp.img, 0, 0);
+    this._gc.set(sp, { k, c: cv });
+    return cv;
+  }
+
+  /**
+   * Weitere kleine Animationen (v0.6, alle sparsam, ≤ 12 fps, ohne Bewegung bei reduced-motion):
+   *  fx.glints  [{x,y,p,rgb?}]            Glitzerpixel (Wasser, Tau): tags warm, nachts mondhell
+   *  fx.motes   [{x,y,p,w?,h?}]           Pollen/Staub in der Luft (nur tags)
+   *  fx.leaves  [{x,y,p,fall?,rgb?}]      fallende Blätter (nur tags/Dämmerung)
+   *  fx.smoke   [{x,y,p,n?,h?}]           aufsteigender Rauch (Schornstein, Feuer)
+   *  fx.flicker [{x,y,r,rgb,a?,p}]        flackerndes Licht (nachts additiv)
+   *  fx.anim    [{x,y,frames:[sprite],seq?,fps?,p?,when?}]  Bildfolgen (Tiere, Wedel im Wind, Flammen);
+   *             sprite = {img, glow?, ax, ay}; when 'day' | 'night' | 'always'
+   */
+  _fx2(c, fx, t, L, wr) {
+    const day = 1 - L.glow * 2;
+    if (fx.glints.length) {
+      for (const g of fx.glints) {
+        const ph = (Math.sin(t * 0.9 + g.p * 7) + Math.sin(t * 1.7 + g.p * 3)) / 2;
+        if (ph < 0.35) continue;
+        c.fillStyle = L.glow > 0.3 ? `rgba(${(g.rgb || [190, 214, 240]).join(',')},${0.85 * ph})` : tint(g.rgb || [255, 250, 220], L, 0.8 * ph);
+        wr(g.x, g.y, 1, 1);
+      }
+    }
+    if (day > 0.05 && fx.motes.length) {
+      for (const m of fx.motes) {
+        const x = Math.round(m.x + Math.sin(t * 0.25 + m.p * 5) * 5 + Math.sin(t * 0.7 + m.p) * 1.5);
+        const y = Math.round(m.y + Math.cos(t * 0.2 + m.p * 3) * 4 + ((t * 0.8 + m.p * 9) % 9) * 0.3);
+        const a = (0.25 + 0.5 * Math.max(0, Math.sin(t * 0.8 + m.p * 11))) * Math.min(1, day);
+        c.fillStyle = tint(m.rgb || [255, 246, 200], L, a);
+        wr(x, y, 1, 1);
+      }
+    }
+    if (day > 0.05 && fx.leaves.length) {
+      for (const l of fx.leaves) {
+        const per = l.fall ?? 26, u = ((t / per + l.p * 3.1) % 1 + 1) % 1;
+        const x = Math.round(l.x + Math.sin(u * 14 + l.p * 9) * 7 + u * 6), y = Math.round(l.y + u * (l.h ?? 34));
+        const a = Math.min(1, Math.min(u * 6, (1 - u) * 6)) * Math.min(1, day);
+        const rgb = l.rgb || [200, 120, 50];
+        c.fillStyle = tint(rgb, L, a);
+        wr(x, y, 1, 1);
+        c.fillStyle = tint([rgb[0] * 0.7, rgb[1] * 0.7, rgb[2] * 0.7], L, a);
+        wr(x + (Math.floor(u * 10) % 2 ? 1 : -1), y, 1, 1);
+      }
+    }
+    for (const s of fx.smoke) {
+      const n = s.n ?? 8, h = s.h ?? 30;
+      for (let i = 0; i < n; i++) {
+        const u = ((t / 9 + i / n + s.p) % 1 + 1) % 1;
+        const x = Math.round(s.x + Math.sin(u * 5 + s.p * 7 + i) * (1 + u * 3.5)), y = Math.round(s.y - u * h);
+        const a = Math.sin(Math.PI * u) * (s.a ?? 0.55);
+        const sz = u > 0.62 ? 3 : u > 0.3 ? 2 : 1;
+        c.fillStyle = tint(s.rgb || [214, 216, 222], L, a);
+        wr(x, y, sz, sz);
+        if (sz > 1) { c.fillStyle = tint(s.rgb || [214, 216, 222], L, a * 0.5); wr(x - 1, y + 1, 1, 1); wr(x + sz, y, 1, 1); }
+      }
+    }
+    if (L.glow > 0.2) {
+      for (const f of fx.flicker) {
+        const k = 0.8 + 0.2 * Math.sin(t * 9 + f.p * 5) * Math.sin(t * 5.3 + f.p) + 0.06 * Math.sin(t * 23 + f.p);
+        const a = (f.a ?? 0.2) * L.glow * k, r = Math.round(f.r * (0.94 + 0.06 * k));
+        const p = (v) => Math.round(v * this.cam.s + 0);
+        const gr = c.createRadialGradient(this.cam.ox + f.x * this.cam.s, this.cam.oy + f.y * this.cam.s, 0, this.cam.ox + f.x * this.cam.s, this.cam.oy + f.y * this.cam.s, p(r));
+        gr.addColorStop(0, `rgba(${f.rgb.join(',')},${a})`);
+        gr.addColorStop(1, `rgba(${f.rgb.join(',')},0)`);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = gr;
+        const cx = this.cam.ox + f.x * this.cam.s, cy = this.cam.oy + f.y * this.cam.s, rr = p(r);
+        c.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+        c.restore();
+      }
+    }
+    const { s: sc, ox, oy } = this.cam;
+    for (const a of fx.anim) {
+      const vis = a.when === 'night' ? L.glow > 0.35 : a.when === 'day' ? L.glow < 0.6 : true;
+      if (!vis || !a.frames?.length) continue;
+      const seq = a.seq || a.frames.map((_, i) => i), fps = a.fps ?? 2;
+      const idx = seq[Math.floor(t * fps + (a.p || 0) * 10) % seq.length];
+      const sp = a.frames[idx];
+      if (!sp?.img) continue;
+      const x0 = Math.round(ox + (a.x - sp.ax) * sc), y0 = Math.round(oy + (a.y - sp.ay) * sc);
+      const w = Math.round(sp.img.width * sc), h = Math.round(sp.img.height * sc);
+      c.drawImage(this._graded(sp), x0, y0, w, h);
+      if (sp.glow && L.glow > 0.05) {
+        c.globalAlpha = L.glow;
+        c.drawImage(sp.glow, x0, y0, w, h);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  /** Läuft irgendeine Animation zur aktuellen Lichtstimmung? */
+  _fxActive() {
+    const fx = this.bg?.fx, L = this.light;
+    if (!fx || !L) return false;
+    const night = L.glow > 0.3, day = L.glow < 0.5;
+    return !!((night && fx.fireflies.length) || (day && fx.critters.length) || fx.glints.length || (day && (fx.motes.length || fx.leaves.length))
+      || fx.smoke.length || (L.glow > 0.2 && fx.flicker.length) || fx.anim.some((a) => (a.when === 'night' ? L.glow > 0.35 : a.when === 'day' ? L.glow < 0.6 : true)));
+  }
+
   _animate() {
     cancelAnimationFrame(this.raf);
-    const fx = this.bg?.fx;
-    const night = this.light?.glow > 0.3 && fx?.fireflies.length;
-    const day = this.light?.glow < 0.5 && fx?.critters.length;
     this.still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!(night || day) || this.still) return;
-    const step = night ? 80 : 110;
+    if (!this._fxActive() || this.still) return;
+    const night = this.light?.glow > 0.3 && this.bg.fx.fireflies.length;
+    const step = night ? 80 : 100;
     let last = 0;
     const loop = (t) => {
       if (this.destroyed) return;

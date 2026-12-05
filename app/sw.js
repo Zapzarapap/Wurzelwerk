@@ -9,7 +9,7 @@
 // Alle Daten liegen in IndexedDB (auch eine laufende Session) → kein Datenverlust.
 // Ausnahme: Läuft noch eine Version vor 0.5.2 (kennt die Nachricht nicht),
 // aktiviert sich der neue SW wie früher sofort.
-const VERSION = '0.5.8';
+const VERSION = '0.5.9';
 const CACHE = 'wurzelwerk-' + VERSION;
 
 const SHELL = [
@@ -57,11 +57,13 @@ const SHELL = [
   'js/scenekit/engine.js',
   'js/scenekit/light.js',
   'js/scenekit/props.js',
+  'js/scenekit/ground.js',
   'js/scenes/index.js',
   'js/scenes/pflanzenhandlung.js',
   'js/scenes/gewaechshaus.js',
   'js/scenes/blumenwiese.js',
   'js/scenes/wald.js',
+  'js/scenes/wald_art.js',
   'js/garden.js',
   'js/chart.js',
   'js/ui.js',

@@ -11,6 +11,7 @@ export const PROP_SIZE = {
   sack: [14, 12], soilbox: [14, 11], stool: [12, 12], cat: [16, 9], catsit: [10, 13], stone: [11, 7],
   tuft: [11, 10], candle: [6, 9], teacup: [9, 9], jar: [7, 9], potstack: [12, 13], crate: [18, 13], lantern: [7, 11],
   basket: [16, 36], bookpile: [12, 9],
+  foot_moss: [9, 6], foot_grass: [9, 7], foot_fern: [10, 8], foot_leaf: [9, 4], foot_stone: [8, 4], foot_flower: [9, 8], foot_clover: [8, 4],
 };
 
 /** Box eines Teils am Fußpunkt (für piece.box / yield). */
@@ -41,6 +42,73 @@ export function picture(a, x, y, w, h, v) {
     lf.ellipse(x + w / 2, y + h / 2, w / 2 - 0.6, h / 2 - 0.8, SHADE);
     lf.set(x + 1, y + h / 2, LIGHT).set(x + w - 2, y + h / 2 - 1, LIGHT);
   }
+}
+
+
+/**
+ * Fuß-Büschel (v0.6): kleine Gras-/Moos-/Farn-Gruppen, die *vor* dem Pflanzenfuß stehen und über
+ * den Fußrand ragen (siehe ground.js embedPieces). Anker = Fußpunkt Mitte (ax 4, ay = unten).
+ * v 0..5 wählt Form und Neigung (gerade v: nach links, ungerade: nach rechts).
+ */
+function footTuft(kind, v) {
+  const w = PROP_SIZE['foot_' + kind][0], h = PROP_SIZE['foot_' + kind][1];
+  const a = new PixelArt(w + 2, h + 1);
+  const rr = (i) => ((Math.imul(v * 31 + i * 17 + 7, 2654435761) >>> 7) % 100) / 100;
+  const cx = Math.floor(w / 2);
+  const ramp = { moss: 'moss', grass: 'leaf', fern: 'leaf_deep', clover: 'leaf', flower: 'moss' }[kind];
+  const by = h - 1; // Bodenzeile
+  if (kind === 'leaf') {
+    const cols = ['petal_orange', 'bw_russet', 'petal_yellow'];
+    for (let i = 0; i < 5; i++) {
+      const x = 1 + Math.floor(rr(i) * (w - 2)), y = by - Math.floor(rr(i + 9) * 2);
+      a.layer(cols[(i + v) % 3], { outline: false, shading: false }).set(x, y, LIGHT).set(x + 1, y, BASE).set(x, y + 1, SHADE);
+    }
+    return fin(a, cx, by + 1);
+  }
+  if (kind === 'stone') {
+    const s = a.layer('stone');
+    s.ellipse(2.5, by - 0.5, 1.8, 1.1);
+    if (v % 3) s.ellipse(6, by, 1.3, 0.9);
+    a.layer('stone', { outline: false, shading: false }).set(2, by - 1, HIGH).set(6, by - 1, LIGHT);
+    a.layer('moss', { outline: false, shading: false }).set(3, by - 1, BASE).set(4, by, SHADE);
+    return fin(a, cx, by + 1);
+  }
+  if (kind === 'clover') {
+    const l = a.layer('leaf', { outline: false, shading: false });
+    for (const [x, y] of [[1, by - 1], [4, by - 2], [6, by - 1]]) l.set(x, y, LIGHT).set(x + 1, y, BASE).set(x, y + 1, BASE).set(x + 1, y + 1, SHADE);
+    return fin(a, cx, by + 1);
+  }
+  // Halme / Wedel
+  const g = a.layer(ramp, { outline: false, shading: false });
+  const n = kind === 'moss' ? 3 : 4 + (v % 2);
+  const hmax = h - 2;
+  if (kind === 'moss') {
+    g.set(1, by, SHADE).set(2, by - 1, BASE).set(3, by - 1, LIGHT).set(4, by - 1, BASE).set(5, by, SHADE).set(6, by, BASE).set(7, by, SHADE);
+    g.set(3, by - 2, HIGH).set(2, by - 2, LIGHT);
+  }
+  for (let i = 0; i < n; i++) {
+    const x = 1 + Math.round(((w - 3) * (i + rr(i) * 0.6)) / Math.max(1, n - 1));
+    const hh = 2 + Math.round(rr(i + 3) * (hmax - 2)) - (kind === 'moss' ? 1 : 0);
+    for (let j = 0; j < hh; j++) {
+      const tilt = kind === 'fern' && j > 1 ? (i < n / 2 ? -1 : 1) : (j > 2 ? (v % 2 ? 1 : -1) * (i % 2) : 0);
+      g.set(x + tilt, by - j, j === hh - 1 ? HIGH : i < n / 2 ? LIGHT : BASE);
+    }
+    g.set(x, by, SHADE);
+  }
+  if (kind === 'fern') {
+    for (let j = 1; j <= 3; j++) g.set(cx - j, by - j - 1, LIGHT).set(cx + j, by - j - 1, BASE);
+  }
+  if (kind === 'flower') {
+    const col = ['petal_white', 'petal_yellow', 'petal_pink', 'petal_white', 'petal_purple', 'petal_yellow'][v % 6];
+    const f = a.layer(col, { outline: false, shading: false });
+    f.set(2, 1, HIGH).set(1, 2, LIGHT).set(3, 2, BASE).set(2, 3, BASE);
+    f.set(6, 3, HIGH).set(5, 4, LIGHT).set(7, 4, BASE);
+    a.layer('petal_yellow', { outline: false, shading: false }).set(2, 2, LIGHT);
+    a.layer('stem', { outline: false, shading: false }).line(2, 4, 2, by, SHADE).line(6, 5, 6, by, SHADE);
+  }
+  // Grundlinie (Verwurzelung)
+  a.layer(ramp, { outline: false, shading: false }).set(cx - 1, by + 1, OUTLINE).set(cx, by + 1, OUTLINE).set(cx + 1, by + 1, OUTLINE);
+  return fin(a, cx, by + 1);
 }
 
 const P = {
@@ -273,6 +341,13 @@ const P = {
     g.set(2, 4, HIGH);
     return fin(a, 3, 10, { halo: { dx: 0, dy: -5, r: 18, rgb: [255, 200, 120] } });
   },
+  foot_moss: (v) => footTuft('moss', v),
+  foot_grass: (v) => footTuft('grass', v),
+  foot_fern: (v) => footTuft('fern', v),
+  foot_leaf: (v) => footTuft('leaf', v),
+  foot_stone: (v) => footTuft('stone', v),
+  foot_flower: (v) => footTuft('flower', v),
+  foot_clover: (v) => footTuft('clover', v),
   basket(v) {
     // Hängeampel mit Efeutute; Anker = Haken oben
     const a = new PixelArt(16, 36);

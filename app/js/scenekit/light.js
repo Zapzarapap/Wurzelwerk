@@ -113,13 +113,83 @@ export function drawBeams(ctx, beams, L) {
     if (k <= 0.02) continue;
     const ys = b.pts.map((p) => p[1]);
     const gr = ctx.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
-    gr.addColorStop(0, `rgba(${b.rgb.join(',')},${b.a * k})`);
+    // soft: n ineinandergeschachtelte, zur Mitte hin schmalere Lagen → stufiger, weicher Rand
+    const n = Math.max(1, b.soft | 0), cx = b.pts.reduce((a, p) => a + p[0], 0) / b.pts.length;
+    const a1 = b.a * k * (n > 1 ? 2.2 / (n + 1) : 1);
+    gr.addColorStop(0, `rgba(${b.rgb.join(',')},${a1})`);
     gr.addColorStop(1, `rgba(${b.rgb.join(',')},0)`);
     ctx.fillStyle = gr;
-    ctx.beginPath();
-    b.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
-    ctx.fill();
+    for (let i = 0; i < n; i++) {
+      const sc = n > 1 ? 1 - (i * 0.55) / (n - 1) : 1;
+      ctx.beginPath();
+      b.pts.forEach(([x, y], j) => {
+        const px = Math.round(cx + (x - cx) * sc);
+        return j ? ctx.lineTo(px, y) : ctx.moveTo(px, y);
+      });
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Lichtkegel/Strahl als Beam-Polygon: von (x, y) schräg nach unten (lean = Versatz unten in px),
+ * oben w0, unten w1 breit, Länge len. → Beam für bg.beams (when 'day' | 'night', soft = Lagen).
+ *   coneBeam({ x: 80, y: 20, len: 90, w0: 8, w1: 22, lean: 24, rgb: [255,232,160], a: 0.2, when: 'day', soft: 3 })
+ */
+export function coneBeam({ x, y, len, w0 = 6, w1 = 18, lean = 20, rgb = [255, 232, 160], a = 0.18, when = 'day', soft = 3 }) {
+  return { pts: [[x, y], [x + w0, y], [x + w1 + lean, y + len], [x + lean - w1 * 0.15, y + len]], rgb, a, when, soft };
+}
+
+/**
+ * Nebel/Dunst: weiche liegende Ellipsen. bands: [{x, y, rx, ry, rgb, a, aNight?, when?}]
+ * a = Stärke bei Tag, aNight bei Nacht (Standard = a). Gradient auf Weltpixeln → stufig, passt zum Pixel-Look.
+ * Wird mit L getönt (tint; nachts bläulich leuchtend, nightRgb) und liegt unter dem Vordergrund.
+ */
+export function drawMist(ctx, bands, L) {
+  ctx.save();
+  for (const m of bands) {
+    const a = (m.a ?? 0.12) * (1 - L.glow) + (m.aNight ?? m.a ?? 0.12) * L.glow;
+    if (a < 0.01) continue;
+    // nachts leuchtet der Dunst bläulich (nightRgb) statt mit dem dunklen Grading zu verschwinden
+    const night = m.nightRgb || [92, 112, 146];
+    const col = (m.rgb || [200, 214, 220]).map((v, i) => Math.round(((v * (L.mult?.[i] ?? 255)) / 255) * (1 - L.glow) + night[i] * L.glow));
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.scale(1, (m.ry || m.rx * 0.3) / m.rx);
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, m.rx);
+    gr.addColorStop(0, `rgba(${col.join(',')},${a})`);
+    gr.addColorStop(0.55, `rgba(${col.join(',')},${a * 0.55})`);
+    gr.addColorStop(1, `rgba(${col.join(',')},0)`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(-m.rx, -m.rx, m.rx * 2, m.rx * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/**
+ * Randverläufe (Tiefe): Dunstschleier am oberen Rand (Hintergrund wirkt ferner) und Vignette.
+ * edges: [{side: 'top'|'bottom'|'left'|'right', size, rgb, a, aNight?}] – a = Stärke am Rand,
+ * läuft über size px (in 2-px-Stufen) auf 0 aus. Getönt mit L.
+ */
+export function drawEdges(ctx, W, H, edges, L) {
+  ctx.save();
+  for (const e of edges) {
+    const a0 = (e.a ?? 0.2) * (1 - L.glow) + (e.aNight ?? e.a ?? 0.2) * L.glow;
+    if (a0 < 0.01) continue;
+    const col = (e.rgb || [10, 16, 12]).map((v, i) => Math.round((v * (L.mult?.[i] ?? 255)) / 255));
+    const size = e.size || 24, step = 2;
+    for (let d = 0; d < size; d += step) {
+      const a = a0 * (1 - d / size) ** 1.6;
+      if (a < 0.008) break;
+      ctx.fillStyle = `rgba(${col.join(',')},${a})`;
+      if (e.side === 'top') ctx.fillRect(0, d, W, step);
+      else if (e.side === 'bottom') ctx.fillRect(0, H - d - step, W, step);
+      else if (e.side === 'left') ctx.fillRect(d, 0, step, H);
+      else ctx.fillRect(W - d - step, 0, step, H);
+    }
   }
   ctx.restore();
 }

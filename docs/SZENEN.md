@@ -17,7 +17,8 @@ migrierte v0.4-Stände und dürfen frei umgebaut werden.
 | `scenekit/engine.js` | Spot-Vergabe, Wachstum, Auffüllen, Deko-Regeln, Hitbox (rein, getestet) | nein |
 | `scenekit/draw.js` | `Buf` (Pixelpuffer), `C` (Rampen als RGB), `PixelArt`, `slab/post/trap/text`, `sprite()`-Cache, `fin()` | nein |
 | `scenekit/props.js` | gemeinsame Requisiten: `prop(name, v)` (Bücher, Gießkanne, Sack, Kiste, Kerze, Tasse, Katze …) | nein (nur gemeinsam) |
-| `scenekit/light.js` | Himmel, Grading, Innenraumlicht, Lichthöfe, Strahlen | nein |
+| `scenekit/light.js` | Himmel, Grading, Innenraumlicht, Lichthöfe, Strahlen, ab v0.6 weiche Kegel, Nebel, Randverläufe | nein |
+| `scenekit/ground.js` | **neu v0.6:** Betten, Fuß-Büschel, Fuß-Weichzeichner, Kachel-Böden, Pfützen/Laub/Steine, Vordergrund-Plätze | nein (nur gemeinsam) |
 | `scenekit/rng.js` | `rng(key)`, `rngFor(id)`, `noise(x,y,seed)`, `pick`, `weighted`, `int` | nein |
 | `garden.js` | generischer Renderer (Ebenen, feste Kamera „ganzer Ort“, Tippen; Pan/Zoom nur mit `CONFIG.garden.ortZoomEnabled`) | nein |
 | `palette.js` | Rampen (Spiegel von `tools/sprites/palette.py`) | nein – eigene Rampen lokal definieren (s. u.) |
@@ -180,6 +181,82 @@ Innenraum-Zonen mit `indoorMult(L)`. Leuchtendes (Glow-Ebenen, `Buf.glow`, `halo
 - **Animation sparsam:** nur kleine Lebewesen/Lichter; `prefers-reduced-motion` wird beachtet.
 - **Nichts kopieren:** eigene Gestaltung, nur die Stimmung von Cozy-Games.
 - Ruhige Flächen: Texturen mit wenig Kontrast (`mix()` statt harter Rampenwechsel), sonst flimmert es.
+
+## Einbettung & Tiefe (v0.6)
+
+Ziel: Pflanzen sitzen *im* Ort, der Ort hat Tiefe und Stimmung. Referenz: `scenes/wald.js`
+(Sprites in `scenes/wald_art.js`). Alles ist abwärtskompatibel – Regionen, die nichts davon
+einschalten, sehen aus wie zuvor.
+
+### 1. Pflanzen einbetten
+
+Drei Schichten, die zusammen den hellen Fuß der Sprites verschwinden lassen:
+
+1. **Bett** (Hintergrund, `paint`): Moos-/Laub-/Gras-/Erdinsel unter dem Fußpunkt, Rand dithert
+   in den Boden aus, Kontaktschatten nach rechts unten – `paintBed(buf, x, y, opts)`.
+2. **Pflanze**: In der Region `footBlend` setzen → der Renderer entfernt im Sprite die Pixel des
+   eingebauten Fußes (Pixel exakt aus den genannten Rampen, ab Zeile `row0`; nur wenige helle Halme
+   bleiben). Keine neuen Sprite-Sätze nötig. Der Kontaktschatten (`shadow`) richtet sich nach der
+   Breite der untersten Pflanzenzeilen.
+3. **Fuß-Büschel** (Teile, `pieces`): kleine Gras-/Moos-/Farn-Gruppen *vor* dem Fuß
+   (`embedPieces`, Requisiten `foot_*`). Sie bleiben auch bei Belegung stehen (kein `spot:`).
+
+```js
+export default {
+  footBlend: { ramps: ['moss'], row0: 26, keep: 0.2 }, // true = Standard (Moos); Wiese z. B. ramps: ['leaf'] prüfen
+  shadow: { dx: 2, dy: 0, a: 0.34, a2: 0.17, rgb: '14,18,12', min: 4, max: 11, grow: 2 }, // optional
+  pieces(scene) { return [...deko, ...embedPieces(scene, (spot) => plan(spot, scene))]; },
+  paint(scene) { …; for (const s of scene.spots) paintBed(b, s.x, s.y, { style: 'moss', rx: 12, ry: 4.5, skip }); … },
+};
+```
+Plan pro Spot nur aus Position (Inhaltskoordinaten: `s.x - scene.ox`) und `kind` würfeln (z. B.
+`rng('wald:plan:' + x + ':' + y)`), damit Bett (paint) und Büschel (pieces) zusammenpassen und beim Wachsen
+nichts springt. Spots auf Möbeln/Stämmen/Felsen (erhöhte Spots) bekommen kein Bett, nur Büschel.
+
+### 2. Neue gemeinsame Funktionen
+
+| Funktion | Datei | Zweck |
+|---|---|---|
+| `paintBed(b, x, y, {style, rx, ry, seed, blades, skip, shadow, mixRim})` | ground | Bett unter einer Pflanze; `style`: `'moss'|'grass'|'leaf'|'soil'|'pebble'` (`BED_STYLES`) oder eigenes `{ramp, alt, specks, blades, dark}` |
+| `paintBeds(b, scene, plan)` | ground | Betten für alle Spots; `plan(spot, rnd) → {bed}` |
+| `embedPieces(scene, plan)` | ground | Fuß-Büschel-Teile; `plan(spot, rnd) → {feet: [{prop:'foot_moss', v?, dx?}]}` |
+| `softenFoot(img, {ramps,row0,keep})` | ground | Sprite ohne Fuß (cacht je Bild); ruft der Renderer über `footBlend` selbst auf |
+| `paintShadow(b, x, y, rx, ry, {dx,dy,t,skip})` | ground | weicher, gedithert auslaufender Schatten auf den Boden |
+| `paintLeaves(b, cx, cy, rx, ry, n, cols, seed)` | ground | Laub streuen |
+| `paintStones(b, cx, cy, rx, ry, n, seed, ramp, moss)` | ground | kleine Steine mit Licht/Schatten |
+| `paintPuddle(b, x, y, rx, ry, {rgb, shine, moon})` | ground | Pfütze (`moon`: Glanz leuchtet nachts) |
+| `speckle(b, x, y, w, h, [[rgb, dichte]…], seed)` | ground | Einzelpixel-Tupfer in einem Rechteck |
+| `tileLayer(size, fill, {max})` → `{get, blit(buf, ox, oy)}` | ground | kachelweise gecachter pixelweiser Boden in Inhaltskoordinaten (Vorbild Wald) |
+| `fgSlots(scene, rnd, {sides, n, w, h, gap, depth})` | ground | Plätze für Vordergrund am Weltrand, garantiert frei von allen Spots |
+| `vnoise(x, y, s, seed)`, `vrow(s, seed, y)`, `bayer(x, y)` | rng | weiches Wertrauschen (zeilenweise schnell), geordnetes 4×4-Dithering |
+| `rampAt(ramp, t)`, `ditherPick(a, b, t, x, y)`, `buf.mixAt`, `buf.dither` | draw | stufenlose Rampenstelle, Dither-Wahl, Pixel mischen/ditherset |
+| `prop('foot_moss'|'foot_grass'|'foot_fern'|'foot_leaf'|'foot_stone'|'foot_flower'|'foot_clover', v)` | props | Fuß-Büschel (v 0..5 Form/Neigung) |
+| `coneBeam({x,y,len,w0,w1,lean,rgb,a,when,soft})` | light | Lichtkegel als Beam; `soft: 3` = stufig weicher Rand (auch `drawBeams` kennt `soft`) |
+| `drawMist` / `drawEdges` | light | Nebelbänder bzw. Randverläufe (Dunst oben, Vignette) – vom Renderer aufgerufen |
+
+### 3. Tiefe & Atmosphäre: neue Felder von `paint()`
+
+```js
+return {
+  canvas, glow, halos, beams, …,
+  mist:  [{ x, y, rx, ry, rgb, a, aNight, nightRgb? }],     // liegt zwischen Boden-Ebene und Vordergrund; nachts bläulich leuchtend
+  edges: [{ side: 'top'|'bottom'|'left'|'right', size, rgb, a, aNight }], // Dunst (hell) oben = ferner Hintergrund; Vignette (dunkel)
+  fx: {
+    fireflies, critters,                                    // wie bisher
+    glints:  [{ x, y, p, rgb? }],       // Glitzerpixel (Wasser, Tau)
+    motes:   [{ x, y, p, rgb? }],       // Staub/Pollen in der Luft (tags, in Lichtstrahlen)
+    leaves:  [{ x, y, p, h, fall, rgb }], // fallende Blätter (tags)
+    smoke:   [{ x, y, p, n, h, a, rgb? }], // aufsteigender Rauch
+    flicker: [{ x, y, r, rgb, a, p }],  // flackerndes Licht (nachts, additiv)
+    anim:    [{ x, y, frames: [sprite…], seq?, fps?, p?, when: 'day'|'night'|'always' }], // Tiere, Wedel, Flammen
+  },
+};
+```
+- `anim`-Bilder liegen *über* allen Ebenen: nur dort einsetzen, wo nie eine Pflanze/Krone/Deko
+  darüber stehen kann (Randstreifen, Objekte ohne Spot). Sprites aus `sprite(key, build)`
+  (`{img, glow?, ax, ay}`); Anker (x, y) = Fußpunkt. Der Renderer gradet sie nach dem Licht.
+- Alle Animationen laufen mit ≤ 12 fps und stehen still bei `prefers-reduced-motion`.
+- **Vordergrund** (`front`): Elemente mit `z: 1` (über Kronen). Nur über `fgSlots` platzieren.
 
 ## Prüfen
 
