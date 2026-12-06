@@ -2,8 +2,10 @@
 langen Stielen, weiße Blüten; Stufe 5 rote Erdbeeren mit Nüsschen, die über den Rand hängen."""
 REGION = "gewaechshaus"
 
+import math
+
 from pixel import Sprite, BASE, LIGHT, SHADE
-from parts_gewaechshaus import (stem, greenhouse_ground, trifoliate, strawberry, small_bloom,
+from parts_gewaechshaus import (stem, greenhouse_ground, eleaf, strawberry, small_bloom,
                                 BERRY_BIG, BERRY_MID, BERRY_SMALL, SOIL_Y)
 
 VARIANTS = {
@@ -53,9 +55,13 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
     for (x, y, ang, size, bend) in LEAVES[stage]:
-        stem(sp, [(CX, SOIL_Y - 1), ((CX + x) / 2 + bend, (SOIL_Y - 1 + y) / 2), (x, y)])
+        stem(sp, [(CX, SOIL_Y - 1), ((CX + x) / 2 + bend, (SOIL_Y - 1 + y) / 2), (x, y)], tone=2)
     for (x, y, ang, size, bend) in LEAVES[stage]:
-        trifoliate(sp, LEAF, x, y, ang, size)
+        a = math.radians(ang)
+        L = size * 2.6
+        ex = min(max(x + math.cos(a) * L, 2), 29)
+        ey = max(y + math.sin(a) * L, 1)
+        eleaf(sp, LEAF, x, y, ex, ey, size * 1.1, bend * 0.6, prof=0.85)
     for (st, (bx, by)) in BLOOMS.get(stage, []):
         stem(sp, [(st[0], st[1]), ((st[0] + bx) / 2 + 0.5, (st[1] + by) / 2), (bx, by + 1)])
         small_bloom(sp, bx, by)

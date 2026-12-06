@@ -964,3 +964,63 @@ def spike_blade(sp, ramp, bx, by, ex, ey, W=1.4):
     ang = math.degrees(math.atan2(ey - by, ex - bx))
     L = math.hypot(ex - bx, ey - by)
     return blade(sp, ramp, bx, by, ang, L, W, rib=False, power=0.6, base_w=0.5)
+
+
+# --- STYLE3 „Elegant“: wenige große Blätter mit Mittelrippe und zwei Tonhälften ---------------
+
+def _bez(p0, p1, p2, t):
+    return ((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+            (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
+
+
+def eleaf(sp, ramp, bx, by, ex, ey, W, bend=0.0, prof=0.8, rib=True, split=True, shade_edge=True,
+          outline=True, tipw=0.0, into=None):
+    """Elegantes Blatt entlang einer leicht gebogenen Achse (Ansatz -> Spitze).
+    W = halbe Breite, bend = seitliche Auslenkung der Achse (px), prof < 1: eiförmig (Bauch am
+    Ansatz), prof > 1: Bauch zur Spitze. Zur Lichtseite (oben links) liegt die helle Hälfte
+    (LIGHT), die andere ist BASE; Mittelrippe als HIGHLIGHT-Linie, Schattenrand unten rechts."""
+    dx, dy = ex - bx, ey - by
+    L = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / L, dx / L
+    sg = -1.0 if ny > 0.05 else 1.0   # bend > 0: Achse wölbt sich nach oben (Spitze hängt leicht)
+    mid = ((bx + ex) / 2 + nx * bend * sg, (by + ey) / 2 + ny * bend * sg)
+    lit = 1 if (-nx - ny) > 0 else -1  # Vorzeichen von v auf der Lichtseite
+    pts = {}
+    axis = []
+    n = max(12, int(L * 4))
+    for i in range(n + 1):
+        t = i / n
+        ax, ay = _bez((bx, by), mid, (ex, ey), t)
+        e = 0.02
+        a2 = _bez((bx, by), mid, (ex, ey), min(1.0, t + e))
+        a1 = _bez((bx, by), mid, (ex, ey), max(0.0, t - e))
+        tx, ty = a2[0] - a1[0], a2[1] - a1[1]
+        tl = math.hypot(tx, ty) or 1.0
+        px_, py_ = -ty / tl, tx / tl
+        w = W * math.sin(math.pi * (t ** prof)) ** 0.85
+        w = max(w, 0.45 if t < 0.97 else tipw)
+        axis.append((t, round(ax), round(ay)))
+        k = int(w / 0.3) + 1
+        for j in range(-k, k + 1):
+            v = w * j / k
+            p = (round(ax + px_ * v), round(ay + py_ * v))
+            if p not in pts:
+                pts[p] = (t, v, w)
+    lay = into if into is not None else sp.layer(ramp, shading=False, outline=outline)
+    for p, (t, v, w) in pts.items():
+        tone = LIGHT if (v * lit > 0.15 and split) else BASE
+        if v * lit < -0.15 and shade_edge and w >= 1.6 and abs(v) > w - 0.9:
+            tone = SHADE
+        lay.px(p[0], p[1], tone)
+    if rib and L >= 5 and W >= 1.5:
+        for (t, x, y) in axis:
+            if 0.1 < t < 0.9 and (x, y) in pts:
+                lay.px(x, y, HIGHLIGHT)
+    return lay
+
+
+def thin_stem(sp, pts, ramp="gh_stem", tone=BASE):
+    """Dünner (1 px) heller geschwungener Stiel."""
+    s = sp.layer(ramp, outline=False, shading=False)
+    s.curve(pts, tone=tone)
+    return s

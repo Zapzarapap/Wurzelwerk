@@ -40,9 +40,9 @@ def bud(sp, x, y):
 
 
 def blades(sp, n, L):
-    spec = [(-1, -140, 1.0), (1, -40, 1.0), (-2, -165, 0.85), (2, -15, 0.85), (0, -100, 0.9)][:n]
+    spec = [(-1, -138, 1.0), (1, -42, 1.0), (0, -96, 0.9), (-3, -160, 0.7)][:min(n, 4)]
     for (dx, a, f) in spec:
-        leaf_at(sp, SAGE, 15.5 + dx, BY, a, L * f, 1.0, power=0.9, base_w=0.5, rib=False, bend=2.0 if dx < 0 else -2.0)
+        leaf_at(sp, SAGE, 15.5 + dx, BY, a, L * f, 1.6, power=0.85, base_w=0.4, rib=True, bend=2.0 if dx < 0 else -2.0)
 
 
 def knot(sp, x, y):

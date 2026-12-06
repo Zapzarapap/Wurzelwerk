@@ -10,6 +10,7 @@ from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
 from parts import leaf_frame
+from parts_wald import elegant_leaf, curve_stem
 
 LEAF = "wa_preisel"
 BERRY = "wa_preibee"
@@ -52,24 +53,23 @@ def leaf(sp, x, y, ang, L=3.0, W=1.5):
 
 
 def shoot(sp, x0, top_x, top_y, leaves, lean=0):
-    """Aufrechter Trieb vom Boden bis (top_x, top_y), Blätter wechselständig dicht.
-    leaves: Anzahl Blattpaare; Blätter stehen schräg aufwärts ab."""
-    twig(sp, [(x0, 28), (top_x, top_y)])
+    """Aufrechter, leicht geschwungener Trieb mit wenigen größeren Ovalblättern
+    (wechselständig, schräg aufwärts), Endblatt an der Spitze."""
+    mx = (x0 + top_x) / 2 + (1 if lean > 0 else -1 if lean < 0 else 0)
+    curve_stem(sp, [(x0, 28), (mx, (28 + top_y) / 2), (top_x, top_y)], ramp="wa_wood", tone=LIGHT)
+    n = max(1, leaves - 1)
     pts = []
-    n = leaves
     for i in range(n):
-        t = 0.25 + 0.75 * i / max(n - 1, 1)
+        t = 0.3 + 0.55 * i / max(n - 1, 1)
         x = x0 + (top_x - x0) * t
         y = 28 + (top_y - 28) * t
         side = -1 if i % 2 == 0 else 1
-        ang = -90 + side * (62 - 18 * t) + lean
-        L = 3.4 - 0.9 * t
-        pts.append((x, y, ang, L))
-    # untere zuerst, damit die oberen darüber liegen
+        ang = -90 + side * 52 + lean * 0.5
+        pts.append((x, y, ang, 6.5 - 1.2 * t))
     for (x, y, ang, L) in pts:
-        leaf(sp, x, y, ang, L, 1.45 if L > 2.8 else 1.2)
-    # Endtrieb
-    leaf(sp, top_x, top_y + 0.5, -90 + lean * 0.5, 2.4, 1.1)
+        elegant_leaf(sp, LEAF, x, y, ang, L, 2.7 if L > 5 else 2.3, bend=(ang + 90) * 0.15,
+                     p=0.7, q=0.8, tail=0.05)
+    elegant_leaf(sp, LEAF, top_x, top_y + 0.5, -90 + lean * 0.4, 6.0, 2.4, p=0.7, q=0.8, tail=0.05)
 
 
 def bells(sp, x, y, offs):
@@ -99,7 +99,7 @@ def cluster(sp, x, y, spots, ripe=2):
         b = sp.layer({0: "wa_anemone", 1: "wa_anemone_rosa", 2: BERRY}[ripe], shading=False)
         bx, by = x + dx, y + dy
         b.px(bx, by, HIGHLIGHT)
-        b.px(bx + 1, by, BASE)
+        b.px(bx + 1, by, LIGHT)
         b.px(bx, by + 1, BASE)
         b.px(bx + 1, by + 1, SHADE)
 
@@ -108,50 +108,32 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     forest_ground(sp, w=(12 if stage >= 4 else 10 if stage == 3 else 8))
     if stage == 1:
-        shoot(sp, 15, 15, 24, 2)
-        bells(sp, 15, 24, [(1, 1)])
+        shoot(sp, 15, 15, 23, 2)
+        bells(sp, 15, 23, [(1, 1)])
     elif stage == 2:
-        shoot(sp, 14, 13, 22, 3, lean=-6)
-        shoot(sp, 17, 18, 23, 2, lean=8)
-        bells(sp, 13, 21, [(-2, 1), (1, 1)])
-        bells(sp, 18, 22, [(2, 1)])
+        shoot(sp, 14, 12, 20, 2, lean=-6)
+        shoot(sp, 17, 20, 22, 2, lean=8)
+        bells(sp, 12, 20, [(-2, 1), (1, 1)])
+        bells(sp, 20, 22, [(2, 1)])
     elif stage == 3:
-        shoot(sp, 10, 8, 21, 3, lean=-10)
-        shoot(sp, 20, 22, 20, 3, lean=10)
-        shoot(sp, 15, 14, 17, 4, lean=-4)
-        shoot(sp, 17, 18, 22, 2, lean=5)
-        bells(sp, 14, 16, [(-2, 1), (1, 1), (0, 3)])
-        bells(sp, 22, 19, [(2, 1), (-1, 3)])
-        bells(sp, 8, 20, [(-2, 1)])
-        cluster(sp, 18, 22, [(1, 1)], ripe=0)
+        shoot(sp, 12, 8, 19, 3, lean=-10)
+        shoot(sp, 19, 23, 18, 3, lean=10)
+        bells(sp, 8, 18, [(-2, 1), (1, 1)])
+        bells(sp, 23, 17, [(2, 1), (-1, 3)])
+        shoot(sp, 15, 15, 14, 3)
+        bells(sp, 15, 13, [(-2, 1), (1, 1)])
     elif stage == 4:
-        shoot(sp, 6, 4, 20, 3, lean=-14)
-        shoot(sp, 25, 27, 19, 3, lean=12)
-        shoot(sp, 11, 10, 15, 4, lean=-8)
-        shoot(sp, 20, 21, 14, 4, lean=6)
-        shoot(sp, 15, 15, 11, 5, lean=-2)
-        shoot(sp, 17, 18, 21, 2, lean=10)
-        shoot(sp, 12, 11, 23, 2, lean=-8)
-        bells(sp, 15, 10, [(-3, 1), (1, 1), (-1, 4)])
-        bells(sp, 21, 13, [(2, 1), (-1, 3)])
-        bells(sp, 4, 19, [(-1, 1), (2, 2)])
-        bells(sp, 10, 14, [(-3, 2)])
-        bells(sp, 27, 18, [(1, 1)])
-        cluster(sp, 17, 20, [(1, 1)], ripe=1)
-        cluster(sp, 8, 21, [(-1, 1)], ripe=1)
-        cluster(sp, 24, 20, [(1, 1)], ripe=0)
+        shoot(sp, 11, 6, 18, 3, lean=-12)
+        shoot(sp, 20, 25, 17, 3, lean=12)
+        shoot(sp, 15, 15, 9, 3, lean=0)
+        bells(sp, 15, 8, [(-3, 1), (1, 1), (-1, 4)])
+        bells(sp, 6, 17, [(-1, 1), (2, 2)])
+        bells(sp, 25, 16, [(1, 1), (-2, 3)])
     else:
-        shoot(sp, 5, 2, 19, 3, lean=-16)
-        shoot(sp, 26, 29, 18, 3, lean=14)
-        shoot(sp, 10, 8, 13, 4, lean=-10)
-        shoot(sp, 21, 23, 12, 4, lean=8)
-        shoot(sp, 15, 15, 9, 5, lean=-2)
-        shoot(sp, 18, 19, 20, 3, lean=10)
-        shoot(sp, 12, 11, 22, 2, lean=-8)
-        cluster(sp, 15, 8, [(-3, 1), (0, 1), (-2, 3), (1, 3), (-1, 5)])
-        cluster(sp, 23, 11, [(0, 1), (2, 2), (-1, 3), (1, 4)])
-        cluster(sp, 8, 12, [(-2, 1), (0, 2), (-3, 3), (-1, 4)])
-        cluster(sp, 2, 18, [(-1, 1), (1, 2), (0, 4)])
-        cluster(sp, 29, 17, [(-1, 1), (0, 3)])
-        cluster(sp, 19, 19, [(1, 1), (-1, 2), (1, 3)])
+        shoot(sp, 11, 6, 18, 3, lean=-12)
+        shoot(sp, 20, 25, 17, 3, lean=12)
+        shoot(sp, 15, 15, 9, 3, lean=0)
+        cluster(sp, 15, 8, [(-2, 1), (1, 2), (-1, 4)])
+        cluster(sp, 6, 17, [(-1, 1), (1, 3)])
+        cluster(sp, 25, 16, [(0, 1), (-2, 3)])
     return sp

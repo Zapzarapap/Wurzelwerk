@@ -57,32 +57,14 @@ def oval_leaf(sp, ramp, bx, by, ang, L, W):
 
 
 def ivy_leaf(sp, bx, by, ang, L, ramp="wa_ivy", veins=True):
-    """Efeublatt: dreilappig-spitz, mit hellen Adern."""
-    a = math.radians(ang)
-    lay = sp.layer(ramp)
-    lobes = [(0.0, 1.0, 0.24), (-62.0, 0.64, 0.18), (62.0, 0.64, 0.18)]
-    pts = set()
-    r = int(L + 3)
-    for y in range(int(by - r), int(by + r) + 1):
-        for x in range(int(bx - r), int(bx + r) + 1):
-            for (off, lf, hwf) in lobes:
-                u, v = leaf_frame(bx, by, a + math.radians(off), x + 0.5, y + 0.5)
-                ll = L * lf
-                if 0 <= u <= ll and abs(v) <= L * hwf * math.sin(math.pi * min(1.0, (u / ll) ** 0.7 * 0.97 + 0.02)) + 0.2:
-                    pts.add((x, y))
-                    break
-    if not pts:
-        return lay
-    mean = sum(x + y for x, y in pts) / len(pts)
-    for (x, y) in pts:
-        lay.px(x, y, ("a", LIGHT if x + y < mean - 0.5 else BASE))
-    if veins and L >= 5:
-        for (off, lf, hwf) in lobes:
-            aa = a + math.radians(off)
-            for i in range(1, int(L * lf * 0.8)):
-                p = (round(bx + math.cos(aa) * i - 0.5), round(by + math.sin(aa) * i - 0.5))
-                if p in lay.pixels and lay.pixels[p] not in (OUTLINE, HOLE):
-                    lay.px(*p, HIGHLIGHT if i > 1 else BASE)
+    """Efeublatt (elegant): große Spitzform mit zwei kleinen Seitenlappen, Mittelrippe,
+    zwei Tonhälften. Seitenlappen zuerst, damit die Hauptspitze die Rippe behält."""
+    lay = sp.layer(ramp, shading=False)
+    if L >= 5:
+        for off in (-58, 58):
+            elegant_leaf(sp, ramp, bx, by, ang + off, L * 0.62, L * 0.2, p=0.8, q=0.8,
+                         rib=False, tip=False, lay=lay, dark_edge=False)
+    elegant_leaf(sp, ramp, bx, by, ang, L, L * 0.34, p=0.62, q=0.75, lay=lay, rib=veins)
     return lay
 
 
@@ -442,3 +424,102 @@ def stem_col(sp, ramp, cx, y0, y1, w=2, bulb=0, shadow=1, ground_flare=True):
                 tone = BASE
             lay.px(x, y, tone)
     return lay
+
+
+# --- Stil „Elegant“ (STYLE3_PLANTS.md): wenige große Blätter, Mittelrippe, zwei Tonhälften ----
+
+def leaf_axis(x, y, ang, L, bend=0.0, ds=0.2):
+    """Gebogene Blattachse: Start (x,y), Richtung ang (Grad, 0 = rechts, -90 = oben),
+    bend = Gesamtdrehung (Grad) bis zur Spitze (+ = im Uhrzeigersinn). Liefert (pts, seg)."""
+    pts = [(x, y)]
+    n = max(2, int(L / ds))
+    h = math.radians(ang)
+    for i in range(n):
+        t = i / n
+        hh = h + math.radians(bend) * (t + 0.5 / n)
+        x += math.cos(hh) * L / n
+        y += math.sin(hh) * L / n
+        pts.append((x, y))
+    seg = [L * i / n for i in range(n + 1)]
+    return pts, seg
+
+
+def elegant_leaf(sp, ramp, x, y, ang, L, W, bend=0.0, p=0.8, q=0.7, tail=0.0, rib=True,
+                 tip=True, scallop=0.0, lay=None, flip=False, rib_tone=HIGHLIGHT, dark_edge=True,
+                 stem=0.0):
+    """Großes Blatt: Lanzette/Oval entlang gebogener Achse. Lichtseite (oben links) = LIGHT,
+    andere Hälfte = BASE, unterer Rand eine Spur SHADE, Mittelrippe hell (ab W >= 2.2).
+    p < 1 verschiebt die breiteste Stelle zur Basis, q > 1 macht die Form spitzer.
+    tail: relative Länge eines schmalen Blattstiels am Grund (0..0.3).
+    scallop: >0 gezackter Rand (Farn), Wert = Zackenabstand in px."""
+    own = lay is None
+    if own:
+        lay = sp.layer(ramp, shading=False)
+    pts, seg = leaf_axis(x, y, ang, L, bend)
+    xs = [a for a, _ in pts]
+    ys = [b for _, b in pts]
+    x0, x1 = int(min(xs) - W - 2), int(max(xs) + W + 2)
+    y0, y1 = int(min(ys) - W - 2), int(max(ys) + W + 2)
+    n = len(pts) - 1
+    mine = {}
+
+    def width(t):
+        if t < tail:
+            return 0.45
+        u = (t - tail) / (1 - tail)
+        return W * math.sin(math.pi * min(1.0, max(0.0, u) ** p)) ** q
+
+    for yy in range(y0, y1 + 1):
+        for xx in range(x0, x1 + 1):
+            px, py = xx + 0.5, yy + 0.5
+            best, bi = 1e9, 0
+            for i in range(0, n + 1, 2):
+                d = (pts[i][0] - px) ** 2 + (pts[i][1] - py) ** 2
+                if d < best:
+                    best, bi = d, i
+            j, k = min(bi + 2, n), max(bi - 2, 0)
+            tx, ty = pts[j][0] - pts[k][0], pts[j][1] - pts[k][1]
+            nn = math.hypot(tx, ty) or 1
+            tx, ty = tx / nn, ty / nn
+            v = (px - pts[bi][0]) * (-ty) + (py - pts[bi][1]) * tx
+            along = (px - pts[bi][0]) * tx + (py - pts[bi][1]) * ty
+            if bi >= n - 1 and along > 0.2:
+                continue
+            if bi == 0 and along < -0.2:
+                continue
+            t = seg[bi] / L
+            w = width(t)
+            if scallop and t > tail + 0.08:
+                w *= 1.0 if int(seg[bi] / scallop) % 2 == 0 else 0.62
+            if abs(v) > w + 0.02:
+                continue
+            nx, ny = -ty, tx
+            lit = (v * (nx + ny) < 0)
+            if flip:
+                lit = not lit
+            if t < tail:
+                tone = LIGHT
+            elif rib and W >= 2.2 and abs(v) < 0.55 and 0.08 < t < 0.9:
+                tone = rib_tone
+            else:
+                tone = LIGHT if lit else BASE
+                if dark_edge and not lit and abs(v) > w - 0.75 and W >= 2.4 and t > 0.15:
+                    tone = SHADE
+                if tip and lit and t > 0.84:
+                    tone = HIGHLIGHT
+            mine[(xx, yy)] = tone
+    for pxl, tone in mine.items():
+        lay.px(pxl[0], pxl[1], tone)
+    return lay
+
+
+def curve_stem(sp, pts, ramp="wa_stem", tone=LIGHT, n=80):
+    """Dünner geschwungener 1-px-Stiel (hell) ohne Outline."""
+    s = sp.layer(ramp, outline=False, shading=False)
+    prev = None
+    for (x, y) in bezier(pts, n):
+        p_ = (math.floor(x), math.floor(y))
+        if p_ != prev:
+            s.px(*p_, tone)
+            prev = p_
+    return s

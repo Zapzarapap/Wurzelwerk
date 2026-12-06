@@ -5,7 +5,7 @@ REGION = "wald"
 from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts_wald import blade_leaf, bezier, _arc, _at
+from parts_wald import blade_leaf, bezier, _arc, _at, elegant_leaf
 
 VARIANTS = {
     "weiss": None,
@@ -63,32 +63,30 @@ def sheath(sp, cx, cy, rx):
     s.ellipse(cx, cy + 0.3, rx, 1.0)
 
 
+def lf(sp, x, y, ang, L, W, bend=0.0):
+    elegant_leaf(sp, LEAF, x, y, ang, L, W, bend=bend, p=0.7, q=0.75, tail=0.12)
+
+
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     forest_ground(sp, w=(10 if stage >= 4 else 8))
     if stage == 1:
-        # eingerollte, spitze Blatttüte
-        blade_leaf(sp, LEAF, [(16, 28), (16, 25), (17, 21)], 1.4, base_w=0.9, rib=False)
-        sheath(sp, 16.5, 27.2, 1.7)
+        lf(sp, 16, 28, -90, 8, 1.8)
     elif stage == 2:
         raceme(sp, [(17, 27), (19, 20), (23, 18), (25, 21)], [(22, 1), (24, 1), (25, 0)])
-        blade_leaf(sp, LEAF, [(16, 28), (15, 22), (13, 16)], 2.4, base_w=0.6, veins=1)
-        blade_leaf(sp, LEAF, [(15, 28), (11, 24), (8, 21)], 1.9, base_w=0.7, rib=False)
-        sheath(sp, 16, 27.4, 1.7)
+        lf(sp, 15, 28, -105, 11, 2.8, bend=-12)
+        lf(sp, 16, 28, -132, 8, 2.2, bend=-8)
     elif stage == 3:
-        raceme(sp, [(16, 27), (17, 17), (22, 14), (26, 18)], [(20, 1), (23, 2), (25, 1), (26, 0)])
-        blade_leaf(sp, LEAF, [(16, 28), (16, 21), (14, 13)], 2.9, base_w=0.5, veins=1)
-        blade_leaf(sp, LEAF, [(15, 28), (12, 22), (8, 17)], 2.8, base_w=0.5, veins=1)
+        raceme(sp, [(17, 27), (18, 17), (22, 14), (26, 18)], [(20, 1), (23, 2), (25, 1), (26, 0)])
+        lf(sp, 15, 28, -105, 14, 3.2, bend=-14)
+        lf(sp, 15, 28, -135, 12, 3.0, bend=-10)
     elif stage == 4:
-        blade_leaf(sp, LEAF, [(16, 28), (17, 19), (15, 11), (12, 6)], 3.3, base_w=0.4, veins=1)
-        raceme(sp, [(16, 27), (17, 11), (24, 9), (28, 14)],
-               [(20, 2), (25, 1), (28, 0)])
-        blade_leaf(sp, LEAF, [(15, 28), (11, 22), (6, 18), (3, 16)], 3.2, base_w=0.4, veins=1)
+        raceme(sp, [(17, 27), (18, 11), (24, 9), (28, 14)], [(20, 2), (25, 1), (28, 0)])
+        lf(sp, 15, 28, -100, 20, 3.8, bend=-22)
+        lf(sp, 15, 28, -136, 15, 3.4, bend=-10)
     else:
-        blade_leaf(sp, LEAF, [(16, 28), (17, 19), (15, 11), (12, 6)], 3.6, base_w=0.4, veins=1)
-        raceme(sp, [(16, 27), (17, 9), (25, 6), (30, 15)],
-               [(19, 2), (24, 2), (28, 1), (30, 0)])
-        blade_leaf(sp, LEAF, [(15, 28), (10, 22), (5, 17), (2, 15)], 3.5, base_w=0.4, veins=1)
-        # kleines drittes Blatt vorn rechts
-        blade_leaf(sp, LEAF, [(17, 28), (20, 25), (23, 23)], 1.8, base_w=0.5, rib=False)
+        raceme(sp, [(18, 27), (19, 9), (25, 6), (30, 15)], [(20, 2), (25, 2), (28, 1), (30, 0)])
+        lf(sp, 14, 28, -100, 22, 4.0, bend=-24)
+        lf(sp, 15, 28, -138, 17, 3.6, bend=-10)
+        lf(sp, 18, 28, -40, 10, 2.6, bend=18)
     return sp

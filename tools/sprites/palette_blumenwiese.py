@@ -23,13 +23,27 @@ EXTRA = {
     "bw_disc":     ["#2c1230", "#5a2a36", "#8c4a2e", "#b66c3a", "#dc9850"],     # Sonnenblumenscheibe
     "bw_gold":     ["#6a3a1c", "#dc941c", "#fdc928", "#ffe656", "#fff8a8"],     # gelbe Blütenmitte
     # --- Grün: Gras, Laub, Stängel ------------------------------------------------
-    "bw_grass":    ["#24543a", "#3a8244", "#62ad48", "#8fcf5a", "#c1ec7c"],
-    "bw_leaf":     ["#1b4a3a", "#2b7a4b", "#3f9e4f", "#62c256", "#9be06a"],
-    "bw_leaf_dk":  ["#173b3e", "#1f6a52", "#2b8a4c", "#4cae56", "#86d66c"],     # Dahlie, Rose
-    "bw_stem":     ["#24543a", "#3a8244", "#62ad48", "#8fcf5a", "#c1ec7c"],
-    "bw_sage":     ["#1c4a4a", "#2c7a6c", "#4ea486", "#80c8a0", "#b6e8b4"],     # Lavendel, Nelke, Kornblume
-    "bw_glaucous": ["#173b52", "#1f6a78", "#2f8f86", "#4fb5a4", "#86d6bf"],     # Tulpe, Iris
-    "bw_spring":   ["#1f4a30", "#3a7a3a", "#6aa83e", "#98cc52", "#c4e872"],     # frisches Hellgrün
+    "bw_grass":    ["#38794e", "#459a4e", "#5eb454", "#80cc62", "#a6e282"],
+    "bw_leaf":     ["#2f7050", "#459a5c", "#78c25a", "#a4dc68", "#d6f28c"],
+    "bw_leaf_dk":  ["#2c6652", "#3f8c5e", "#62b062", "#88cc6c", "#b6e686"],     # Dahlie, Rose
+    "bw_stem":     ["#3a7a56", "#5aa85c", "#8cd062", "#b4e46e", "#dcf592"],
+    "bw_sage":     ["#2f6a62", "#4c9a84", "#7cc4a0", "#a8e0b4", "#d4f4c8"],     # Lavendel, Nelke, Kornblume
+    "bw_glaucous": ["#2c6478", "#3f8e92", "#68b8a8", "#94d6bc", "#c6f0d2"],     # Tulpe, Iris
+    "bw_spring":   ["#3a7a4c", "#5ea84e", "#8cd05a", "#b4e86a", "#ddf892"],     # frisches Hellgrün
     "bw_shoot":    ["#4a1c34", "#8c3a40", "#c4604a", "#e88a5c", "#ffbc84"],     # Rosen-Neuaustrieb
     "bw_wood":     ["#3a2430", "#6e3d2e", "#96593a", "#b87a4c", "#d9a066"],     # Wickenstab
 }
+
+
+def _mix(a, b, t):
+    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(ca, cb))
+
+
+# Stil „Elegant“ (STYLE3_PLANTS.md): Outlines der Blüten/Sondertöne nicht mehr fast schwarz.
+for _k, _r in EXTRA.items():
+    if _k in ("bw_dark", "bw_spot", "bw_disc", "bw_wood"):
+        _r[0] = _mix(_r[0], _r[1], 0.3)
+    elif not _k.startswith(("bw_grass", "bw_leaf", "bw_stem", "bw_sage", "bw_glaucous", "bw_spring")):
+        _r[0] = _mix(_r[0], _r[1], 0.45)

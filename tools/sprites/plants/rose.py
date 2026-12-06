@@ -19,8 +19,7 @@ LF = "bw_leaf"
 
 def leaflets(sp, x, y, ang, s=1.0, ramp=LF):
     """Gezacktes Einzelblatt (Sägerand durch wechselnde Breite), helle Spitze, Mittelrippe."""
-    leaf_at(sp, ramp, x, y, ang, 7.0 * s, 2.5 * s, power=0.75, base_w=0.25, rib=True,
-            scallop=2.0, veins=0)
+    leaf_at(sp, ramp, x, y, ang, 7.0 * s, 2.5 * s, power=0.75, base_w=0.25, rib=True)
 
 
 def cane(sp, pts, ramp=LF):

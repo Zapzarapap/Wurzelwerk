@@ -4,26 +4,26 @@
 
 EXTRA = {
     # Beet (Erde, Holzkante)
-    "gh_earth":          ["#34182a", "#58303a", "#7c4a44", "#9c6650", "#c08a68"],
-    "gh_wood":           ["#3e2a2c", "#7a4a38", "#a8683f", "#cf8f55", "#ecb878"],
+    "gh_earth":          ["#4a2a3a", "#6a4048", "#8c5a4c", "#a87658", "#c8966e"],
+    "gh_wood":           ["#5a3a38", "#8a5a40", "#b47848", "#d89a5c", "#f0c080"],
     "gh_cream":          ["#5a4458", "#b09ca4", "#e8d8c2", "#f8eedc", "#fffaf0"],
 
     # Blattwerk
-    "gh_leaf":           ["#1b4a3a", "#2b7a4b", "#3f9e4f", "#62c256", "#9be06a"],
-    "gh_leaf_deep":      ["#173b4a", "#1f6a52", "#2f8f4a", "#58b852", "#96dc6a"],
-    "gh_stem":           ["#24543a", "#2c7a48", "#3f9e4f", "#78c85a", "#b4ec7c"],
-    "gh_cuke":           ["#173b3a", "#1f7a48", "#3ab040", "#74dc52", "#c8ff90"],
-    "gh_basil":          ["#1a4a30", "#2e8a3a", "#52b848", "#84dc58", "#c4f47c"],
-    "gh_eggplant_leaf":  ["#1a3b4a", "#25605e", "#35886c", "#58b088", "#98e0b0"],
-    "gh_zucchini_leaf":  ["#173b4a", "#25746a", "#38a070", "#68cc86", "#b0f4b4"],
-    "gh_pea":            ["#17404a", "#1f7a5a", "#3aa86a", "#6cd48c", "#b8f4b8"],
-    "gh_carrot_leaf":    ["#173b3a", "#1f7a48", "#38a848", "#6ad050", "#aef07a"],
-    "gh_lettuce":        ["#1b4a3a", "#3a9a44", "#74d04c", "#a8ec68", "#e0ffa0"],
-    "gh_lettuce_heart":  ["#2a5a3a", "#58b04a", "#a0e060", "#d0f888", "#f8ffc0"],
-    "gh_lettuce_red":    ["#3a0e38", "#7a1e5a", "#b83a6a", "#e06888", "#ffb0c0"],
-    "gh_corn_leaf":      ["#1a4a3a", "#2b8a4b", "#4cb050", "#7ad45a", "#b4f07a"],
-    "gh_corn_husk":      ["#1f5a3a", "#3a9a48", "#6cc850", "#9ce86a", "#d0ffa0"],
-    "gh_rosemary":       ["#17403a", "#25705a", "#3a9878", "#68c498", "#a8f0c8"],
+    "gh_leaf":           ["#3a7a52", "#5aa65a", "#88cc5a", "#b4e46a", "#e0f898"],
+    "gh_leaf_deep":      ["#2f6a58", "#4a9a68", "#72c05e", "#9ee06c", "#d0f69a"],
+    "gh_stem":           ["#4a8a52", "#6ab05a", "#94d060", "#bce878", "#e2fba0"],
+    "gh_cuke":           ["#2f6a52", "#3f9a58", "#6cc652", "#98e262", "#d4faa0"],
+    "gh_basil":          ["#336e50", "#4a9e58", "#78cc5a", "#a4e66a", "#d4f89a"],
+    "gh_eggplant_leaf":  ["#2f6460", "#3f8a6c", "#62b080", "#8ed0a0", "#c0ecc4"],
+    "gh_zucchini_leaf":  ["#2f6a60", "#4a9a74", "#74c488", "#a0e49a", "#d2f8b6"],
+    "gh_pea":            ["#2f6a58", "#459a68", "#6cc07a", "#98e090", "#cff6b8"],
+    "gh_carrot_leaf":    ["#336e52", "#4aa058", "#7acc5a", "#a8e66a", "#d8f89a"],
+    "gh_lettuce":        ["#3a7a52", "#62ae56", "#92d85a", "#bcee72", "#e8ffa8"],
+    "gh_lettuce_heart":  ["#4a8a58", "#74c058", "#b0e868", "#d8f898", "#fbffc8"],
+    "gh_lettuce_red":    ["#7a2e60", "#a8487a", "#d06c8c", "#ee98ac", "#ffc8d4"],
+    "gh_corn_leaf":      ["#336e52", "#4a9e58", "#78cc5a", "#a4e66a", "#d4f89a"],
+    "gh_corn_husk":      ["#3a7a52", "#5aaa58", "#86d05a", "#b2e870", "#e0ffa8"],
+    "gh_rosemary":       ["#3a6a5a", "#4f8a6c", "#70ac82", "#98cc98", "#c8e8bc"],
     "gh_rosemary_wood":  ["#3a2430", "#6e3d2e", "#96593a", "#b87a4c", "#d9a066"],
 
     # Blüten
@@ -55,15 +55,15 @@ EXTRA = {
 
     # Aubergine, Zucchini
     "gh_aubergine":      ["#1e0c3a", "#3c1a78", "#6a34b0", "#9a5ce0", "#e0c8ff"],
-    "gh_zucchini":       ["#0e3a3a", "#1a6a46", "#2a9a48", "#58c850", "#b8f48a"],
+    "gh_zucchini":       ["#1f5a48", "#2f8a54", "#46b45a", "#78d870", "#c4f8a0"],
 
     # Kürbis, Melone
     "gh_pumpkin_orange": ["#6a1e2a", "#c24020", "#f27a2a", "#ffa840", "#ffe08a"],
-    "gh_pumpkin_green":  ["#16384a", "#1f6a5a", "#34966a", "#62c488", "#a8f0b8"],
+    "gh_pumpkin_green":  ["#2a5a50", "#3a8a68", "#5cb484", "#88d8a4", "#bff4c8"],
     "gh_pumpkin_beige":  ["#5a3a3a", "#b88a56", "#e6b878", "#f8d9a0", "#fff2cc"],
     "gh_butternut":      ["#6a4422", "#b07a40", "#dca462", "#f0c688", "#fae4b8"],
     "gh_melon":          ["#2a5a3a", "#4a9a50", "#8cd060", "#c0ec84", "#eaffb8"],
-    "gh_melon_stripe":   ["#103a30", "#1c6a44", "#2a9650", "#40c060", "#7ee080"],
+    "gh_melon_stripe":   ["#1f5a40", "#2f8a54", "#46ae60", "#62cc78", "#98ec9c"],
 
     # Erdbeere
     "gh_strawberry":     ["#4a0c2a", "#b0162c", "#f02c34", "#ff6048", "#ffc0a8"],
@@ -85,5 +85,19 @@ EXTRA = {
     "gh_radish_white":   ["#4a4a70", "#a8a8cc", "#e4e4f0", "#fafaff", "#ffffff"],
 
     # Erbse
-    "gh_pea_pod":        ["#1b4a2a", "#3a9a30", "#6ccc3c", "#a0ec58", "#e0ffa0"],
+    "gh_pea_pod":        ["#3a7a3a", "#5aaa3a", "#88d048", "#b4ec60", "#e4ffa8"],
 }
+
+
+def _lift(h, f=0.28, target=(120, 80, 110)):
+    r, g, b = (int(h[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(round(c + (t - c) * f) for c, t in zip((r, g, b), target))
+
+
+# Outlines der Früchte/Blüten etwas heller (STYLE3: nie sehr dunkle Massen)
+for _k, _v in list(EXTRA.items()):
+    if _k.startswith(("gh_tomato", "gh_chili", "gh_paprika", "gh_aubergine", "gh_zucchini", "gh_pumpkin",
+                      "gh_butternut", "gh_melon", "gh_strawberry", "gh_carrot", "gh_radish", "gh_petal",
+                      "gh_corn_kernel", "gh_corn_silk", "gh_corn_tassel")) and _k not in (
+            "gh_zucchini_leaf", "gh_carrot_leaf"):
+        EXTRA[_k] = [_lift(_v[0], 0.5 if _k.startswith("gh_petal") else 0.28, (150, 120, 150) if _k.startswith("gh_petal") else (120, 80, 110))] + _v[1:]

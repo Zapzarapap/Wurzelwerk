@@ -18,9 +18,10 @@ L_ = "bw_leaf"
 
 
 def rosette(sp, n, L):
-    spec = [(-3, -158, 1.0), (3, -22, 1.0), (-2, -128, 1.05), (2, -52, 1.05), (0, -92, 0.8), (-5, -170, 0.7), (5, -10, 0.7)][:n]
+    spec = [(-3, -132, 1.15), (3, -48, 1.15), (0, -96, 1.0)] + ([(-1, -114, 0.8)] if n >= 5 else [])
     for (dx, a, f) in spec:
-        leaf_at(sp, L_, 15.5 + dx, BY, a, L * f, 2.0, power=0.85, base_w=0.3, scallop=2.2, rib=L > 8)
+        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f, 2.4, power=0.8, base_w=0.3, rib=True, lift=1.0, bend=-1.5 if a < -90 else 1.5)
+
 
 
 def head(sp, x, y, R):
@@ -52,7 +53,7 @@ def draw(stage: int) -> Sprite:
     meadow_ground(sp)
     if stage == 1:
         thin(sp, [(16, BY), (16, 26), (16, 24)])
-        rosette(sp, 3, 6)
+        rosette(sp, 3, 4.5)
         bud(sp, 16, 22)
     elif stage == 2:
         thin(sp, [(15, BY), (15, 22), (16, 18)])

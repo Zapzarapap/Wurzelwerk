@@ -5,13 +5,17 @@ REGION = "wald"
 from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts_wald import blade_leaf, bezier
+from parts_wald import blade_leaf, bezier, elegant_leaf, curve_stem
 
 LEAF = "wa_baer"
 
 
-def leaf(sp, ctrl, W):
-    blade_leaf(sp, LEAF, ctrl, W, base_w=0.18, power=0.7, veins=0)
+def leaf(sp, x, y, ang, L, W, bend=0.0, stem=None):
+    """Großes Lanzettblatt auf kurzem, hellem Stiel."""
+    if stem:
+        curve_stem(sp, [(x, y), stem[0], stem[1]])
+        x, y = stem[1]
+    elegant_leaf(sp, LEAF, x, y, ang, L, W, bend=bend, p=0.75, q=0.8)
 
 
 def stalk_line(sp, pts):
@@ -41,59 +45,38 @@ def umbel(sp, x, y, n=7, bud=False):
             c.px(round(x + dx), round(y + dy), LIGHT)
 
 
-def leaf_back(sp, ctrl, W):
-    blade_leaf(sp, "wa_leaf", ctrl, W, base_w=0.18, power=0.7)
-
-
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     forest_ground(sp, w=(12 if stage >= 4 else 8 if stage <= 2 else 10))
     if stage == 1:
-        # zwei breite Blättchen auf dünnen Stielen, seitlich abstehend (V-Form)
-        stalk_line(sp, [(15, 28), (14, 27), (13, 25)])
-        leaf(sp, [(13, 25), (11, 22), (8, 19)], 1.6)
-        stalk_line(sp, [(17, 28), (18, 27), (19, 25)])
-        leaf(sp, [(19, 25), (21, 22), (24, 19)], 1.6)
+        leaf(sp, 15, 28, -115, 8, 2.1, bend=-10)
+        leaf(sp, 17, 28, -65, 8, 2.1, bend=10)
     elif stage == 2:
-        stalk_line(sp, [(16, 28), (16, 22), (16, 15)])
-        umbel(sp, 16, 14, n=3)
-        stalk_line(sp, [(15, 28), (14, 26), (12, 23)])
-        leaf(sp, [(12, 23), (10, 21), (6, 21)], 2.1)
-        stalk_line(sp, [(17, 28), (18, 26), (20, 23)])
-        leaf(sp, [(20, 23), (22, 21), (26, 21)], 2.1)
-        stalk_line(sp, [(16, 28), (16, 26), (16, 24)])
-        leaf(sp, [(16, 24), (16, 21), (20, 18)], 2.0)
+        stalk_line(sp, [(16, 28), (16, 22), (16, 16)])
+        umbel(sp, 16, 15, n=3)
+        leaf(sp, 15, 28, -122, 11, 2.6, bend=-12)
+        leaf(sp, 17, 28, -58, 11, 2.6, bend=12)
     elif stage == 3:
-        leaf_back(sp, [(15, 28), (13, 20), (13, 13)], 2.5)
-        leaf(sp, [(13, 28), (8, 21), (3, 21)], 2.4)
-        leaf(sp, [(17, 28), (22, 22), (27, 23)], 2.3)
-        stalk_line(sp, [(16, 28), (15, 19), (14, 12)])
-        umbel(sp, 14, 11, n=5)
-        leaf(sp, [(16, 28), (18, 21), (22, 16)], 2.5)
-        leaf(sp, [(14, 28), (11, 25), (8, 26)], 1.8)
+        leaf(sp, 14, 28, -125, 14, 3.0, bend=-10)
+        leaf(sp, 18, 28, -55, 14, 3.0, bend=10)
+        stalk_line(sp, [(16, 28), (15, 20), (15, 13)])
+        umbel(sp, 15, 12, n=5)
+        leaf(sp, 16, 28, -95, 10, 2.4, bend=-5)
     elif stage == 4:
-        leaf_back(sp, [(12, 28), (10, 19), (8, 13)], 2.6)
-        leaf_back(sp, [(19, 28), (21, 19), (25, 14)], 2.6)
-        stalk_line(sp, [(16, 28), (15, 19), (14, 12)])
-        leaf(sp, [(9, 28), (5, 21), (1, 21)], 2.4)
-        leaf(sp, [(22, 28), (27, 22), (31, 23)], 2.3)
-        leaf(sp, [(16, 28), (18, 21), (21, 18)], 2.3)
+        leaf(sp, 13, 28, -140, 14, 3.0, bend=-20)
+        leaf(sp, 19, 28, -40, 14, 3.0, bend=20)
+        stalk_line(sp, [(16, 28), (15, 19), (14, 11)])
+        leaf(sp, 14, 28, -108, 17, 3.2, bend=8)
+        leaf(sp, 18, 28, -75, 15, 3.0, bend=-6)
         umbel(sp, 14, 10, n=7)
-        leaf(sp, [(14, 28), (11, 24), (7, 25)], 2.0)
-        leaf(sp, [(18, 28), (21, 26), (25, 27)], 1.9)
     else:
-        leaf_back(sp, [(10, 28), (8, 19), (7, 11)], 2.7)
-        leaf_back(sp, [(21, 28), (24, 19), (27, 13)], 2.7)
-        leaf_back(sp, [(16, 28), (17, 19), (18, 13)], 2.4)
+        leaf(sp, 12, 28, -145, 12, 3.0, bend=-20)
+        leaf(sp, 20, 28, -35, 12, 3.0, bend=20)
         stalk_line(sp, [(15, 28), (13, 17), (12, 10)])
-        stalk_line(sp, [(19, 28), (21, 20), (23, 14)])
-        leaf(sp, [(7, 28), (3, 21), (0, 21)], 2.4)
-        leaf(sp, [(24, 28), (29, 22), (31, 24)], 2.3)
-        leaf(sp, [(13, 28), (10, 21), (5, 18)], 2.5)
-        leaf(sp, [(18, 28), (22, 21), (26, 19)], 2.5)
+        stalk_line(sp, [(18, 28), (21, 20), (23, 14)])
+        leaf(sp, 14, 28, -112, 18, 3.4, bend=10)
+        leaf(sp, 18, 28, -70, 16, 3.2, bend=-8)
+        leaf(sp, 16, 28, -92, 11, 2.6)
         umbel(sp, 12, 8, n=10)
         umbel(sp, 23, 12, n=7)
-        leaf(sp, [(14, 28), (11, 25), (6, 26)], 2.0)
-        leaf(sp, [(17, 28), (19, 23), (22, 23)], 2.0)
-        leaf(sp, [(19, 28), (23, 26), (27, 27)], 1.8)
     return sp

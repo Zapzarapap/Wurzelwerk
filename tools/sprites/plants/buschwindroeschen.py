@@ -8,7 +8,7 @@ from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
 from parts import leaf_frame
-from parts_wald import bezier
+from parts_wald import bezier, elegant_leaf
 
 PET = "wa_anemone"
 LEAF = "wa_leaf"
@@ -31,37 +31,11 @@ def thin(sp, pts, tone=SHADE, ramp="wa_stem"):
 
 
 def leaf_whorl(sp, x, y, L=4.0, rot=0.0, squash=0.5):
-    """Drei handförmig geteilte Blätter (je 3 schmale Zipfel), waagerecht ausgebreitet,
-    von schräg oben gesehen. Jedes Blatt eine Ebene, damit die Outlines sie trennen."""
-    for k, (off, lf) in enumerate(((-150, 0.95), (-30, 1.0), (85, 0.8))):
-        a0 = math.radians(rot + off)
-        lay = sp.layer(LEAF)
-        dirx, diry = math.cos(a0), math.sin(a0) * squash
-        nrm = math.hypot(dirx, diry) or 1
-        base_ang = math.degrees(math.atan2(diry, dirx))
-        Lk = L * 1.15 * lf * (0.6 + 0.4 * nrm)
-        for (z, zl, zw) in ((-42, 0.78, 0.62), (0, 1.0, 0.72), (42, 0.78, 0.62)):
-            a = math.radians(base_ang + z * (0.6 + 0.4 * nrm))
-            ln = Lk * zl
-            r = int(ln + 3)
-            for yy in range(int(y - r), int(y + r) + 1):
-                for xx in range(int(x - r), int(x + r) + 1):
-                    u, v = leaf_frame(x + 0.5, y + 0.5, a, xx + 0.5, yy + 0.5)
-                    if u < 0.2 or u > ln:
-                        continue
-                    w = zw * math.sin(math.pi * min(1.0, (u / ln) ** 0.8)) ** 0.8 + 0.1
-                    # gezähnte Spitzenhälfte
-                    if u > ln * 0.55 and int(u * 1.6) % 2 == 1:
-                        w += 0.35   # Zähnchen seitlich
-                    if abs(v) <= w:
-                        lit = (xx + 0.5 - x) < 0 or (yy + 0.5 - y) < -0.5
-                        lay.px(xx, yy, ("a", LIGHT if lit else BASE))
-        # dunkle Mittelader
-        for i in range(1, int(Lk * 0.7)):
-            p = (math.floor(x + 0.5 + math.cos(math.radians(base_ang)) * i),
-                 math.floor(y + 0.5 + math.sin(math.radians(base_ang)) * i))
-            if p in lay.pixels:
-                lay.px(*p, SHADE)
+    """Zwei große, geschwungene Blätter (links/rechts) mit Mittelrippe und leicht
+    gezacktem Rand; bei großem L ein drittes, kleineres nach oben."""
+    ll = L * 1.35
+    elegant_leaf(sp, LEAF, x, y, -148 + rot * 0.2, ll, 1.8 + L * 0.2, bend=-8, p=0.75, q=0.75, scallop=2.2)
+    elegant_leaf(sp, LEAF, x, y, -32 + rot * 0.2, ll, 1.8 + L * 0.2, bend=8, p=0.75, q=0.75, scallop=2.2)
 
 
 def flower(sp, x, y, r=2.6, tilt=0.8, rot=0.0):
@@ -174,15 +148,12 @@ def draw(stage: int) -> Sprite:
         plant(sp, 14, 12, 11, whorl_t=0.6, L=4.4, rot=0, bend=-1, kind="open", r=2.8)
         hook(sp, 9, 28, 3)
     elif stage == 4:
-        plant(sp, 7, 5, 16, whorl_t=0.6, L=3.8, rot=30, bend=-1, kind="side")
-        plant(sp, 22, 24, 13, whorl_t=0.55, L=4.2, rot=10, bend=1, kind="open", r=2.7)
-        plant(sp, 14, 13, 8, whorl_t=0.62, L=4.6, rot=-10, bend=-1, kind="open", r=3.0)
-        plant(sp, 18, 18, 19, whorl_t=0.6, L=3.4, rot=40, kind="bud")
+        plant(sp, 8, 6, 15, whorl_t=0.55, L=3.8, rot=0, bend=-1, kind="open", r=2.6)
+        plant(sp, 23, 25, 12, whorl_t=0.58, L=4.2, rot=0, bend=1, kind="open", r=2.8)
+        plant(sp, 15, 14, 8, whorl_t=0.62, L=4.6, rot=0, bend=-1, kind="open", r=3.0)
     else:
-        plant(sp, 26, 28, 16, whorl_t=0.6, L=3.8, rot=30, bend=1, kind="side")
-        plant(sp, 6, 4, 15, whorl_t=0.58, L=4.0, rot=0, bend=-1, kind="open", r=2.6)
-        plant(sp, 20, 21, 11, whorl_t=0.62, L=4.6, rot=20, bend=1, kind="open", r=3.0)
-        plant(sp, 12, 11, 8, whorl_t=0.66, L=4.8, rot=-10, bend=-1, kind="open", r=3.2)
-        plant(sp, 16, 16, 18, whorl_t=0.6, L=3.6, rot=50, kind="open", r=2.6, tilt=0.7)
-        plant(sp, 9, 9, 21, whorl_t=0.55, L=3.0, rot=20, kind="bud")
+        plant(sp, 5, 4, 16, whorl_t=0.56, L=3.8, rot=0, bend=-1, kind="open", r=2.6)
+        plant(sp, 25, 27, 14, whorl_t=0.58, L=4.0, rot=0, bend=1, kind="open", r=2.7)
+        plant(sp, 20, 21, 9, whorl_t=0.64, L=4.6, rot=0, bend=1, kind="open", r=3.0)
+        plant(sp, 11, 10, 6, whorl_t=0.68, L=4.8, rot=0, bend=-1, kind="open", r=3.2)
     return sp

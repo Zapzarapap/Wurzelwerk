@@ -42,9 +42,9 @@ def stalk(sp, x0, x1, ytop, ybase=BY, bend=0.0):
 
 def bush(sp, n, L):
     spec = [(-3, -145, 1.0), (3, -35, 1.0), (-1, -118, 1.1), (1, -62, 1.1), (0, -92, 1.15), (-5, -162, 0.8),
-            (5, -18, 0.8), (-2, -102, 0.9), (2, -78, 0.9)][:n]
+            (5, -18, 0.8)][:min(n, 5)]
     for (dx, a, f) in spec:
-        leaf_at(sp, SAGE, 15.5 + dx, BY, a, L * f, 1.0, power=0.9, base_w=0.5, rib=False)
+        leaf_at(sp, SAGE, 15.5 + dx, BY, a, L * f, 1.4, power=0.85, base_w=0.4, rib=False)
 
 
 # Ähren je Stufe: (Fuß x, Spitze x, Basis y der Blüte, Spitze y, Biegung)

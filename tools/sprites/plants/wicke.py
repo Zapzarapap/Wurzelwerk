@@ -95,7 +95,7 @@ def leaflets(sp, x, y, ang, s=1.0):
     ex, ey = x + math.cos(a) * 2 * s, y + math.sin(a) * 2 * s
     stalk(sp, x, y, ex, ey, tone=BASE)
     for d in (-38, 38):
-        leaf_at(sp, "bw_leaf", ex, ey, ang + d, 4.2 * s, 1.7 * s, power=0.8, base_w=0.3, rib=False)
+        leaf_at(sp, "bw_leaf", ex, ey, ang + d, 5.2 * s, 2.0 * s, power=0.8, base_w=0.3, rib=False, lift=1.0)
 
 
 def tendril(sp, x, y, side=1, n=1):
@@ -140,7 +140,6 @@ def draw(stage: int) -> Sprite:
         frame(sp, st, 12)
         leaflets(sp, 14, 27, -160, 0.9)
         leaflets(sp, 17, 24, -25, 0.95)
-        leaflets(sp, 14, 20, -150, 0.85)
         cluster(sp, 16, 19, 1, ["M"])
         cluster(sp, 14, 23, -1, ["S"])
         return sp
@@ -151,9 +150,6 @@ def draw(stage: int) -> Sprite:
         frame(sp, st, 7)
         leaflets(sp, 10, 27, -165, 1.0)
         leaflets(sp, 21, 26, -15, 1.0)
-        leaflets(sp, 12, 21, -150, 0.9)
-        leaflets(sp, 19, 19, -30, 0.85)
-        leaflets(sp, 15, 28, -95, 0.85)
         tendril(sp, 12, 12, -1)
         tendril(sp, 19, 14, 1, 0)
         cluster(sp, 19, 19, 1, ["L"])
@@ -168,12 +164,8 @@ def draw(stage: int) -> Sprite:
         leaflets(sp, 23, 26, -12, 1.05)
         leaflets(sp, 11, 20, -40, 0.95)
         leaflets(sp, 20, 21, -140, 0.95)
-        leaflets(sp, 13, 13, -150, 0.85)
         tendril(sp, 12, 7, -1)
         tendril(sp, 19, 8, 1, 0)
-        tendril(sp, 25, 18, 1)
-        leaflets(sp, 14, 28, -70, 0.95)
-        leaflets(sp, 18, 27, -115, 0.9)
         cluster(sp, 20, 13, 1, ["L", "M"])
         cluster(sp, 11, 17, -1, ["M", "S"])
         return sp
@@ -186,15 +178,9 @@ def draw(stage: int) -> Sprite:
     leaflets(sp, 24, 27, -10, 1.1)
     leaflets(sp, 10, 21, -30, 1.0)
     leaflets(sp, 21, 22, -150, 1.0)
-    leaflets(sp, 12, 14, -150, 0.85)
-    leaflets(sp, 20, 12, -30, 0.85)
     tendril(sp, 12, 5, -1)
     tendril(sp, 19, 4, 1, 0)
     tendril(sp, 26, 17, 1)
-    tendril(sp, 5, 20, -1, 0)
-    leaflets(sp, 13, 28, -65, 1.0)
-    leaflets(sp, 18, 28, -118, 1.0)
-    leaflets(sp, 15, 23, -95, 0.85)
     cluster(sp, 20, 9, 1, ["L", "M"])
     cluster(sp, 12, 10, -1, ["L", "M", "S"])
     cluster(sp, 23, 19, 1, ["M", "S"])

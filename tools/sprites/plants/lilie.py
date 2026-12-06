@@ -18,7 +18,7 @@ BY = 29
 
 
 def leaf(sp, bx, by, ang, L, W=1.3):
-    leaf_at(sp, "bw_leaf", bx, by, ang, L, W, power=0.8, base_w=0.5, rib=False)
+    leaf_at(sp, "bw_leaf", bx, by, ang, L, W, power=0.8, base_w=0.5, rib=True)
 
 
 ART_L = [

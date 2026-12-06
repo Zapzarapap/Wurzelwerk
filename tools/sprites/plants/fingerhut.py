@@ -33,9 +33,10 @@ def bell(sp, x, y, size="M"):
 
 
 def rosette(sp, n, L):
-    spec = [(-4, -158, 1.0), (4, -22, 1.0), (-2, -130, 1.1), (2, -50, 1.1), (0, -94, 0.9), (-6, -172, 0.7), (6, -8, 0.7)][:n]
+    spec = [(-4, -136, 1.15), (4, -44, 1.15), (0, -98, 0.95)] + ([(-2, -116, 0.85)] if n >= 5 else []) + ([(2, -54, 0.85)] if n >= 7 else [])
     for (dx, a, f) in spec:
-        leaf_at(sp, L_, 15.5 + dx, BY, a, L * f, 3.0, power=0.75, base_w=0.3, scallop=2.2, rib=True)
+        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f, 2.8, power=0.8, base_w=0.3, rib=True, lift=1.0, bend=-1.5 if a < -90 else 1.5)
+
 
 
 def spire(sp, top, bells, buds=(), n=3, L=6):
@@ -53,7 +54,7 @@ def draw(stage: int) -> Sprite:
     meadow_ground(sp, w=8 if stage >= 4 else 7)
     if stage == 1:
         thin(sp, [(16, BY), (16, 26), (16, 24)])
-        rosette(sp, 3, 5.5)
+        rosette(sp, 3, 4)
         _bud(sp, 16, 22, "bw_foxglove")
     elif stage == 2:
         spire(sp, 17, [(11, 22, "S"), (19, 24, "S")], buds=[(15, 16)], n=4, L=7.5)

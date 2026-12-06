@@ -6,7 +6,7 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts_gewaechshaus import greenhouse_ground, serrated_oval, stem, shaded, ell, SOIL_Y
+from parts_gewaechshaus import greenhouse_ground, eleaf, stem, shaded, ell, SOIL_Y
 
 VARIANTS = {
     "rot": None,
@@ -66,12 +66,10 @@ def draw(stage: int) -> Sprite:
         for (cx, rx, h) in BULBS[1]:
             bulb(sp, cx, rx, h)
         return sp
-    leaves = LEAVES[stage]
-    for (sx, cx, cy, rx, ry, ang) in leaves:
+    for (sx, cx, cy, rx, ry, ang) in LEAVES[stage][:{2: 4, 3: 4, 4: 5, 5: 5}[stage]]:
         a = math.radians(ang)
-        stem(sp, [(sx, SOIL_Y - 1), (cx - math.cos(a) * rx * 0.8, cy - math.sin(a) * rx * 0.8)])
-    for (sx, cx, cy, rx, ry, ang) in leaves:
-        serrated_oval(sp.layer(LEAF), cx, cy, rx, ry, ang)
+        tip = (cx + math.cos(a) * rx * 1.5, cy + math.sin(a) * rx * 1.5)
+        eleaf(sp, LEAF, sx, SOIL_Y - 1, tip[0], tip[1], ry * 1.25, 0.8 if tip[0] < sx else -0.8, prof=1.45)
     for (cx, rx, h) in BULBS.get(stage, []):
         bulb(sp, cx, rx, h)
     return sp

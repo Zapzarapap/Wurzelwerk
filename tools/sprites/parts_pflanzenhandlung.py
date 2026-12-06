@@ -35,36 +35,29 @@ class PSprite(Sprite):
 # --- Topf --------------------------------------------------------------------------
 
 def pot(sp, ramp="ph_terra", soil=True):
-    """Runder Tontopf: Wulstrand (hell oben links), Schattenband unter dem Rand, Körper in
-    drei Tönen (Licht links, Basis, Schatten rechts), runde Unterkante.
+    """Schlichter weicher Topf: Wulstrand (Lichtkante links oben), Körper in drei Tönen
+    (Licht links, Basis, Schatten rechts), runde Unterkante. Keine Details.
     Erde-Oberkante y=24, Fuß endet bei y=31 (Outline)."""
     t = sp.layer(ramp, shading=False)
-    # Rand (Wulst): zwei Reihen, Licht oben links
     for x in range(9, 23):
-        t.px(x, 24, HIGHLIGHT if x in (10, 11) else (LIGHT if x < 14 else (BASE if x < 20 else SHADE)))
-        t.px(x, 25, LIGHT if x < 13 else (BASE if x < 19 else SHADE))
-    # Körper
+        t.px(x, 24, HIGHLIGHT if x < 12 else (LIGHT if x < 17 else BASE))
+        t.px(x, 25, LIGHT if x < 12 else (BASE if x < 19 else SHADE))
     rows = {26: (10, 21), 27: (10, 21), 28: (11, 20), 29: (11, 20), 30: (12, 19)}
     for y, (x0, x1) in rows.items():
         for x in range(x0, x1 + 1):
             if y == 26:
-                tone = SHADE if x > x0 else BASE      # Schatten unter dem Rand
-            elif x <= x0 + 1:
+                tone = SHADE if x > x0 + 1 else BASE      # weicher Schatten unter dem Rand
+            elif x <= x0:
                 tone = LIGHT
-            elif x >= x1 - 1:
+            elif x >= x1 - 2:
                 tone = SHADE
             else:
                 tone = BASE
-            if y == 30 and tone == BASE and x > 15:
-                tone = SHADE
             t.px(x, y, tone)
-    t.px(11, 28, HIGHLIGHT)
     if soil:
         s = sp.layer("ph_soil", outline=False, shading=False)
-        s.rect(10, 24, 21, 24, tone=BASE)
-        s.px(10, 24, SHADE)
-        s.px(13, 24, LIGHT)
-        s.px(17, 24, LIGHT)
+        s.rect(10, 24, 21, 24, tone=SHADE)
+        s.rect(11, 24, 20, 24, tone=BASE)
     return t
 
 
@@ -111,7 +104,7 @@ def _spine(bx, by, a0, db, L, tmin, ds=0.25):
 
 
 def leaf(sp: Sprite, ramp, bx, by, ang, L, W, shape="heart", bend=0.0, wave=0.0, wfreq=1.9,
-         splits=(), lit=LIGHT, dark=BASE, overlays=(), midrib=None, tip=True):
+         splits=(), lit=LIGHT, dark=BASE, overlays=(), midrib=HIGHLIGHT, tip=False, shading=False):
     """Blatt mit gebogener Achse.
 
     ang: Richtung der Spitze in Grad (0 rechts, -90 oben); bend: Winkeländerung
@@ -126,7 +119,7 @@ def leaf(sp: Sprite, ramp, bx, by, ang, L, W, shape="heart", bend=0.0, wave=0.0,
     xs = [p[1] for p in spine]
     ys = [p[2] for p in spine]
     r = W + wave + 2
-    lay = sp.layer(ramp)
+    lay = sp.layer(ramp, shading=shading)
     cells = {}
     for y in range(int(min(ys) - r), int(max(ys) + r) + 1):
         for x in range(int(min(xs) - r), int(max(xs) + r) + 1):
@@ -213,7 +206,7 @@ def combine(*fns):
 
 # --- Stiele ---------------------------------------------------------------------
 
-def stem(sp: Sprite, x0, y0, x1, y1, bend=0.0, ramp="stem", thick=1):
+def stem(sp: Sprite, x0, y0, x1, y1, bend=0.0, ramp="ph_stem", thick=1):
     """Stiel als Kurve; thick=2: zweiter Pixel rechts daneben (dunkler) für kräftige Stiele."""
     s = sp.layer(ramp, outline=False, shading=False)
     mx, my = (x0 + x1) / 2 + bend, (y0 + y1) / 2
@@ -225,7 +218,7 @@ def stem(sp: Sprite, x0, y0, x1, y1, bend=0.0, ramp="stem", thick=1):
         sp.layers.remove(s2)
         sp.layers.insert(sp.layers.index(s), s2)
     else:
-        s.curve([(x0, y0), (mx, my), (x1, y1)], tone=SHADE)
+        s.curve([(x0, y0), (mx, my), (x1, y1)], tone=BASE)
     return s
 
 

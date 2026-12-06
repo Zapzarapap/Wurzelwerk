@@ -36,7 +36,6 @@ STAGES = {
         (22, 1, 14, 9.5, 3.1, 14),
         (20, -1, -168, 10.5, 3.3, -10),
         (16, 1, -36, 10.0, 3.2, 8),
-        (13, -1, -128, 8.5, 2.9, -6),
         (11, 1, -70, 6.5, 2.3, 2),
     ]),
     5: dict(top=6, sheath=5, leaves=[
@@ -44,7 +43,6 @@ STAGES = {
         (21, 1, 8, 11.5, 3.5, 12),
         (17, -1, -156, 11.5, 3.5, -8),
         (14, 1, -32, 11.0, 3.4, 6),
-        (11, -1, -118, 9.0, 3.0, -4),
         (8, 1, -70, 7.0, 2.4, 2),
     ]),
 }
@@ -67,7 +65,7 @@ def oval(sp, x, y, ang, L, W, bend):
     # Lichtseite: Hälfte, die nach oben zeigt (bei Blättern nach links/rechts = v<0 bzw. v>0)
     import math
     sgn = -1 if math.cos(math.radians(ang)) >= 0 else 1
-    lay, cells = leaf(sp, "ph_ficus", x, y, ang, L, W, "lance", bend=bend, lit=BASE, dark=SHADE,
+    lay, cells = leaf(sp, "ph_ficus", x, y, ang, L, W, "lance", bend=bend, lit=LIGHT, dark=BASE,
                       overlays=[("ph_ficus_rib", rib), ("ph_ficus", gloss)])
     return lay
 

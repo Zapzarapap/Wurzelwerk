@@ -12,9 +12,9 @@ BY = 29
 
 def tuft(sp, x, n, L):
     """Kleine Mohn-Blattrosette am Fuß x."""
-    spec = [-148, -32, -118, -62, -92][:n]
+    spec = [-145, -35, -92][:min(n, 3)]
     for i, a in enumerate(spec):
-        leaf_at(sp, "bw_sage", x, BY, a, L + 1.5 - (i % 2), 1.4, power=0.9, base_w=0.3, rib=False, scallop=2.0)
+        leaf_at(sp, "bw_sage", x, BY, a, L + 1.5 - (i % 2), 1.6, power=0.85, base_w=0.3, rib=False)
 
 
 def nodding(sp, x0, x1, y1):

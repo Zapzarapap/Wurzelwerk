@@ -7,7 +7,7 @@ from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
 from parts import leaf_frame
-from parts_wald import bezier
+from parts_wald import bezier, elegant_leaf
 
 LEAF = "wa_leaf"
 
@@ -41,22 +41,13 @@ def leaflet(lay, bx, by, ang, L, W, serr=True):
 
 
 def trileaf(sp, x, y, ang, L=3.6, W=1.7):
-    """Dreizähliges Blatt am Stielende (x,y): zwei seitliche Blättchen, darüber das
-    Mittelblättchen – jedes als eigene Ebene, damit die Outline sie trennt."""
-    out = []
-    for off, lf in ((-68, 0.82), (68, 0.82), (0, 1.0)):
-        a = math.radians(ang + off)
-        lay = sp.layer(LEAF)
-        bx, by = x + math.cos(a) * 0.6, y + math.sin(a) * 0.6
-        leaflet(lay, bx, by, ang + off, L * lf, W * (0.92 if off else 1.0))
-        if L >= 3.4:
-            v = sp.layer(LEAF, outline=False, shading=False)
-            for i in range(1, int(L * lf * 0.75)):
-                p = (math.floor(bx + math.cos(a) * i), math.floor(by + math.sin(a) * i))
-                if p in lay.pixels:
-                    v.px(*p, SHADE)
-        out.append(lay)
-    return out
+    """Dreizähliges Blatt: zwei seitliche Blättchen (zuerst), darüber das größere
+    Mittelblättchen; jedes ein eigenes Oval mit heller Rippe und zwei Tonhälften."""
+    k = L / 3.6
+    for off in (-62, 62):
+        elegant_leaf(sp, LEAF, x, y, ang + off, 4.0 * k, 1.9 * k + 0.3, bend=-off * 0.12, p=0.7, q=0.75,
+                     scallop=0, tail=0.0)
+    elegant_leaf(sp, LEAF, x, y, ang, 5.2 * k, 2.4 * k + 0.2, p=0.7, q=0.75, tail=0.0)
 
 
 def leaf_on_stalk(sp, x0, y0, x1, y1, ang, L=3.6, bend=0.0):
@@ -140,16 +131,13 @@ def draw(stage: int) -> Sprite:
         thin(sp, [(17, 28), (26, 25), (29, 21)])
         berry(sp, 7, 23, ripe=1)
         berry(sp, 29, 20, ripe=0)
-        leaf_on_stalk(sp, 16, 28, 18, 23, -70, L=3.4)
     else:
         thin(sp, [(17, 28), (24, 25), (30, 28)], tone=BASE)
         trileaf(sp, 29, 27, -95, 2.6)
-        leaf_on_stalk(sp, 15, 28, 4, 21, -160, L=4.2, bend=1)
+        leaf_on_stalk(sp, 15, 28, 7, 21, -150, L=4.0, bend=1)
         leaf_on_stalk(sp, 15, 28, 9, 13, -125, L=4.6, bend=2)
         leaf_on_stalk(sp, 16, 28, 17, 10, -85, L=4.6, bend=-2)
-        leaf_on_stalk(sp, 16, 28, 25, 13, -40, L=4.4, bend=-1)
-        leaf_on_stalk(sp, 16, 28, 13, 21, -105, L=3.6)
-        leaf_on_stalk(sp, 16, 28, 21, 22, -60, L=3.4)
+        leaf_on_stalk(sp, 16, 28, 24, 14, -45, L=4.2, bend=-1)
         # Fruchtstiele, unter der Last der Beeren nach außen/unten gebogen
         thin(sp, [(15, 27), (10, 17), (5, 16), (4, 18)])
         thin(sp, [(8, 16), (9, 19)])

@@ -52,16 +52,16 @@ def tip(sp, x, y):
 
 
 def basal(sp, n, L):
-    spec = [(-2, -150, 1.0), (2, -30, 1.0), (-1, -118, 0.9), (1, -62, 0.9), (0, -92, 0.7)][:n]
+    spec = [(-3, -136, 1.15), (3, -44, 1.15), (0, -96, 0.9)] + ([(-1, -116, 0.8)] if n >= 5 else [])
     for (dx, a, f) in spec:
-        leaf_at(sp, "bw_leaf", 15.5 + dx, BY, a, L * f, 2.0, power=0.7, base_w=0.3, rib=False)
+        leaf_at(sp, "bw_leaf", 15.5 + dx, BY - 1, a, L * f, 2.2, power=0.8, base_w=0.3, rib=True, lift=1.0, bend=-1.2 if a < -90 else 1.2)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
-        basal(sp, 3, 4.5)
+        basal(sp, 3, 3.5)
         thin(sp, [(16, BY), (16, 26), (16, 24)])
         _bud(sp, 16, 22, "bw_bellblue")
     elif stage == 2:

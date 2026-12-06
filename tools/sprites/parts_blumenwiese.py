@@ -79,10 +79,10 @@ def stem2(sp, pts, ramp=STEM, n=60):
 
 # --- Blätter ---------------------------------------------------------------------
 def blade(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip=1.0, lit_side=None,
-          tip_light=True, scallop=0.0, outline=True):
+          tip_light=False, scallop=0.0, outline=True):
     """Lanzett-/Spatelblatt entlang einer Bezierkurve. Lichtseite (oben links) = LIGHT,
     andere Seite BASE, helle Spitze, dunkle Mittelrippe. W = halbe Breite."""
-    lay = sp.layer(ramp, outline=outline)
+    lay = sp.layer(ramp, outline=outline, shading=False)
     path = bezier(ctrl, 160)
     seg = _arc(path)
     L = seg[-1]
@@ -123,7 +123,7 @@ def blade(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip=1.0,
                 continue
             nx, ny = -ty, tx
             lit = (side * (nx + ny)) < 0 if lit_side is None else (side * lit_side > 0)
-            tone = ("a", LIGHT if lit else BASE)
+            tone = LIGHT if lit else BASE
             if tip_light and t > 0.78 and (lit or w < 1.2):
                 tone = HIGHLIGHT
             if veins and w >= 2.0 and 0.12 < t < 0.92:
@@ -131,16 +131,22 @@ def blade(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip=1.0,
                     if abs(abs(side) - w * vk / (veins + 1)) < 0.35:
                         tone = HIGHLIGHT if lit else LIGHT
             lay.px(x, y, tone)
-    if rib:
-        for i in range(int(len(path) * 0.04), int(len(path) * 0.86)):
+    if rib and W >= 1.9:
+        for i in range(int(len(path) * 0.05), int(len(path) * 0.80)):
             p = (math.floor(path[i][0]), math.floor(path[i][1]))
             if p in lay.pixels:
-                lay.px(*p, SHADE)
+                lay.px(*p, HIGHLIGHT)
     return lay
 
 
-def leaf_at(sp, ramp, bx, by, ang, L, W, bend=0.0, **kw):
+LIFT = 0.9  # Stil „Elegant“: Blätter richten sich etwas mehr auf (weniger flach am Boden)
+
+
+def leaf_at(sp, ramp, bx, by, ang, L, W, bend=0.0, lift=None, **kw):
     """Blatt, das bei (bx,by) ansetzt und in Richtung ang (Grad, 0=rechts, -90=oben) zeigt."""
+    lf = LIFT if lift is None else lift
+    d = ((ang + 90 + 180) % 360) - 180
+    ang = -90 + d * lf
     a = math.radians(ang)
     ex, ey = bx + math.cos(a) * L, by + math.sin(a) * L
     nx, ny = -math.sin(a), math.cos(a)

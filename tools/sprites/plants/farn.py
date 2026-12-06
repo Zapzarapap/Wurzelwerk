@@ -5,7 +5,7 @@ REGION = "wald"
 
 from parts_wald import forest_ground
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_wald import crozier, blade_leaf, bezier
+from parts_wald import crozier, blade_leaf, bezier, elegant_leaf, leaf_axis, pinnate_frond
 
 R = "wa_fern"
 D = "wa_fern_dk"
@@ -54,30 +54,37 @@ def fr(sp, ctrl, W, back=False, step=2.0):
     return lay
 
 
+def arch(sp, x, y, ang, L, W, bend, back=False, depth=None):
+    """Eleganter Bogenwedel: geschwungene Rippe mit zwei Reihen Fiederblättchen
+    (obere Hälfte hell, untere dunkler), Lücken dazwischen -> luftig."""
+    pts, seg = leaf_axis(x, y, ang, L, bend)
+    n = len(pts) - 1
+    ctrl = [pts[0], pts[n // 3], pts[2 * n // 3], pts[n]]
+    d = depth if depth is not None else (1 if back else 0)
+    pinnate_frond(sp, D if d else R, ctrl, W * 0.95, depth=d, bare=0.12, spacing=2.2, fwd=1.1)
+
+
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     forest_ground(sp, w=(9 if stage >= 4 else 7))
     if stage == 1:
         crozier(sp, R, 15.5, 28, 16, 22, 2.2, direction=1, bend=-1)
     elif stage == 2:
-        fr(sp, [(15, 28), (15, 23), (17, 19), (21, 20)], 2.6)
-        crozier(sp, R, 13, 28, 9, 24, 1.8, direction=-1, bend=1)
+        arch(sp, 15, 28, -88, 13, 2.6, 50)
+        crozier(sp, R, 12, 28, 9, 23, 1.8, direction=-1, bend=1)
     elif stage == 3:
-        fr(sp, [(14, 28), (10, 24), (6, 21), (3, 25)], 2.6, back=True)
-        fr(sp, [(17, 28), (21, 24), (25, 21), (28, 25)], 2.6, back=True)
-        fr(sp, [(15, 28), (14, 21), (16, 15), (21, 16)], 3.0)
-        crozier(sp, R, 17, 28, 20, 22, 2.0, direction=1, bend=1)
+        arch(sp, 14, 28, -122, 15, 2.6, -35, back=True)
+        arch(sp, 17, 28, -58, 15, 2.6, 35, back=True)
+        arch(sp, 15, 28, -92, 18, 3.0, 50)
     elif stage == 4:
-        fr(sp, [(14, 28), (8, 24), (4, 19), (1, 24)], 2.8, back=True)
-        fr(sp, [(17, 28), (23, 24), (27, 19), (30, 24)], 2.8, back=True)
-        fr(sp, [(14, 28), (10, 21), (10, 14), (14, 11)], 3.0, back=True)
-        fr(sp, [(16, 28), (17, 20), (19, 14), (25, 14)], 3.2)
-        crozier(sp, R, 16, 28, 17, 22, 1.8, direction=1, bend=1)
+        arch(sp, 13, 28, -128, 18, 2.8, -40, back=True)
+        arch(sp, 18, 28, -52, 18, 2.8, 40, back=True)
+        arch(sp, 14, 28, -102, 21, 3.0, -35)
+        arch(sp, 17, 28, -80, 22, 3.2, 45)
     else:
-        fr(sp, [(14, 28), (7, 24), (3, 18), (0, 24)], 3.0, back=True)
-        fr(sp, [(17, 28), (24, 24), (28, 18), (31, 24)], 3.0, back=True)
-        fr(sp, [(14, 28), (9, 20), (9, 12), (13, 8)], 3.2, back=True)
-        fr(sp, [(17, 28), (21, 20), (23, 12), (28, 11)], 3.2, back=True)
-        fr(sp, [(15, 28), (13, 19), (15, 10), (21, 8)], 3.6)
-        crozier(sp, R, 17, 28, 19, 22, 1.8, direction=1, bend=1)
+        arch(sp, 12, 28, -132, 19, 2.8, -40, back=True)
+        arch(sp, 19, 28, -48, 19, 2.8, 40, back=True)
+        arch(sp, 14, 28, -108, 24, 3.2, -35, back=True)
+        arch(sp, 16, 28, -78, 24, 3.2, 40, back=True)
+        arch(sp, 15, 28, -92, 25, 3.4, 45)
     return sp

@@ -46,17 +46,15 @@ def tier(sp, cx, top, bot, hw, seed, droop=1.0, shade_top=0):
     for (x, y) in list(lay.pixels):
         rel = (x + 0.5 - cx) / max(hw, 1)
         depth = teeth.get(x, bot) - y          # Abstand zur Unterkante
+        # Cell-Shading: linke Hälfte hell, rechte mittel, Unterkante Schattenstreifen
         if y < top + shade_top and depth > 1:
             tone = SHADE                        # verschattet von der Etage darüber
         elif depth < 1:
-            tone = HIGHLIGHT if rel < -0.15 else (LIGHT if rel < 0.45 else BASE)
-        elif depth < 2:
-            tone = LIGHT if rel < 0.3 else BASE
+            tone = HIGHLIGHT if rel < -0.2 else (LIGHT if rel < 0.2 else BASE)
+        elif depth < 2.2 and rel > 0.1:
+            tone = SHADE
         else:
-            tone = LIGHT if rel < -0.45 else (BASE if rel < 0.5 else SHADE)
-            # vereinzelte Nadelbüschel-Striche
-            if (x * 3 + y * 5 + seed) % 7 == 0 and rel > -0.45:
-                tone = SHADE
+            tone = LIGHT if rel < 0.05 else BASE
         lay.px(x, y, tone)
     return lay
 

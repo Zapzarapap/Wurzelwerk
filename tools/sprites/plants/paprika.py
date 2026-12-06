@@ -3,7 +3,7 @@ Stufe 4 grüne, Stufe 5 große reife Paprika in Blockform."""
 REGION = "gewaechshaus"
 
 from pixel import Sprite
-from parts_gewaechshaus import (clump, greenhouse_ground, bell_pepper, small_bloom, stem, blade, clump,
+from parts_gewaechshaus import (greenhouse_ground, bell_pepper, small_bloom, stem, eleaf, thin_stem,
                                 PEPPER_BIG, PEPPER_MID, PEPPER_SMALL, SOIL_Y)
 
 VARIANTS = {
@@ -16,27 +16,25 @@ VARIANTS = {
 LEAF = "gh_leaf_deep"
 UNRIPE = "gh_paprika_green"
 
+# Hauptstängel (Kontrollpunkte, leichte Kurve)
 STEMS = {
-    1: [(16, 27, 16, 23)],
-    2: [(16, 27, 16, 16), (16, 22, 11, 19), (16, 20, 21, 17)],
-    3: [(16, 27, 16, 13), (16, 21, 10, 15), (16, 19, 22, 14), (16, 14, 13, 10)],
-    4: [(16, 27, 16, 10), (16, 21, 9, 14), (16, 19, 24, 13), (16, 14, 12, 8), (16, 13, 20, 7)],
-    5: [(16, 27, 16, 10), (16, 21, 8, 13), (16, 19, 25, 12), (16, 14, 11, 8), (16, 13, 21, 7)],
+    1: [(16, 27), (16, 25), (16, 23)],
+    2: [(16, 27), (17, 21), (16, 14)],
+    3: [(16, 27), (17, 19), (16, 11)],
+    4: [(16, 27), (17, 18), (16, 8)],
+    5: [(16, 27), (17, 18), (16, 6)],
 }
 
-# Blätter: (Ansatz x,y, Winkel, Länge, halbe Breite) – breit-eiförmig
+# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – wenige große, elegante Blätter
 LEAVES = {
-    1: [(16, 23, -168, 3.2, 2.4), (16, 23, -12, 3.2, 2.4)],
-    2: [(16, 25, 170, 4, 2.2), (16, 24, 10, 4, 2.2), (11, 19, -160, 4.5, 2.6),
-        (21, 17, -25, 4.5, 2.6), (16, 16, -100, 4.5, 2.6)],
-    3: [(16, 25, 170, 4, 2.4), (17, 24, 10, 4, 2.4), (10, 15, -158, 5.5, 3.0),
-        (22, 14, -22, 5.5, 3.0), (16, 13, -100, 5.5, 2.8), (13, 10, -125, 4.5, 2.6)],
-    4: [(16, 25, 170, 4, 2.4), (17, 24, 10, 4, 2.4),
-        (9, 14, -160, 6, 3.0), (12, 8, -125, 6, 3.0), (16, 10, -92, 5, 2.8),
-        (20, 7, -55, 6, 3.0), (24, 13, -20, 6, 3.0)],
-    5: [(16, 25, 170, 5, 2.6), (17, 24, 10, 5, 2.6),
-        (8, 13, -165, 7, 3.2), (11, 8, -135, 7, 3.2), (16, 10, -95, 6, 3.0),
-        (21, 7, -45, 7, 3.2), (25, 12, -15, 6, 3.0), (13, 15, -130, 5, 2.6)],
+    1: [(16, 25, 11, 21, 1.6, 1.0), (16, 25, 21, 21, 1.6, 1.0)],
+    2: [(16, 22, 7, 17, 2.4, 1.5), (17, 19, 26, 14, 2.4, 1.5), (16, 14, 15, 7, 2.0, 0.8)],
+    3: [(16, 23, 5, 19, 2.8, 2.0), (17, 20, 28, 15, 2.8, 2.0), (16, 15, 6, 8, 2.6, 1.5),
+        (16, 12, 24, 5, 2.4, 1.2)],
+    4: [(16, 23, 4, 19, 3.0, 2.0), (17, 20, 29, 15, 3.0, 2.0), (16, 14, 5, 7, 2.8, 1.5),
+        (16, 11, 27, 4, 2.8, 1.5), (16, 9, 15, 1, 2.0, 0.8)],
+    5: [(16, 23, 3, 19, 3.2, 2.0), (17, 20, 29, 15, 3.2, 2.0), (16, 14, 4, 6, 3.0, 1.5),
+        (16, 11, 28, 4, 3.0, 1.5), (16, 9, 14, 1, 2.2, 0.8)],
 }
 
 # Früchte: (Stiel-Start x,y, Körper-Ecke x,y, Schablone, Stiel-Neigung, reif/farbig?)
@@ -51,22 +49,17 @@ FRUITS = {
 }
 
 
-CLUMP = {3: (16, 5.5, 4.5), 4: (13, 7.5, 6), 5: (12, 9.5, 7)}  # Blattmasse hinter den Blättern
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
-    if stage >= 3:
-        cy, rx, ry = CLUMP[stage]
-        clump(sp, LEAF, 16, cy, rx, ry, bumps=6 if stage < 5 else 8, seed=stage)
-    for (x0, y0, x1, y1) in STEMS[stage]:
-        stem(sp, [(x0, y0), (x1, y1)], w=2 if (x0, y0) == (16, 27) else 1)
-    for (bx, by, ang, L, W) in LEAVES[stage]:
-        blade(sp, LEAF, bx, by, ang, L * 1.1, W * 1.15, rib=L >= 5)
+    thin_stem(sp, STEMS[stage])
+    for (bx, by, ex, ey, W, bend) in LEAVES[stage]:
+        eleaf(sp, LEAF, bx, by, ex, ey, W, bend, prof=0.75)
     for (st, (x, y), tpl, lean, ripe) in FRUITS.get(stage, []):
         W = len(tpl[0])
-        stem(sp, [(st[0], st[1]), (x + (W - 1) // 2 + lean, y - 2)])
+        stem(sp, [(st[0], st[1]), (x + (W - 1) // 2 + lean, y - 2)], tone=2)
         bell_pepper(sp, "gh_paprika_red" if ripe else UNRIPE, x, y, tpl, lean=lean)
     if stage == 2:
         small_bloom(sp, 14, 22)

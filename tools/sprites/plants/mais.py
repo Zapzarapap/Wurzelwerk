@@ -2,9 +2,11 @@
 Blättern; Stufe 4 Fahne, Stufe 5 Fahne + Kolben mit Seide."""
 REGION = "gewaechshaus"
 
+import math
+
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
 from parts_gewaechshaus import (greenhouse_ground, ribbon_leaf, corn_stalk, corn_tassel,
-                                corn_ear, SOIL_Y)
+                                corn_ear, eleaf, SOIL_Y)
 
 LEAF = "gh_corn_leaf"
 SX = 15  # Halm (x, x+1)
@@ -93,8 +95,11 @@ def draw(stage: int) -> Sprite:
         corn_tassel(sp, SX + 1, 2, branches=((-3, 3), (3, 3), (-2, 4)), spike=5)
     if stage == 5:
         corn_tassel(sp, SX + 1, 1, branches=((-4, 3), (4, 3), (-3, 5), (3, 5)), spike=6)
-    for pts in LEAVES[stage]:
-        ribbon_leaf(sp, LEAF, pts, wide=0.5 if stage > 1 else 0.7, width=1.8 if stage > 1 else 1.3)
+    W = {1: 1.0, 2: 1.2}.get(stage, 1.5)
+    for pts in [l for l in LEAVES[stage] if stage == 1 or l[0][1] < 27]:
+        p0, pe = pts[0], pts[-1]
+        ln = math.hypot(pe[0] - p0[0], pe[1] - p0[1])
+        eleaf(sp, LEAF, p0[0], p0[1], pe[0], pe[1], W, min(6.0, ln * 0.5), prof=0.5)
     # Kolben nach den Blättern zeichnen, damit sie nicht im Laub verschwinden
     if stage == 2:
         ear(sp, SX + 2, 22, H=5, lean=1)

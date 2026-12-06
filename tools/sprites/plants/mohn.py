@@ -17,9 +17,9 @@ SAGE = "bw_sage"
 
 
 def rosette(sp, n, L):
-    spec = [(-2, -150, 1.0), (2, -30, 1.0), (-1, -118, 1.1), (1, -62, 1.1), (0, -92, 0.8)][:n]
+    spec = [(-2, -150, 1.0), (2, -30, 1.0), (-1, -118, 1.1), (1, -62, 1.1), (0, -92, 0.8)][:min(n, 4)]
     for (dx, a, f) in spec:
-        leaf_at(sp, SAGE, 15.5 + dx, BASE_Y, a, (L + 2) * f, 1.5, power=0.9, base_w=0.3, rib=False, scallop=2.0)
+        leaf_at(sp, SAGE, 15.5 + dx, BASE_Y, a, (L + 2) * f, 1.8, power=0.85, base_w=0.3, rib=True)
 
 
 def flower(sp, x, y, r):

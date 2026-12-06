@@ -38,9 +38,9 @@ def bud(sp, x, y, blue=False):
 
 
 def blades(sp, n, L):
-    spec = [(-1, -122, 1.0), (1, -58, 1.0), (-2, -150, 0.85), (2, -30, 0.85), (0, -92, 1.1)][:n]
+    spec = [(-1, -128, 1.0), (1, -52, 1.0), (0, -92, 1.1), (-2, -156, 0.8)][:min(n, 4)]
     for (dx, a, f) in spec:
-        leaf_at(sp, SAGE, 15.5 + dx, BY, a, L * f, 1.0, power=0.9, base_w=0.5, rib=False)
+        leaf_at(sp, SAGE, 15.5 + dx, BY, a, L * f, 1.5, power=0.85, base_w=0.4, rib=False)
 
 
 def draw(stage: int) -> Sprite:

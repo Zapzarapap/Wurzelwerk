@@ -6,7 +6,7 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, LIGHT, HIGHLIGHT
-from parts_gewaechshaus import (stem, paint, greenhouse_ground, lobed_leaf, trumpet_bloom, lying_squash,
+from parts_gewaechshaus import (stem, paint, greenhouse_ground, eleaf, thin_stem, trumpet_bloom, lying_squash,
                                 TRUMPET_BIG, TRUMPET_SMALL, SOIL_Y)
 
 LEAF = "gh_zucchini_leaf"
@@ -16,23 +16,16 @@ CX, CY = 16, 25  # Herz der Pflanze
 
 
 def leaf(sp, x, y, R, tilt=0.0):
-    lay = sp.layer(LEAF)
-    shape = lobed_leaf(lay, x, y, R, lobes=5, depth=0.26, rot=UP + tilt, flat=0.88,
-                       sinus=0.3, sharp=1.5)
-    # silbrige Flecken entlang der Adern (typisch für Zucchiniblätter)
-    if R >= 4.5:
-        sil = sp.layer("gh_zucchini_leaf", outline=False, shading=False)
-        for k in (-1, 1):
-            th = UP + tilt + k * 2 * math.pi / 5
-            for d in (R * 0.35, R * 0.55):
-                p = (math.floor(x + math.cos(th) * d + 0.5 * k), math.floor(y + math.sin(th) * d * 0.88))
-                if p in shape:
-                    sil.px(*p, HIGHLIGHT)
-    return shape
+    """Große, spitz gelappte Blätter: Mittellappen + zwei seitliche, mit Rippen."""
+    a0 = UP + tilt
+    bx, by = x - math.cos(a0) * R * 0.6, y - math.sin(a0) * R * 0.6
+    for da, ln, w in ((-0.9, 1.0, 0.36), (0.9, 1.0, 0.36), (0.0, 1.5, 0.46)):
+        a = a0 + da
+        eleaf(sp, LEAF, bx, by, bx + math.cos(a) * R * ln, by + math.sin(a) * R * ln, R * w, 0.6 * (1 if da >= 0 else -1), prof=0.8)
 
 
 def petiole(sp, x, y, bend=0.0):
-    stem(sp, [(CX, CY), ((CX + x) / 2 + bend, (CY + y) / 2 + 1), (x, y)], w=2)
+    thin_stem(sp, [(CX, CY), ((CX + x) / 2 + bend, (CY + y) / 2 + 1), (x, y)])
 
 
 def draw(stage: int) -> Sprite:
@@ -40,9 +33,8 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     if stage == 1:
         stem(sp, [(16, 27), (16, 23)])
-        for (cx, cy) in ((12.5, 22.8), (19.5, 22.8)):
-            l = sp.layer(LEAF)
-            l.ellipse(cx, cy, 3.4, 1.0)
+        eleaf(sp, LEAF, 16, 24, 9, 21, 2.0, 1.0, prof=0.8)
+        eleaf(sp, LEAF, 16, 24, 23, 21, 2.0, 1.0, prof=0.8)
     elif stage == 2:
         petiole(sp, 10, 18, -1)
         petiole(sp, 22, 17, 1)

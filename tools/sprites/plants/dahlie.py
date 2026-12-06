@@ -20,16 +20,15 @@ LF = "bw_leaf_dk"
 
 def leaf3(sp, x, y, ang, s=1.0):
     """Dahlienblatt: Mittelblatt mit zwei Seitenfiedern, spitz und gezähnt."""
-    for off, f in ((-58, 0.8), (58, 0.8), (0, 1.0)):
-        leaf_at(sp, LF, x, y, ang + off, 6.0 * s * f, 2.2 * s * f, power=0.85, base_w=0.3, rib=s > 1.0, scallop=2.0)
+    side = -1 if ang < -90 else 1
+    leaf_at(sp, LF, x, y, ang + side * 48, 5.5 * s, 2.0 * s, power=0.85, base_w=0.3, rib=False)
+    leaf_at(sp, LF, x, y, ang, 8.5 * s, 3.0 * s, power=0.85, base_w=0.3, rib=True, bend=side * 1.0)
 
 
 def head(sp, x, y, r):
     """Pompon: drei ineinander liegende Kränze aus Röhrenblättern (jeder mit eigener Kontur)."""
-    bloom(sp, "bw_red", x, y, r, 12, rot=0.2, depth=0.16, valley=False, rim=True, shade_t=-0.8)
-    bloom(sp, "bw_red", x + 0.2, y + 0.2, r * 0.66, 9, rot=0.5, depth=0.2, valley=False, rim=True, shade_t=-0.8)
-    if r >= 4.2:
-        bloom(sp, "bw_red", x - 0.2, y - 0.1, r * 0.34, 6, rot=0.1, depth=0.2, valley=False, rim=True, shade_t=-0.8)
+    bloom(sp, "bw_red", x, y, r, 10, rot=0.2, depth=0.2, valley=False, rim=True, shade_t=-0.8)
+    bloom(sp, "bw_red", x + 0.2, y + 0.2, r * 0.6, 7, rot=0.5, depth=0.25, valley=False, rim=True, shade_t=-0.8)
 
 
 def bud(sp, x, y, r=2.0):

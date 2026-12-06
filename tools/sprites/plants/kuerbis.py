@@ -5,7 +5,7 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, LIGHT, BASE
-from parts_gewaechshaus import (stem, ell, shaded, greenhouse_ground, lobed_leaf, pumpkin_fruit, tendril, SOIL_Y)
+from parts_gewaechshaus import (stem, ell, shaded, greenhouse_ground, eleaf, thin_stem, pumpkin_fruit, tendril, SOIL_Y)
 
 VARIANTS = {
     "orange": None,
@@ -18,11 +18,14 @@ UP = -math.pi / 2
 
 
 def vine(sp, pts):
-    return stem(sp, pts, w=2)
+    return thin_stem(sp, pts)
 
 
 def leaf(sp, x, y, R, tilt=0.0):
-    lobed_leaf(sp.layer(LEAF), x, y, R, lobes=5, depth=0.09, rot=UP + tilt, flat=0.86, sinus=0.34)
+    """Großes, breites, leicht gewölbtes Kürbisblatt mit Mittelrippe (Mitte x,y)."""
+    a = UP + tilt
+    dx, dy = math.cos(a), math.sin(a)
+    eleaf(sp, LEAF, x - dx * R * 0.9, y - dy * R * 0.9, x + dx * R * 1.1, y + dy * R * 1.1, R * 0.8, 0.8 * (1 if tilt >= 0 else -1), prof=0.75)
 
 
 def bloom(sp, x, y):
@@ -39,9 +42,8 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     if stage == 1:
         stem(sp, [(16, 27), (16, 23)])
-        for (cx, cy) in ((13, 22.3), (19, 21.8)):
-            l = sp.layer(LEAF)
-            l.ellipse(cx, cy, 2.4, 1.8)
+        eleaf(sp, LEAF, 16, 24, 10, 21, 2.4, 1.0, prof=0.8)
+        eleaf(sp, LEAF, 16, 24, 22, 20, 2.4, 1.0, prof=0.8)
     elif stage == 2:
         vine(sp, [(19, 27), (15, 25), (10, 26), (6, 26)])
         stem(sp, [(18, 26), (21, 18)])

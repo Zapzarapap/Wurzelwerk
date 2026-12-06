@@ -73,13 +73,13 @@ def root(sp, pts, steps=30):
 
 # Blätter: (Ansatz x, y, Winkel, Länge, halbe Breite, Biegung) – hinten -> vorn
 LEAVES = {
-    1: [(15, 22.5, -160, 5.5, 1.8, -10), (14.5, 22.5, -20, 5.5, 1.8, 14)],
-    2: [(15.5, 22, -110, 5, 1.8, -12), (14.5, 22.5, -168, 8, 2.3, -12), (16.5, 22.5, -14, 8, 2.3, 14)],
-    3: [(15.5, 22, -112, 5.5, 1.9, -14), (16.5, 22.5, -12, 9, 2.4, 16), (14.5, 22.5, -170, 9, 2.4, -14)],
-    4: [(15.5, 22, -108, 5.5, 1.9, -16), (16.5, 22.5, -14, 9.5, 2.5, 20),
-        (14.5, 22.5, -168, 10, 2.5, -18), (15, 22.5, -145, 6, 2.0, -24)],
-    5: [(15.5, 22, -108, 6, 2.0, -16), (16.5, 22.5, -14, 10.5, 2.6, 22),
-        (14.5, 22.5, -168, 10.5, 2.6, -20), (15, 22.5, -145, 6.5, 2.1, -24)],
+    1: [(15, 22.5, -160, 5.5, 2.0, -10), (14.5, 22.5, -20, 5.5, 2.0, 14)],
+    2: [(15.5, 22, -110, 5, 1.8, -12), (14.5, 22.5, -168, 8, 2.8, -12), (16.5, 22.5, -14, 8, 2.8, 14)],
+    3: [(15.5, 22, -112, 5.5, 1.9, -14), (16.5, 22.5, -12, 9, 3.0, 16), (14.5, 22.5, -170, 9, 3.0, -14)],
+    4: [(15.5, 22, -108, 6, 2.2, -16), (16.5, 22.5, -14, 10, 3.2, 20),
+        (14.5, 22.5, -168, 10, 3.2, -18)],
+    5: [(15.5, 22, -105, 7, 2.5, -16), (16.5, 22.5, -14, 11, 3.4, 22),
+        (14.5, 22.5, -168, 11, 3.4, -20)],
 }
 
 # Rispe (Stützpunkte), Stabhöhe, Blüten (linke obere Ecke), Knospen (x, y, groß?)
@@ -106,11 +106,11 @@ def draw(stage: int) -> Sprite:
         st.rect(STAKE_X + 1, sd["stake"], STAKE_X + 1, SOIL_Y - 1, tone=BASE)
         st.px(STAKE_X + 1, sd["stake"] - 1, LIGHT)
     sk = sp.layer("ph_stem", outline=False, shading=False)
-    sk.line(STAKE_X - 1, SOIL_Y - 1, STAKE_X, 19, tone=SHADE)
+    sk.line(STAKE_X - 1, SOIL_Y - 1, STAKE_X, 19, tone=BASE)
     pts = sd["pts"]
-    sk.line(STAKE_X, 19, *pts[0], tone=SHADE)
+    sk.line(STAKE_X, 19, *pts[0], tone=BASE)
     for a, b in zip(pts, pts[1:]):
-        sk.line(*a, *b, tone=SHADE)
+        sk.line(*a, *b, tone=BASE)
     if sd["stake"] is not None and stage >= 3:
         clip = sp.layer("ph_orchid_root", outline=False, shading=False)
         clip.px(STAKE_X, 15, LIGHT)
@@ -125,5 +125,5 @@ def draw(stage: int) -> Sprite:
         flower(sp, x, y)
     for (bx, by, ang, L, W, bend) in LEAVES[stage]:
         leaf(sp, "ph_orchid_leaf", bx, by, ang, L, W, "paddle", bend=bend,
-             overlays=[("ph_orchid_leaf", rib(SHADE, 0.45, 0.05, 0.85))] if L >= 6 else [])
+             overlays=[("ph_orchid_leaf", rib(HIGHLIGHT, 0.45, 0.05, 0.85))] if L >= 6 else [])
     return sp

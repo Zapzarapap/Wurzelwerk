@@ -18,7 +18,7 @@ G = "bw_glaucous"
 
 
 def sword(sp, bx, ang, L, W=1.5, bend=0.0):
-    leaf_at(sp, G, bx, BY, ang, L, W, power=0.7, base_w=0.5, bend=bend, rib=False)
+    leaf_at(sp, G, bx, BY, ang, L, W, power=0.7, base_w=0.5, bend=bend, rib=True)
 
 
 FAN = {
@@ -26,7 +26,7 @@ FAN = {
     2: [(13, -112, 9), (17, -66, 9), (15, -90, 10)],
     3: [(12, -118, 11), (18, -62, 11), (15, -90, 12), (14, -104, 9)],
     4: [(11, -124, 12), (19, -56, 12), (15, -90, 14), (13, -106, 11), (17, -74, 11)],
-    5: [(10, -128, 13), (20, -52, 13), (15, -90, 15), (13, -108, 12), (17, -72, 12), (8, -146, 9)],
+    5: [(10, -126, 13), (20, -54, 13), (15, -90, 15), (13, -106, 12), (17, -74, 12)],
 }
 
 
@@ -66,7 +66,7 @@ def draw(stage: int) -> Sprite:
         stem2(sp, [(17, BY), (21, 20), (22, 14)], ramp=G)
         thin(sp, [(16, BY), (18, 24), (19, 20)], ramp=G, tone=BASE)
     for (bx, a, L) in FAN[stage]:
-        sword(sp, bx, a, L, 1.5 if L > 9 else 1.3, bend=-0.8 if bx < 15 else 0.8)
+        sword(sp, bx, a, L, 2.0 if L > 9 else 1.7, bend=-0.8 if bx < 15 else 0.8)
     if stage == 1:
         bud(sp, 16, 21, 3.0)
     elif stage == 2:

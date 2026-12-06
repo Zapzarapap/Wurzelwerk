@@ -23,30 +23,26 @@ STAGES = {
         (15.5, SOIL_Y, 15, 19.5, -110, 5.5, 2.5, 0, 0.5, "half"),
     ]),
     2: dict(pole=None, leaves=[
-        (15, SOIL_Y, 12.5, 16.5, -135, 8.0, 3.2, -8, 0.5, "splash"),
+        (15, SOIL_Y, 12.5, 16.5, -135, 8.0, 3.2, -8, 0.5, "half"),
         (16.5, SOIL_Y, 19.5, 18, -45, 7.0, 2.9, 10, -0.5, "half2"),
     ]),
     3: dict(pole=None, leaves=[
-        (15, SOIL_Y, 14, 12.5, -112, 8.5, 3.4, -10, 1, "dot"),
-        (14.5, SOIL_Y, 10.5, 17, -160, 8.0, 3.2, -22, 1, "half"),
-        (17, SOIL_Y, 20.5, 16, -30, 8.0, 3.2, 22, -1, "splash"),
-        (16, SOIL_Y, 17, 19.5, -70, 5.5, 2.4, 6, 0, "half2"),
+        (15, SOIL_Y, 13, 13, -118, 9.0, 3.5, -10, 1, "half"),
+        (14.5, SOIL_Y, 9.5, 19, -165, 7.5, 3.1, -20, 1, ""),
+        (17, SOIL_Y, 20.5, 16, -35, 8.5, 3.4, 20, -1, "half2"),
     ]),
-    4: dict(pole=9, leaves=[
-        (15, 12, 11, 9.5, -122, 8.5, 3.4, -14, 0, "half"),
-        (16, 15, 21, 12, -50, 9.0, 3.5, 18, 0, "splash"),
-        (15, 18, 9.5, 17.5, -165, 8.0, 3.2, -22, 0, ""),
-        (16, 20, 21.5, 20.5, 2, 7.0, 2.9, 22, 0, "half2"),
-        (16, 10, 17.5, 6.5, -72, 6.0, 2.5, 6, 0, "dot"),
+    4: dict(pole=None, leaves=[
+        (15, SOIL_Y, 12, 12, -125, 9.5, 3.7, -12, 1, "half"),
+        (16, SOIL_Y, 20.5, 13, -48, 9.5, 3.7, 16, -1, "half2"),
+        (15, SOIL_Y, 9.5, 20, -168, 7.5, 3.1, -22, 1, ""),
+        (16, SOIL_Y, 22, 20.5, -10, 7.0, 2.9, 22, -1, "half"),
     ]),
-    5: dict(pole=7, leaves=[
-        (15, 9, 11.5, 7.5, -125, 9.0, 3.6, -16, 0, "half"),
-        (16, 11, 21, 10, -45, 9.5, 3.7, 20, 0, "splash"),
-        (15, 14, 10.5, 12.5, -170, 9.5, 3.6, -24, 0, "dot"),
-        (16, 17, 21.5, 16.5, -6, 9.0, 3.5, 26, 0, ""),
-        (15, 21, 10, 21, 165, 7.5, 3.0, -16, 0, "half2"),
-        (16, 22, 20.5, 22.5, 30, 6.0, 2.5, 14, 0, "splash"),
-        (16, 8, 17.5, 5.5, -68, 5.5, 2.3, 4, 0, "dot"),
+    5: dict(pole=None, leaves=[
+        (15, SOIL_Y, 11, 10, -128, 10.0, 3.9, -14, 1, "half"),
+        (16, SOIL_Y, 21.5, 10, -48, 10.0, 3.9, 18, -1, "half2"),
+        (15, SOIL_Y, 15.5, 14, -92, 7.5, 3.0, 2, 0, "half"),
+        (15, SOIL_Y, 9.5, 20, -168, 8.0, 3.2, -22, 1, ""),
+        (16, SOIL_Y, 22.5, 20.5, -10, 8.0, 3.2, 22, -1, "half2"),
     ]),
 }
 
@@ -62,8 +58,6 @@ def blade(sp, bx, by, ang, L, W, bend, pat, seed):
             if c.v * side > -0.1:
                 return LIGHT if side == lit_sign else BASE
             # unregelmäßige Grenze: einzelne Sprenkel über die Mittellinie
-            if c.v * side > -1.2 and math.sin(c.u * 2.7 + seed) > 0.6 and not c.edge:
-                return BASE
             return None
         if pat == "splash":
             z = math.sin(c.u * 1.3 + seed) + math.sin(c.v * 1.8 - seed * 0.7)
@@ -77,7 +71,7 @@ def blade(sp, bx, by, ang, L, W, bend, pat, seed):
             return None
         return None
 
-    leaf(sp, "ph_pink_leaf", bx, by, ang, L, W * 1.08, "heart", bend=bend * 0.5, midrib=SHADE if L >= 7 else None,
+    leaf(sp, "ph_pink_leaf", bx, by, ang, L, W * 1.08, "heart", bend=bend * 0.5, midrib=HIGHLIGHT if L >= 7 else None,
          overlays=[("ph_pink_var", pink)])
 
 

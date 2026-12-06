@@ -7,7 +7,7 @@ import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
 from parts_gewaechshaus import (stem, blob_leaf, greenhouse_ground, brushwood, winding_stem, pea_bloom, pea_pod,
-                                tendril, SOIL_Y)
+                                tendril, eleaf, thin_stem, SOIL_Y)
 
 VARIANTS = {
     "weiss": None,
@@ -53,11 +53,10 @@ PODS = {
 
 
 def leaflet_pair(sp, x, y, r, side):
-    """Ein Blatt an einem Knoten: kurzer Blattstiel, zwei runde Fiederblättchen
-    (oben größer), dazu ein kleines Nebenblatt am Stängel. side = Richtung."""
-    stem(sp, [(x, y), (x + side * 3, y - 2)])
-    for (dx, dy, rr) in ((side * 3.4, -2.8, r * 1.2), (side * 2.0, 0.6, r * 0.9)):
-        blob_leaf(sp, LEAF, x + dx, y + dy, rr, rr * 0.85)
+    """Ein Blatt an einem Knoten: ein größeres, ovales Fiederblatt nach außen/oben und ein
+    kleineres darunter (jeweils mit Mittelrippe)."""
+    k = r / 1.5
+    eleaf(sp, LEAF, x, y, x + side * 6.0 * k, y - 3.0 * k, 1.9 * k, 0.8, prof=0.8)
 
 
 def draw(stage: int) -> Sprite:
@@ -67,18 +66,16 @@ def draw(stage: int) -> Sprite:
         brushwood(sp, xb, SOIL_Y + 1, xt, yt, tw)
     if stage == 1:
         # Keimling: kurzer Stängel, zwei große runde Erbsenblätter, Ranken-Locke
-        stem(sp, [(15, SOIL_Y), (15, 21), (16, 18)])
-        blob_leaf(sp, LEAF, 12.5, 20.5, 2.6, 2.1, ang=-20)
-        blob_leaf(sp, LEAF, 19.5, 19.5, 2.8, 2.2, ang=20)
-        stem(sp, [(14, 22), (13, 21)])
-        stem(sp, [(17, 21), (18, 20)])
+        stem(sp, [(15, SOIL_Y), (15, 21), (16, 18)], tone=2)
+        eleaf(sp, LEAF, 15, 22, 8, 19, 2.3, 1.0, prof=0.8)
+        eleaf(sp, LEAF, 15, 21, 23, 17, 2.4, 1.0, prof=0.8)
         tendril(sp, [(16, 18), (17, 15), (19, 15), (19, 17)])
         return sp
     for vi, (vx, vtop, ph) in enumerate(VINES[stage]):
-        _, pts = winding_stem(sp, vx, vtop, amp=1.0 if stage > 1 else 0, freq=0.6, phase=ph)
+        _, pts = winding_stem(sp, vx, vtop, amp=1.0 if stage > 1 else 0, freq=0.6, phase=ph, ramp="gh_stem")
         r = 1.7 if stage <= 2 else 1.5
-        step = 5 if stage >= 3 else 6
-        for k, (x, y) in enumerate(pts[2::step]):
+        step = 8
+        for k, (x, y) in enumerate(pts[4::step]):
             side = 1 if (k + vi) % 2 == 0 else -1
             if stage == 1:
                 side = 1 if k % 2 == 0 else -1

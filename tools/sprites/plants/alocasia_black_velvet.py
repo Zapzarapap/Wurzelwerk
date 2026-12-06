@@ -47,7 +47,7 @@ def shoot(sp, x0, x1, y1, bend):
 
 def draw(stage: int) -> Sprite:
     sp = PSprite()
-    pot(sp)
+    pot(sp, "ph_pot_cream")
     new = NEW[stage]
     if new:
         shoot(sp, *new)

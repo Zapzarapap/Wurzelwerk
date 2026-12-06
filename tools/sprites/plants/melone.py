@@ -6,7 +6,7 @@ import math
 
 from pixel import Sprite
 from parts_gewaechshaus import (stem, greenhouse_ground, lobed_leaf, striped_fruit, flower,
-                                tendril, SOIL_Y)
+                                tendril, eleaf, thin_stem, SOIL_Y)
 
 LEAF = "gh_leaf_deep"
 KS = (-0.62, -0.2, 0.22, 0.64)
@@ -14,13 +14,16 @@ UP = -math.pi / 2
 
 
 def vine(sp, pts):
-    return stem(sp, pts, w=2)
+    return thin_stem(sp, pts)
 
 
 def leaf(sp, x, y, R, tilt=0.0):
-    """Tief gelapptes Melonenblatt (deutlich anders als das runde Kürbisblatt)."""
-    lobed_leaf(sp.layer(LEAF), x, y, R, lobes=5, depth=0.34, rot=UP + tilt, flat=0.92,
-               sinus=0.3, sharp=1.0)
+    """Gelapptes Melonenblatt: drei schlanke Lappen (Mitte + zwei seitlich) mit Rippe."""
+    a0 = UP + tilt
+    bx, by = x - math.cos(a0) * R * 0.7, y - math.sin(a0) * R * 0.7
+    for da, ln, w in ((-0.75, 1.15, 0.36), (0.75, 1.15, 0.36), (0.0, 1.7, 0.42)):
+        a = a0 + da
+        eleaf(sp, LEAF, bx, by, bx + math.cos(a) * R * ln, by + math.sin(a) * R * ln, R * w, 0.5 * (1 if da >= 0 else -1), prof=0.8)
 
 
 def draw(stage: int) -> Sprite:
@@ -28,9 +31,8 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     if stage == 1:
         stem(sp, [(16, 27), (16, 23)])
-        for (cx, cy) in ((13.5, 22.5), (18.5, 22)):
-            l = sp.layer(LEAF)
-            l.ellipse(cx, cy, 2.2, 1.2)
+        eleaf(sp, LEAF, 16, 24, 10, 21, 2.0, 1.0, prof=0.8)
+        eleaf(sp, LEAF, 16, 24, 22, 21, 2.0, 1.0, prof=0.8)
     elif stage == 2:
         vine(sp, [(11, 27), (16, 25), (22, 26), (27, 26)])
         stem(sp, [(13, 26), (9, 19)])

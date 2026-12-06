@@ -14,7 +14,7 @@ VARIANTS = {
 }
 
 BY = 29
-L_ = "bw_leaf"
+L_ = "bw_spring"
 FL = [".h.",
       "lcb",
       ".bs"]
@@ -48,7 +48,7 @@ def cushion(sp, rx, h):
                 pix.append((px, py, dx, dy))
     for (px, py, dx, dy) in pix:
         sl = -(dx + (1 - dy)) * 0.7
-        tone = LIGHT if sl > 0.22 else (SHADE if sl < -0.55 else BASE)
+        tone = LIGHT if sl > 0.1 else (SHADE if sl < -0.6 else BASE)
         mass.px(px, py, tone)
     det = sp.layer(L_, outline=False, shading=False)
     # Blattspitzen: kurze helle Striche auf der Kuppel, sparsam und geordnet

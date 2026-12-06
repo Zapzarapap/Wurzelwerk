@@ -22,7 +22,7 @@ def leaf(sp, bx, by, ang, L, W, bend=0.0):
     sx, sy = bx + ca * pl, by + sa * pl
     LL = L - pl
     lit_sign = 1 if (sa - ca) > 0 else -1
-    lay = sp.layer(LEAF)
+    lay = sp.layer(LEAF, shading=False)
     for y in range(int(by - L - W - 2), int(by + L + W + 3)):
         for x in range(int(bx - L - W - 2), int(bx + L + W + 3)):
             dx, dy = x + .5 - sx, y + .5 - sy
@@ -38,16 +38,14 @@ def leaf(sp, bx, by, ang, L, W, bend=0.0):
                 continue
             if t < 0.14 and abs(v) < W * 0.34 * (0.14 - t) / 0.34 + 0.4:
                 continue
-            tone = ("a", LIGHT if v * lit_sign > 0 else BASE)
-            if t > 0.8 and v * lit_sign > -0.2:
-                tone = HIGHLIGHT
+            tone = LIGHT if v * lit_sign > 0 else BASE
             lay.px(x, y, tone)
     # Mittelrippe
     for i in range(0, int(LL * 0.8)):
         p = (math.floor(sx + ca * i), math.floor(sy + sa * i))
         if p in lay.pixels and lay.pixels[p] != 0:
-            lay.px(*p, SHADE)
-    thin(sp, [(bx, by), (sx, sy)], ramp=LEAF, tone=SHADE)
+            lay.px(*p, HIGHLIGHT)
+    thin(sp, [(bx, by), (sx, sy)], ramp=LEAF, tone=BASE)
 
 
 def head(sp, x, y, R, rc, n=12):

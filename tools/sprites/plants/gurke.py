@@ -1,9 +1,11 @@
 """Gurke – Gewächshaus. Rankt an einem Gitter aus zwei Stäben und Querlatten."""
 REGION = "gewaechshaus"
 
+import math
+
 from pixel import Sprite, BASE, LIGHT, SHADE, HIGHLIGHT
 from parts_gewaechshaus import (greenhouse_ground, stake, bar, winding_stem, flower,
-                                tendril, stem, blade, shaded, ell, SOIL_Y)
+                                tendril, stem, blade, shaded, ell, eleaf, thin_stem, SOIL_Y)
 
 LEAF = "gh_leaf"
 LX, RX = 6, 24  # Gitterstäbe (linke Spalte)
@@ -69,9 +71,9 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
     if stage == 1:
-        for (cx, cy, ang) in ((13.5, 22.5, -165), (19.5, 22, -15)):
-            blade(sp, LEAF, 16.5 + (cx - 16.5) * 0.3, 24, ang, 5.0, 2.6, rib=False, power=0.6)
-        winding_stem(sp, 16.5, 22, amp=0.0)
+        thin_stem(sp, [(16, 27), (16, 25), (16, 23)])
+        eleaf(sp, LEAF, 16, 25, 10, 21, 2.2, 1.0, prof=0.9)
+        eleaf(sp, LEAF, 16, 25, 22, 21, 2.2, 1.0, prof=0.9)
         return sp
 
     top, bars = TRELLIS[stage]
@@ -79,12 +81,14 @@ def draw(stage: int) -> Sprite:
     stake(sp, RX, top)
     for y in bars:
         bar(sp, LX + 2, RX - 1, y)
-    v = sp.layer("gh_stem", outline=False, shading=False)
-    v.curve(VINE[stage], tone=SHADE)
+    thin_stem(sp, VINE[stage])
     for (sx, sy, bx, by, ang, L, W) in LEAVES[stage]:
-        stem(sp, [(sx, sy), ((sx + bx) / 2, (sy + by) / 2), (bx, by)])
+        stem(sp, [(sx, sy), ((sx + bx) / 2, (sy + by) / 2), (bx, by)], tone=2)
     for (sx, sy, bx, by, ang, L, W) in LEAVES[stage]:
-        blade(sp, LEAF, bx, by, ang, L * 1.05, W * 1.0, power=0.55)
+        a = math.radians(ang)
+        ex = min(max(bx + math.cos(a) * L * 1.15, 1), 30)
+        ey = max(by + math.sin(a) * L * 1.15, 1)
+        eleaf(sp, LEAF, bx, by, ex, ey, W * 0.72, 1.2, prof=0.8)
     for (st, (cx, cy), rx, ry) in CUKES.get(stage, []):
         cuke(sp, st, cx, cy, rx, ry)
     for (x, y) in FLOWERS.get(stage, []):

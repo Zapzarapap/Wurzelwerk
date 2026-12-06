@@ -1,11 +1,9 @@
-"""Salat (Kopfsalat) – Gewächshaus. Flache Rosette aus rundlichen, hellgrünen Blättern mit
-gekräuseltem Rand; ab Stufe 4 schließt sich das hellere Herz, Stufe 5 voller Kopf."""
+"""Salat (Kopfsalat) – Gewächshaus. Rosette aus wenigen großen, breiten Blättern mit
+Mittelrippe; ab Stufe 4 schließt sich das hellere Herz, Stufe 5 voller Kopf."""
 REGION = "gewaechshaus"
 
-import math
-
-from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_gewaechshaus import greenhouse_ground, ruffled_leaf, SOIL_Y
+from pixel import Sprite
+from parts_gewaechshaus import greenhouse_ground, eleaf, shaded, ell
 
 VARIANTS = {
     "gruen": None,
@@ -15,63 +13,39 @@ VARIANTS = {
 OUTER = "gh_lettuce"
 HEART = "gh_lettuce_heart"
 
-# Außenblätter: (Mitte x,y, rx, ry, Richtung) – hinten nach vorn
+# Außenblätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – hinten nach vorn
 LEAVES = {
-    1: [(13.5, 24.5, 2.2, 1.4, -160), (18.5, 24.0, 2.4, 1.5, -20)],
-    2: [(13.0, 19.5, 3.2, 2.6, -115), (19.0, 19.0, 3.4, 2.7, -60), (8.5, 23.0, 3.8, 2.4, -165),
-        (23.0, 22.5, 4.0, 2.5, -15), (16.0, 22.5, 3.0, 2.4, -85), (11.5, 24.5, 3.0, 2.0, 160),
-        (20.5, 24.5, 3.2, 2.0, 20)],
-    3: [(12.0, 17.5, 4.0, 3.2, -120), (20.0, 17.0, 4.2, 3.3, -55), (6.5, 22.0, 4.2, 2.8, -170),
-        (25.0, 21.5, 4.4, 2.9, -10), (9.5, 25.0, 3.8, 2.2, 165), (22.5, 25.0, 4.0, 2.3, 15)],
-    4: [(9.5, 16.5, 4.8, 3.8, -130), (22.5, 16.0, 5.0, 3.9, -50), (5.0, 22.0, 4.4, 3.0, -172),
-        (26.5, 21.5, 4.4, 3.0, -8), (8.0, 25.5, 4.4, 2.4, 168), (23.5, 25.5, 4.6, 2.4, 12)],
-    5: [(9.5, 16.5, 4.8, 3.8, -130), (22.5, 16.0, 5.0, 3.9, -50), (5.0, 22.0, 4.4, 3.0, -172),
-        (26.5, 21.5, 4.4, 3.0, -8), (8.0, 25.5, 4.4, 2.4, 168), (23.5, 25.5, 4.6, 2.4, 12)],
+    1: [(15, 26, 10, 21, 1.8, 1.0), (17, 26, 22, 21, 1.8, 1.0)],
+    2: [(16, 26, 12, 16, 2.4, 0.6), (16, 26, 21, 17, 2.4, -0.6), (15, 27, 6, 22, 2.6, 1.2),
+        (17, 27, 26, 22, 2.6, 1.2)],
+    3: [(16, 26, 10, 14, 3.2, 1.0), (16, 26, 23, 14, 3.2, -1.0), (15, 27, 4, 20, 3.4, 1.6),
+        (17, 27, 28, 20, 3.4, 1.6), (16, 27, 8, 26, 2.2, 0.6), (16, 27, 24, 26, 2.2, 0.6)],
+    4: [(16, 26, 8, 12, 3.8, 1.2), (16, 26, 24, 12, 3.8, -1.2), (15, 27, 2, 19, 4.0, 1.8),
+        (17, 27, 30, 19, 4.0, 1.8), (16, 27, 6, 26, 2.6, 0.6), (16, 27, 26, 26, 2.6, 0.6)],
+    5: [(16, 26, 6, 10, 4.2, 1.4), (16, 26, 26, 10, 4.2, -1.4), (15, 27, 1, 18, 4.4, 1.8),
+        (17, 27, 31, 18, 4.4, 1.8), (16, 27, 5, 26, 2.8, 0.6), (16, 27, 27, 26, 2.8, 0.6)],
 }
 
-# Herz (geschlossener Kopf): (Mitte x,y, rx, ry)
-HEADS = {
-    2: (16.0, 22.0, 2.6, 2.4),
-    3: (16.0, 21.0, 3.8, 3.4),
-    4: (16.0, 19.5, 5.4, 4.8),
-    5: (16.0, 17.6, 7.8, 7.6),
-}
-
-
-def head(sp, cx, cy, rx, ry):
-    """Runder Salatkopf: helles Herz, von zwei großen, gewölbten Hüllblättern umgriffen."""
-    ball = sp.layer(HEART)
-    ball.ellipse(cx, cy, rx, ry)
-    inside = set(ball.pixels)
-    # kleine Herzblättchen ganz oben (gelblich, Glanz)
-    top = sp.layer(HEART, outline=False, shading=False)
-    for (dx, dy, t) in ((-1, 0, HIGHLIGHT), (0, 0, HIGHLIGHT), (1, 1, LIGHT), (-2, 1, LIGHT)):
-        top.px(math.floor(cx) + dx, math.floor(cy - ry) + 1 + dy, t)
-    # Hüllblätter: Ellipsen, auf den Kopf beschnitten -> Outline zeichnet die Blattkanten
-    for (ox, oy, sx, sy) in ((-0.45, 0.3, 0.7, 0.85), (0.5, 0.4, 0.62, 0.78)):
-        w = sp.layer(HEART)
-        w.ellipse(cx + ox * rx, cy + oy * ry, rx * sx, ry * sy)
-        for p in list(w.pixels):
-            if p not in inside:
-                w.erase(*p)
-    return ball
+# Kopf (hell, rund): (Mitte x,y, rx, ry)
+HEADS = {2: (16, 24, 2.2, 2.0), 3: (16, 22.5, 3.4, 3.2), 4: (16, 20.5, 5.0, 4.6), 5: (16, 18.5, 6.6, 6.4)}
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
-    leaves = LEAVES[stage]
+    for (bx, by, ex, ey, W, bend) in LEAVES[stage]:
+        eleaf(sp, OUTER, bx, by, ex, ey, W, bend, prof=0.95)
     hd = HEADS.get(stage)
-    # hintere Außenblätter (oben) vor dem Kopf, vordere (unten, flach) danach
-    back = [l for l in leaves if l[4] < 0]
-    front = [l for l in leaves if l[4] >= 0]
-    for (cx, cy, rx, ry, ang) in back:
-        ruffled_leaf(sp.layer(OUTER), cx, cy, rx, ry, ang, vein=rx >= 3)
     if hd:
-        head(sp, *hd)
-    for (cx, cy, rx, ry, ang) in front:
-        ruffled_leaf(sp.layer(OUTER), cx, cy, rx, ry, ang, vein=rx >= 3)
-    if stage == 1:
-        b = sp.layer(HEART)
-        b.ellipse(16, 23.5, 1.0, 1.3)
+        cx, cy, rx, ry = hd
+        shaded(sp, HEART, ell(cx, cy, rx, ry), cx, cy, rx, ry, gloss=0, split=(0.35, -0.3))
+        if stage >= 3:   # geschwungene Blattnähte im Kopf
+            pts = ell(cx, cy, rx, ry)
+            cr = sp.layer(HEART, outline=False, shading=False)
+            for sgn, tone in ((-1, 1), (1, 3)):
+                cr.curve([(cx + sgn * 0.5, cy - ry + 1), (cx + sgn * rx * 0.75, cy - ry * 0.1),
+                          (cx + sgn * rx * 0.3, cy + ry - 1)], tone=tone)
+            for p in list(cr.pixels):
+                if p not in pts or p[1] >= cy + ry - 1 or p[1] <= cy - ry:
+                    cr.erase(*p)
     return sp

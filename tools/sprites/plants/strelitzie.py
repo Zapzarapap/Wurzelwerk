@@ -97,7 +97,7 @@ def bird(sp, x, y, size=4):
 
 def draw(stage: int) -> Sprite:
     sp = PSprite()
-    pot(sp)
+    pot(sp, "ph_pot_cream")
     plan = STAGES[stage]
     for (sx, bx, by, size, sb) in FLOWERS[stage]:
         # Blütenstiel hinter den Blättern
