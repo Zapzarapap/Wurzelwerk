@@ -44,8 +44,8 @@ const fnv = (d) => { let h = 2166136261; if (d) for (let i = 0; i < d.length; i+
 // Aussehen einer Region hier neu setzen (node-Skript: Hash von bg.canvas/bg.glow wie unten).
 const GOLDEN = {
   'pflanzenhandlung:0': '269x364:904c7684:8bd02320', 'pflanzenhandlung:60': '429x624:c3a28096:d643a925', 'pflanzenhandlung:300': '909x1404:2e695e50:606fcc64',
-  'gewaechshaus:0': '237x382:6f49b7a8:5040da2c', 'gewaechshaus:60': '525x673:10bcb75d:3b28b1ea', 'gewaechshaus:300': '813x1401:8d306675:fdd32274',
-  'blumenwiese:0': '257x458:4e7b19dd:811c9dc5', 'blumenwiese:60': '561x619:d98b6135:811c9dc5', 'blumenwiese:300': '1017x1425:7b2bc8f4:811c9dc5',
+  'gewaechshaus:0': '237x382:6ce9efa9:5040da2c', 'gewaechshaus:60': '525x673:172a2b65:3b28b1ea', 'gewaechshaus:300': '813x1401:d6f42d0c:fdd32274',
+  'blumenwiese:0': '257x458:4627e22d:811c9dc5', 'blumenwiese:60': '561x619:c1053f1c:811c9dc5', 'blumenwiese:300': '1017x1425:8efa56d1:811c9dc5',
   'wald:0': '257x419:bf6768ba:811c9dc5', 'wald:60': '409x741:f9316900:811c9dc5', 'wald:300': '865x1386:f2fa9fae:811c9dc5',
 };
 

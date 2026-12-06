@@ -296,8 +296,8 @@ function stoneAt(put, x, y) {
 const meadowLayer = tileLayer(FT, fillMeadow, { max: 700 });
 
 /** Innenboden: Spalten abwechselnd Dielen (warm) und Terrakotta-Fliesen – ruhig, wenige klare Fugen. */
-const PL = { a: G.plank[2], b: mix(G.plank[2], G.plank[3], 0.35), seam: G.plank[1], hi: mix(G.plank[3], G.plank[4], 0.3) };
-const TL = { a: G.tile[2], b: mix(G.tile[2], G.tile[3], 0.4), c: mix(G.tile[2], G.tile[1], 0.25), seam: mix(G.tile[1], G.tile[0], 0.25), hi: G.tile[3] };
+const PL = { a: G.plank[2], b: mix(G.plank[2], G.plank[3], 0.35), seam: G.plank[1], hi: mix(G.plank[3], G.plank[4], 0.5) };
+const TL = { a: G.tile[3], b: G.tile[4], c: G.tile[2], seam: mix(G.tile[1], G.tile[0], 0.2), hi: G.tile[4] };
 function fillFloor(tx, ty, t) {
   const X0 = tx * FT, Y0 = ty * FT;
   for (let ly = 0; ly < FT; ly++) {
@@ -512,20 +512,41 @@ function paintBackWall(b, scene, g, beams) {
     b.set(X(x), Y(Y_SILL + 3), P.holz[1]);
     b.set(X(x), Y(Y_SILL + 4), P.holz[0]);
   }
-  // Backsteinsockel
+  // Sockel: oben salbeigrüne Paneele mit Zierleiste, unten nur noch eine niedrige Backsteinreihe (gemischte Töne)
   for (let y = Y_BRICK; y < 0; y++) {
-    const ry = y - Y_BRICK, row = Math.floor(ry / 4), yy = ry % 4, off = row % 2 ? 6 : 0;
+    const ry = y - Y_BRICK;
     for (let x = -3; x < X1 + 3; x++) {
-      const xx = (((x + off) % 12) + 12) % 12;
       let col;
-      if (yy === 3 || xx === 11) col = G.brick[1];
-      else if (yy === 0) col = xx < 4 ? G.brick[4] : G.brick[3];
-      else col = noise(Math.floor((x + off) / 12), row, 61) < 0.18 ? G.brick[3] : G.brick[2];
-      if (ry === 0) col = mix(col, G.brick[1], 0.5); // Schatten unter der Bank
+      if (ry === 0) col = G.frame[1];
+      else if (ry === 1) col = G.frame[4];
+      else if (ry === 2) col = G.frame[3];
+      else if (ry < 15) {
+        // Paneele: senkrechte Bretter à 8 px, Fuge dunkler, Licht links im Brett
+        const xx = ((x % 8) + 8) % 8, k = Math.floor(x / 8);
+        const tone = noise(k, 0, 62) < 0.3 ? 3 : 2;
+        col = xx === 7 ? G.panel[1] : xx === 0 ? G.panel[3] : G.panel[tone];
+        if (ry === 3) col = mix(col, G.panel[1], 0.45);
+        if (ry === 4) col = mix(col, G.panel[1], 0.2);
+      } else if (ry === 15) col = G.frame[0];
+      else if (ry === 16) col = G.frame[2];
+      else if (ry === 17) col = G.frame[1];
+      else col = brickPx(x, ry - 18, 0);
       b.set(X(x), Y(y), col);
     }
   }
   for (let x = -3; x < X1 + 3; x++) b.set(X(x), Y(-1), G.brick[0]);
+}
+
+/** Ein Pixel einer Backsteinwand aus gemischten Tönen (Rosé, Mauve, Blaugrau); ry = Zeile, 4 px je Schicht. */
+function brickPx(x, ry, seed) {
+  const row = Math.floor(ry / 4), yy = ry % 4, off = row % 2 ? 6 : 0;
+  const xx = (((x + off) % 12) + 12) % 12, k = Math.floor((x + off) / 12);
+  const n = noise(k, row, 61 + seed);
+  const ramp = n < 0.42 ? G.brick : n < 0.72 ? G.brickB : G.brickC;
+  if (yy === 3 || xx === 11) return mix(ramp[1], G.brickB[1], 0.4);
+  const m = noise(k, row, 63 + seed);
+  const t = yy === 0 ? (xx < 4 ? 4 : 3) : m < 0.2 ? 3 : m > 0.88 ? 1 : 2;
+  return ramp[t];
 }
 
 function paintSideWalls(b, scene, g) {
@@ -538,8 +559,9 @@ function paintSideWalls(b, scene, g) {
     // Seitenwand: Ziegelkrone von oben, Licht links
     for (let y = 0; y < F + 10; y++) {
       for (let i = 0; i < 6; i++) {
-        let col = i === 0 || i === 5 ? G.brick[0] : i === 1 ? G.brick[4] : i === 4 ? G.brick[1] : G.brick[3];
-        if (i > 0 && i < 5 && ((y % 10) === 9)) col = G.brick[1];
+        const rp = [G.brick, G.brickB, G.brickC][Math.floor(noise(Math.floor(y / 10), side, 64) * 3)];
+        let col = i === 0 || i === 5 ? rp[0] : i === 1 ? rp[4] : i === 4 ? rp[1] : rp[3];
+        if (i > 0 && i < 5 && ((y % 10) === 9)) col = rp[1];
         b.set(X(x0 + i), Y(y), col);
       }
     }
@@ -565,8 +587,7 @@ function paintFrontWall(b, scene, g) {
     b.set(X(x), Y(F + 1), P.holz[3]);
     b.set(X(x), Y(F + 2), P.holz[1]);
     for (let y = F + 3; y < F + 12; y++) {
-      const ry = y - F - 3, row = Math.floor(ry / 4), yy = ry % 4, off = row % 2 ? 6 : 0, xx = (((x + off) % 12) + 12) % 12;
-      let col = yy === 3 || xx === 11 ? G.brick[1] : yy === 0 ? G.brick[3] : G.brick[2];
+      let col = brickPx(x, y - F - 3, 7);
       if (y === F + 11) col = G.brick[0];
       b.set(X(x), Y(y), col);
     }
@@ -605,20 +626,56 @@ function paintGarden(b, scene, g, critters) {
     b.ellipse(X(c), Y(y), 5.4, 2.3, P.stein[2]);
     b.ellipse(X(c - 1), Y(y - 1), 3.6, 1.2, P.stein[3]);
   }
-  // Gemüsebeete links und rechts vom Weg
-  const beds = [];
-  const L0 = 6, L1 = DOOR[0] - 8;
-  if (L1 - L0 > 24) beds.push([L0, L1 - L0, 0]);
-  for (let x = DOOR[1] + 22, k = 1; x + 30 < X1 - 4; k++) {
-    const w = Math.min(58, X1 - 4 - x);
-    if (w < 30) break;
-    beds.push([x, w, k]);
-    x += w + 10;
-  }
-  for (const [x, w, v] of beds) {
-    shade(b, X(x + w / 2 + 3), Y(F + 39), w / 2 + 2, 3);
-    stamp(b, OBJ.outbed(w, v), X(x), Y(F + 18));
-    if (critters.length < 3 && v % 2 === 0) critters.push({ x: X(x + w / 2), y: Y(F + 14), p: v * 1.7 + 0.4, rgb: v ? [255, 232, 140] : [236, 240, 250], rgb2: v ? [230, 170, 70] : [168, 190, 230] });
+  // Außenbereich: abwechslungsreiche Reihe aus Beeten (Gemüse/Blumen, versch. Größen), Kompost, Vogelscheuche, Bank, Regentonne …
+  const zones = [[6, DOOR[0] - 8], [DOOR[1] + 12, X1 - 4]];
+  let idx = 0, lastKind = '', lastBed = -1, sinceSpecial = 9;
+  const GY = F + 18; // Standlinie: Oberkante der Beete
+  const SPECIAL = ['compost', 'scarecrow', 'bench', 'barrel'];
+  for (const [z0, z1] of zones) {
+    let x = z0 + Math.round(noise(z0, 0, 820) * 3);
+    while (z1 - x >= 24) {
+      const room = z1 - x, n = noise(idx, 0, 821), n2 = noise(idx, 1, 822);
+      let kind = n < 0.5 ? 'bed' : SPECIAL[Math.floor(n2 * SPECIAL.length)];
+      if (idx % 4 === 2 && sinceSpecial > 2) kind = SPECIAL[Math.floor(noise(idx, 2, 823) * SPECIAL.length)];
+      if (kind !== 'bed' && (sinceSpecial < 1 || kind === lastKind)) kind = 'bed';
+      const need = { compost: 30, scarecrow: 24, bench: 36, barrel: 24, bed: 30 }[kind];
+      if (room < need) kind = 'bed';
+      let used = 0;
+      if (kind === 'bed') {
+        const ws = [30, 38, 46, 58, 70].filter((w) => w <= room);
+        const w = ws[Math.floor(noise(idx, 3, 824) * ws.length)];
+        let v = Math.floor(noise(idx, 4, 825) * 8);
+        if (v === lastBed) v = (v + 3) % 8;
+        lastBed = v;
+        const h = [18, 20, 22][Math.floor(noise(idx, 5, 826) * 3)];
+        const dy = Math.floor(noise(idx, 6, 827) * 4) - 1;
+        shade(b, X(x + w / 2 + 3), Y(GY + dy + h + 1), w / 2 + 2, 3);
+        stamp(b, OBJ.outbed(w, v, h), X(x), Y(GY + dy));
+        // kleine Zugabe an der Beetkante (am Boden): Gießkanne, Stiefel, Sack oder Blümchen
+        const extra = Math.floor(noise(idx, 7, 828) * 6);
+        const ex = x + (noise(idx, 8, 829) < 0.5 ? 3 : w - 12), ey = GY + dy + h + 5;
+        if (extra === 0) { shade(b, X(ex + 4), Y(ey), 6, 2); stamp(b, OBJ.part('can', idx % 3), X(ex + 6), Y(ey)); }
+        else if (extra === 1) { stamp(b, OBJ.part('boots', idx % 2), X(ex + 5), Y(ey - 1)); }
+        else if (extra === 2) { stamp(b, OBJ.flowers(idx), X(ex + 5), Y(ey)); }
+        if (critters.length < 3 && (v === 3 || v === 4 || v === 6) && w >= 38) critters.push({ x: X(x + w / 2), y: Y(GY + dy - 3), p: idx * 1.7 + 0.4, rgb: v === 3 ? [255, 232, 140] : [236, 240, 250], rgb2: v === 3 ? [230, 170, 70] : [168, 190, 230] });
+        used = w;
+        sinceSpecial++;
+      } else if (kind === 'compost') {
+        shade(b, X(x + 17), Y(GY + 25), 15, 3); stamp(b, OBJ.compost(), X(x + 15), Y(GY + 24)); used = 30; sinceSpecial = 0;
+      } else if (kind === 'scarecrow') {
+        shade(b, X(x + 14), Y(GY + 23), 8, 2.4); stamp(b, OBJ.scarecrow(), X(x + 12), Y(GY + 22));
+        stamp(b, OBJ.flowers(idx + 2), X(x + 3), Y(GY + 24)); used = 24; sinceSpecial = 0;
+      } else if (kind === 'bench') {
+        shade(b, X(x + 20), Y(GY + 24), 19, 3.4); stamp(b, OBJ.gbench(34), X(x), Y(GY + 22)); used = 36; sinceSpecial = 0;
+      } else {
+        shade(b, X(x + 15), Y(GY + 25), 11, 3); stamp(b, OBJ.barrel(1), X(x + 12), Y(GY + 24));
+        stamp(b, OBJ.part('can', 1), X(x + 4), Y(GY + 26)); used = 24; sinceSpecial = 0;
+      }
+      lastKind = kind; idx++;
+      const gap = 6 + Math.floor(noise(idx, 9, 830) * 7);
+      if (gap >= 10 && room - used - gap > 24) stamp(b, OBJ.flowers(idx + 1), X(x + used + 5), Y(GY + 22));
+      x += used + gap;
+    }
   }
   // Blumen am Wegrand
   stamp(b, OBJ.flowers(0), X(DOOR[0] - 4), Y(F + 46));

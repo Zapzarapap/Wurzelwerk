@@ -65,10 +65,19 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     for (xb, xt, yt, tw) in TWIGS.get(stage, []):
         brushwood(sp, xb, SOIL_Y + 1, xt, yt, tw)
+    if stage == 1:
+        # Keimling: kurzer Stängel, zwei große runde Erbsenblätter, Ranken-Locke
+        stem(sp, [(15, SOIL_Y), (15, 21), (16, 18)])
+        blob_leaf(sp, LEAF, 12.5, 20.5, 2.6, 2.1, ang=-20)
+        blob_leaf(sp, LEAF, 19.5, 19.5, 2.8, 2.2, ang=20)
+        stem(sp, [(14, 22), (13, 21)])
+        stem(sp, [(17, 21), (18, 20)])
+        tendril(sp, [(16, 18), (17, 15), (19, 15), (19, 17)])
+        return sp
     for vi, (vx, vtop, ph) in enumerate(VINES[stage]):
         _, pts = winding_stem(sp, vx, vtop, amp=1.0 if stage > 1 else 0, freq=0.6, phase=ph)
-        r = 1.2 if stage <= 2 else 1.5
-        step = 5 if stage >= 3 else 4
+        r = 1.7 if stage <= 2 else 1.5
+        step = 5 if stage >= 3 else 6
         for k, (x, y) in enumerate(pts[2::step]):
             side = 1 if (k + vi) % 2 == 0 else -1
             if stage == 1:

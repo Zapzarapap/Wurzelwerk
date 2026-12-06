@@ -80,12 +80,11 @@ def draw(stage: int) -> Sprite:
     sp = PSprite()
     pot(sp)
     if stage == 1:
-        col = sp.layer("ph_cactus")
-        col.ellipse(CX, 21.5, 2.7, 2.7)
-        rb = sp.layer("ph_cactus", outline=False, shading=False)
-        rb.px(15, 20, SHADE); rb.px(15, 21, SHADE); rb.px(15, 22, SHADE); rb.px(15, 19, LIGHT)
+        # kleine, klar säulenförmige Jungpflanze: Kuppel, 2 Rippenlinien, Stachelpaare auf den Rippen
+        column(sp, CX, 16, 2.9, ribs=(-0.5, 0.45), spines=False)
         sk = sp.layer("ph_spine", outline=False, shading=False)
-        sk.px(12, 21, HIGHLIGHT); sk.px(19, 22, HIGHLIGHT)
+        for (x, y) in ((12, 19), (19, 19), (12, 22), (19, 22), (15, 17)):
+            sk.px(x, y, HIGHLIGHT)
     elif stage == 2:
         column(sp, CX, 14, 2.8, ribs=(-0.5, 0.45))
         flower(sp, CX, 12.4, 0.75)       # erste, deutlich rosa Knospe

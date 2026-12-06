@@ -5,7 +5,7 @@
 //   Wasserfass, Zinkwanne, Sitzecke mit Katze und Tee, Säcke, Außenbeete, Lattenzaun, Büsche.
 // BUILD.<kind>(v) → Sprite {img, glow, ax, ay}: Teile (Deko, Bäume, Laterne, Rotkehlchen …).
 // Licht oben links, farbige Outline (dunkelster Rampenton), 3–4 Töne, keine Körnung.
-import { P, G, Sp, Mask, paint, clump, mixc, rng, obj, box, bloom, leaf, blade, TREE_BUILD, TREE_DIMS } from './gewaechshaus_kit.js';
+import { P, G, Sp, Mask, paint, clump, mixc, rng, obj, raw, box, bloom, leaf, blade, TREE_BUILD, TREE_DIMS } from './gewaechshaus_kit.js';
 
 export { TREE_DIMS };
 const R = (seed) => rng('gh2:art:' + seed);
@@ -117,7 +117,7 @@ OBJ.basket = (len) => obj(`basket|${len}`, () => {
 OBJ.bed = (w, h, style = 'wood', seed = 0) => obj(`bed|${w}|${h}|${style}|${seed}`, () => {
   const sp = new Sp(w + 2, h + 2), rnd = R('bed' + seed), F = 7;
   const x0 = 1, y0 = 1, x1 = w, y1 = h; // innen 1..w, 1..h
-  const ramp = style === 'stone' ? P.stein : style === 'brick' ? G.brick : P.holz;
+  const ramp = style === 'stone' ? P.stein : style === 'brick' ? G.brick : G.walnut;
   // Vorderfront
   const front = new Mask(sp.w, sp.h).rect(x0, y1 - F + 1, w, F);
   paint(sp, front, ramp, (x, y) => {
@@ -397,34 +397,143 @@ OBJ.rug = (rx, ry) => obj(`rug|${rx}|${ry}`, () => {
 // --- Draußen --------------------------------------------------------------------------------------
 
 /** Gemüsebeet draußen (niedrige Holzkante), mit Kohl/Salat/Möhren als kleine, ruhige Deko. */
-OBJ.outbed = (w, v = 0) => obj(`outbed|${w}|${v}`, () => {
-  const h = 20, sp = new Sp(w + 2, h + 2), rnd = R('outbed' + w + v);
-  const M = new Mask(sp.w, sp.h).rect(1, 1, w, h - 3);
-  const soilM = new Mask(sp.w, sp.h).rect(3, 3, w - 4, h - 7);
-  const front = new Mask(sp.w, sp.h).rect(1, h - 2, w, 3);
-  paint(sp, front, P.holz, (x) => ((x - 1) % 16 === 15 ? 1 : 2));
-  paint(sp, M.minus(soilM), P.holz, (x, y) => (y === 1 ? 4 : y >= h - 4 ? 3 : x === 1 ? 4 : 3));
-  soilFill(sp, soilM, w + v, { furrow: 6 });
-  // Reihen mit Gemüse (kleiner als Pflanzen-Sprites)
-  const kinds = [['kohl', 'salat'], ['moehre', 'salat'], ['kohl', 'moehre']][v % 3];
-  [6, 12].forEach((y, row) => {
-    const k = kinds[row];
-    for (let x = 7; x < w - 3; x += k === 'moehre' ? 6 : 9) {
-      const xx = x + Math.round((rnd() - 0.5) * 2);
-      if (k === 'kohl') {
-        const c = clump(sp, xx, y - 1, 3.4, 2.6, P.laubK, rnd, { marks: false, crescent: 1 });
-        sp.put(xx - 1, y - 2, P.laubK[4]); void c;
-      } else if (k === 'salat') {
-        clump(sp, xx, y - 1, 3, 2.2, P.gras, rnd, { marks: false, crescent: 1 });
-        sp.put(xx, y - 2, P.gras[4]);
-      } else {
-        for (const [dx, dy] of [[-1, -1], [0, -3], [1, -2], [1, -1], [0, -2]]) sp.put(xx + dx, y + dy, P.gras[dy < -2 ? 4 : 3]);
-        sp.put(xx, y, P.herbst[2]); sp.put(xx + 1, y, P.herbst[1]);
+/** Außenbeet: Holzrahmen mit Gemüse oder Blumen. kind bestimmt die Bepflanzung, h die Tiefe. Anker = links oben am Rahmen. */
+export const OUTBED_KINDS = ['kohl', 'moehre', 'tomate', 'sonne', 'blumen', 'kuerbis', 'lavendel', 'bohnen'];
+OBJ.outbed = (w, kind = 0, h = 20) => obj(`outbed|${w}|${kind}|${h}`, () => {
+  const T = 12, k = OUTBED_KINDS[kind % OUTBED_KINDS.length];
+  const sp = new Sp(w + 2, h + 2 + T), rnd = R('outbed' + w + kind + h);
+  const put = (x, y, c) => sp.put(x, y + T, c);
+  const M = new Mask(sp.w, sp.h).rect(1, 1 + T, w, h - 3);
+  const soilM = new Mask(sp.w, sp.h).rect(3, 3 + T, w - 4, h - 7);
+  const front = new Mask(sp.w, sp.h).rect(1, h - 2 + T, w, 3);
+  paint(sp, front, G.walnut, (x) => ((x - 1) % 16 === 15 ? 1 : 2));
+  paint(sp, M.minus(soilM), G.walnut, (x, y) => (y === 1 + T ? 4 : y >= h - 4 + T ? 3 : x === 1 ? 4 : 3));
+  soilFill(sp, soilM, w + kind + h, { furrow: 6 });
+  const rows = h >= 21 ? [6, 12, 16] : h >= 18 ? [6, 12] : [8];
+  const rowY = (i) => rows[Math.min(i, rows.length - 1)];
+  const jit = () => Math.round((rnd() - 0.5) * 2);
+  const stakes = (xx, y0, len, c = G.walnut) => { for (let i = 0; i < len; i++) put(xx, y0 - i, c[i === len - 1 ? 4 : 2]); };
+  const cab = (xx, y, pal, r1 = 3.4, r2 = 2.6) => { clump(sp, xx, y + T - 1, r1, r2, pal, rnd, { marks: false, crescent: 1 }); put(xx - 1, y - 2, pal[4]); };
+  const fill = (row, step, fn) => { for (let x = 7; x < w - 3; x += step) fn(x + jit(), rowY(row), x); };
+  if (k === 'kohl') {
+    fill(0, 9, (x, y) => cab(x, y, P.laubK));
+    fill(1, 9, (x, y) => cab(x + 4, y, P.gras, 3, 2.2));
+    if (rows.length > 2) fill(2, 8, (x, y) => cab(x, y, P.gras, 2.6, 2));
+  } else if (k === 'moehre') {
+    rows.forEach((y) => {
+      for (let x = 7; x < w - 3; x += 6) {
+        const xx = x + jit();
+        for (const [dx, dy] of [[-1, -1], [0, -3], [1, -2], [1, -1], [0, -2]]) put(xx + dx, y + dy, P.gras[dy < -2 ? 4 : 3]);
+        put(xx, y, P.herbst[2]); put(xx + 1, y, P.herbst[1]);
       }
-    }
-  });
-  return ret(sp, 0, 0);
+    });
+  } else if (k === 'tomate') {
+    fill(0, 11, (x, y) => {
+      stakes(x, y + 1, 11);
+      for (const [dx, dy, c] of [[-1, -3, 2], [1, -5, 3], [-1, -7, 2], [1, -9, 3], [0, -4, 3]]) { put(x + dx, y + dy, P.laub[c]); put(x + dx * 2, y + dy, P.laub[c - 1]); }
+      for (const [dx, dy] of [[-2, -3], [2, -5], [-2, -7]]) { put(x + dx, y + dy, P.rot[3]); put(x + dx, y + dy + 1, P.rot[1]); }
+    });
+    if (rows.length > 1) fill(1, 9, (x, y) => cab(x + 3, y + 1, P.gras, 3, 2));
+  } else if (k === 'sonne') {
+    fill(0, 12, (x, y) => {
+      stakes(x, y + 1, 11, P.gras);
+      put(x - 1, y - 4, P.laub[3]); put(x + 1, y - 6, P.laub[3]);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) > 3) continue;
+        const core = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        put(x + dx, y - 11 + dy, core ? P.stamm[1] : dx < 0 ? P.gelb[4] : P.gelb[2]);
+      }
+    });
+    if (rows.length > 1) fill(1, 9, (x, y) => cab(x + 4, y, P.gras, 3, 2.2));
+  } else if (k === 'blumen') {
+    const cols = [P.rosa, P.weiss, P.gelb, P.lila, P.rot];
+    rows.forEach((y, i) => {
+      for (let x = 6; x < w - 3; x += 5) {
+        const c = cols[Math.floor(rnd() * cols.length)];
+        const len = 3 + Math.floor(rnd() * 3) + (i === 0 ? 2 : 0);
+        for (let q = 0; q < len; q++) put(x, y - q, P.gras[q > 1 ? 2 : 1]);
+        put(x + 1, y - 2, P.gras[3]);
+        bloom({ put }, x, y - len - 1, c);
+      }
+    });
+  } else if (k === 'kuerbis') {
+    fill(0, 15, (x, y) => {
+      cab(x, y, P.laub, 4.4, 3);
+      for (let dy = 0; dy < 4; dy++) for (let dx = -3; dx <= 3; dx++) {
+        if (dy === 0 && Math.abs(dx) === 3) continue;
+        if (dy === 3 && Math.abs(dx) === 3) continue;
+        put(x + 6 + dx, y + 2 + dy, dy === 0 ? P.herbst[3] : dx < -1 ? P.herbst[3] : dx > 1 ? P.herbst[1] : P.herbst[2]);
+      }
+      put(x + 6, y + 1, P.gras[1]);
+    });
+    if (rows.length > 1) fill(1, 12, (x, y) => cab(x + 5, y + 1, P.gras, 3, 2));
+  } else if (k === 'lavendel') {
+    rows.forEach((y, i) => {
+      for (let x = 6 + i * 3; x < w - 3; x += 7) {
+        cab(x, y + 1, P.gras, 3.2, 2);
+        for (const dx of [-2, 0, 2]) for (let q = 0; q < 4; q++) put(x + dx, y - 2 - q, q === 3 ? P.lila[4] : q > 1 ? P.lila[2] : P.lila[1]);
+      }
+    });
+  } else { // bohnen: Stangen-Tipi
+    fill(0, 14, (x, y) => {
+      for (let q = 0; q < 11; q++) { put(x - 3 + Math.round(q * 0.27), y + 1 - q, G.walnut[2]); put(x + 3 - Math.round(q * 0.27), y + 1 - q, G.walnut[3]); }
+      for (const [dx, dy] of [[-2, -2], [2, -3], [-1, -5], [1, -6], [0, -8], [-2, -9]]) { put(x + dx, y + dy, P.laub[3]); put(x + dx + 1, y + dy, P.laub[2]); }
+    });
+    if (rows.length > 1) fill(1, 10, (x, y) => cab(x + 5, y, P.laubK, 3, 2.2));
+  }
+  return ret(sp, 0, T);
 });
+
+/** Kompostkasten (Latten, Haufen mit Schalen). Anker unten Mitte. */
+OBJ.compost = () => obj('compost', () => {
+  const W = 30, H = 22, sp = new Sp(W, H), rnd = R('compost');
+  const heap = new Mask(W, H).ell(15, 9, 12, 6).rect(4, 9, 22, 6);
+  paint(sp, heap, G.soil, (x, y, m) => (!m.has(x, y - 1) ? 3 : x > 20 ? 1 : 2));
+  for (let i = 0; i < 9; i++) {
+    const x = 6 + Math.floor(rnd() * 18), y = 5 + Math.floor(rnd() * 8);
+    if (heap.has(x, y)) sp.put(x, y, [P.herbst[3], P.gras[3], P.gelb[3], P.rot[3]][i % 4]);
+  }
+  for (const x of [1, 26]) post(sp, x, 3, 20, 3, G.walnut);
+  board(sp, 4, 11, 22, 0, 8, G.walnut);
+  board(sp, 4, 16, 22, 0, 4, G.walnut);
+  return ret(sp, 15, 20);
+});
+
+/** Vogelscheuche im Beet (Pfahl in der Erde, Hut, Strohhände). Anker unten Mitte am Pfahl. */
+OBJ.scarecrow = () => obj('scarecrow', () => {
+  const W = 24, H = 34, sp = new Sp(W, H), cx = 12;
+  const mound = new Mask(W, H).ell(cx, 31, 7, 2.4);
+  paint(sp, mound, G.soil, (x, y) => (y < 31 ? 3 : 2));
+  post(sp, cx - 1, 9, 32, 3, G.walnut);
+  board(sp, 2, 12, 20, 0, 2, G.walnut); // Querstange
+  const shirt = new Mask(W, H).rect(7, 12, 10, 9);
+  paint(sp, shirt, G.plaid, (x, y) => (y === 12 ? 4 : x < 10 ? 3 : x > 14 ? 1 : (x + y) % 4 < 1 ? 1 : 2));
+  for (const [x, dir] of [[1, -1], [22, 1]]) for (let i = 0; i < 4; i++) { sp.put(x + dir * (i % 2), 10 + i, P.gelb[i % 2 ? 2 : 3]); }
+  for (const [x, y] of [[8, 21], [11, 21], [14, 21], [9, 22], [13, 22]]) sp.put(x, y, P.gelb[3]);
+  const head = new Mask(W, H).ell(cx, 7, 4, 4);
+  paint(sp, head, P.leinen, (x, y) => (x < cx - 1 && y < 7 ? 4 : x > cx + 1 ? 2 : 3));
+  sp.put(cx - 2, 7, P.dunkel[1]); sp.put(cx + 2, 7, P.dunkel[1]); sp.put(cx - 1, 9, P.rot[1]); sp.put(cx, 9, P.rot[1]); sp.put(cx + 1, 9, P.rot[1]);
+  const brim = new Mask(W, H).rect(5, 3, 14, 2);
+  paint(sp, brim, G.mustard, (x, y) => (y === 3 ? 4 : 2));
+  const crown = new Mask(W, H).rect(8, -0 + 0, 8, 3);
+  paint(sp, crown, G.mustard, (x, y) => (y === 0 ? 4 : x > 12 ? 1 : 3));
+  for (let x = 8; x < 16; x++) sp.put(x, 2, P.rot[2]);
+  return ret(sp, cx, 32);
+});
+
+/** Gartenbank (salbeigrün lackiert). Anker unten links. */
+OBJ.gbench = (w = 34) => obj(`gbench|${w}`, () => {
+  const H = 22, sp = new Sp(w + 2, H);
+  for (const x of [3, w - 4]) post(sp, x, 11, H - 2, 3, G.panel);
+  for (const x of [3, w - 4]) post(sp, x, 2, 11, 2, G.panel);
+  board(sp, 1, 3, w, 0, 3, G.panel);
+  board(sp, 1, 7, w, 0, 2, G.panel);
+  board(sp, 0, 11, w + 2, 4, 2, G.panel);
+  return ret(sp, 0, H - 1);
+});
+
+/** Fertige Sprites aus BUILD (Gießkanne, Stiefel …) als Hintergrund-Objekte. */
+OBJ.part = (name, v = 0) => obj(`part|${name}|${v}`, () => raw(() => BUILD[name](v)));
 
 /** Lattenzaun (cremeweiß), Länge w, Anker unten links. gate: Lücke [g0, g1) für das Tor. */
 OBJ.fence = (w, g0 = -1, g1 = -1) => obj(`fence|${w}|${g0}|${g1}`, () => {

@@ -18,11 +18,9 @@ LF = "bw_leaf"
 
 
 def leaflets(sp, x, y, ang, s=1.0, ramp=LF):
-    """Gefiedertes Blatt: drei Fiederblättchen am Stielende (x,y) in Richtung ang."""
-    import math
-    a = math.radians(ang)
-    for off, f in ((-52, 0.85), (52, 0.85), (0, 1.0)):
-        leaf_at(sp, ramp, x, y, ang + off, 4.6 * s * f, 1.7 * s, power=0.85, base_w=0.35, rib=False)
+    """Gezacktes Einzelblatt (Sägerand durch wechselnde Breite), helle Spitze, Mittelrippe."""
+    leaf_at(sp, ramp, x, y, ang, 7.0 * s, 2.5 * s, power=0.75, base_w=0.25, rib=True,
+            scallop=2.0, veins=0)
 
 
 def cane(sp, pts, ramp=LF):

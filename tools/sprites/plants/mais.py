@@ -2,7 +2,7 @@
 Blättern; Stufe 4 Fahne, Stufe 5 Fahne + Kolben mit Seide."""
 REGION = "gewaechshaus"
 
-from pixel import Sprite
+from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
 from parts_gewaechshaus import (greenhouse_ground, ribbon_leaf, corn_stalk, corn_tassel,
                                 corn_ear, SOIL_Y)
 
@@ -34,6 +34,51 @@ LEAVES = {
 }
 
 
+def ear(sp, x, y_bot, H=8, lean=1):
+    """Klar lesbarer Maiskolben: spitz zulaufende, gelbe Körnerwalze (Schachbrett, eigene dunkle
+    Outline), unten zwei grüne Hüllblätter, oben ein Büschel Seide. (x, y_bot) = Ansatz."""
+    w_full = 5 if H >= 8 else 4
+    rows = []
+    for i in range(H):
+        t = i / (H - 1)
+        cx = x + lean * (1.0 + i * 0.28)
+        w = w_full if 0.12 < t < 0.8 else w_full - 2
+        left = int(cx - w / 2 + 0.5)
+        rows.append((y_bot - i, left, w, t))
+    k = sp.layer("gh_corn_kernel", shading=False)
+    for (y, left, w, t) in rows:
+        for j in range(w):
+            tone = LIGHT if (j + y) % 2 == 0 else BASE
+            if j == 0:
+                tone = HIGHLIGHT if (y % 2 == 0) else LIGHT
+            if j == w - 1:
+                tone = SHADE if (j + y) % 2 == 0 else BASE
+            k.px(left + j, y, tone)
+    # Hüllblätter: zwei Blätter, die den unteren Teil umschließen und nach außen spitz auslaufen
+    h = sp.layer("gh_corn_husk")
+    nh = max(3, int(H * 0.45))
+    for (y, left, w, t) in rows[:nh]:
+        i = y_bot - y
+        for j in range(-1, w + 1):
+            if j in (-1, w) or i < 1:
+                h.px(left + j, y, ("a", BASE))
+    y, left, w, t = rows[0]
+    h.px(left - 2, y - 1, ("a", LIGHT)); h.px(left + w + 1, y - 1, ("a", BASE))
+    y, left, w, t = rows[nh - 1]
+    h.px(left - 1, y - 1, ("a", LIGHT)); h.px(left + w, y - 1, ("a", BASE))
+    h.px(left - 1, y - 2, ("a", HIGHLIGHT))
+    y, left, w, t = rows[0]
+    for j in range(-1, w + 1):
+        h.px(left + j, y, ("a", BASE))
+        h.px(left + j, y + 1, ("a", SHADE))
+    # Seide
+    sk = sp.layer("gh_corn_silk", outline=False, shading=False)
+    y, left, w, t = rows[-1]
+    tx = left + w // 2
+    for (dx, dy, tn) in ((0, -1, BASE), (-1, -2, LIGHT), (1, -2, BASE), (0, -3, HIGHLIGHT), (-2, -3, LIGHT), (2, -3, BASE)):
+        sk.px(tx + dx, y + dy, tn)
+
+
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
@@ -50,13 +95,14 @@ def draw(stage: int) -> Sprite:
         corn_tassel(sp, SX + 1, 1, branches=((-4, 3), (4, 3), (-3, 5), (3, 5)), spike=6)
     for pts in LEAVES[stage]:
         ribbon_leaf(sp, LEAF, pts, wide=0.5 if stage > 1 else 0.7, width=1.8 if stage > 1 else 1.3)
+    # Kolben nach den Blättern zeichnen, damit sie nicht im Laub verschwinden
     if stage == 2:
-        corn_ear(sp, SX + 2, 21, H=4, lean=1)
+        ear(sp, SX + 2, 22, H=5, lean=1)
     if stage == 3:
-        corn_ear(sp, SX + 2, 21, H=6, lean=1)
+        ear(sp, SX + 2, 22, H=7, lean=1)
     if stage == 4:
-        corn_ear(sp, SX + 2, 21, H=7, lean=1)
+        ear(sp, SX + 2, 22, H=9, lean=1)
     if stage == 5:
-        corn_ear(sp, SX + 2, 22, H=10, lean=1)
-        corn_ear(sp, SX - 1, 18, H=9, lean=-1)
+        ear(sp, SX + 2, 23, H=11, lean=1)
+        ear(sp, SX - 1, 18, H=9, lean=-1)
     return sp

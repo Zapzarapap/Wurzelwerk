@@ -25,6 +25,7 @@ export const TREE_DIMS = {
   autumn: [[60, 88], [56, 82]],
   poplar: [[30, 98], [28, 90]],
   swing: [[74, 98]],
+  bush: [[30, 21]], rosebush: [[26, 20]], bigbush: [[46, 32], [40, 28]], // nur im Rahmen: niedrige Büsche
 };
 export const TRUNK_W = { oak: 12, fruit: 9, autumn: 11, poplar: 7, swing: 12 };
 export const treeDims = (kind, v) => { const l = TREE_DIMS[kind]; const [w, h] = l[v % l.length]; return { w, h }; };
@@ -248,6 +249,16 @@ function bush(v) {
   return sp.finish(ax, ay);
 }
 def('bush', (v) => bush(v % 4));
+// Großer Randbusch (nur Rahmen): drei Klumpen, hell, mit Blüten oder Beeren
+def('bigbush', (v) => {
+  const { w, h } = treeDims('bigbush', v), sp = new Sp(w, h), rnd = R('bigbush' + v), U = new Mask(w, h);
+  const pal = v % 2 ? P.laub : P.laubK, s = w / 46;
+  for (const [x, y, rx, ry] of [[13, 20, 9, 7.5], [32, 20, 9.5, 7.8], [22, 14, 11, 9], [17, 25, 11, 5], [30, 26, 10, 4.6]]) U.union(clump(sp, x * s, y * s, rx * s, ry * s, pal, rnd, { outline: pal[0], crescent: 2 }));
+  U.each((x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!U.has(x + dx, y + dy)) sp.put(x + dx, y + dy, pal[0]); });
+  const dots = [[10, 15], [18, 9], [26, 12], [33, 17], [15, 22], [28, 23]];
+  for (const [x, y] of dots) { if (v === 0) bloom(sp, Math.round(x * s), Math.round(y * s), P.rosa); else if (v === 1) fruit(sp, Math.round(x * s), Math.round(y * s), P.rot); }
+  return sp.finish(Math.round(w / 2), h - 1);
+});
 
 def('rosebush', (v) => {
   const [w, h, ax, ay] = SZ.rosebush, sp = new Sp(w, h), rnd = R('rb' + v);
@@ -770,7 +781,7 @@ def('gate', () => {
 // =================================================================================================
 //  Läufe (Länge in p.len): Zaun mit Rosen, Trockenmauer mit Moos, Hecke. Anker links unten.
 // =================================================================================================
-export const RUN_H = { fence: 22, wall: 15, hedge: 20 };
+export const RUN_H = { fence: 20, wall: 12, hedge: 14 };
 function fenceRun(len, v) {
   const h = RUN_H.fence, sp = new Sp(len + 4, h), rnd = R('fence' + len + ':' + v), by = h - 2;
   const posts = [];
@@ -794,7 +805,7 @@ function fenceRun(len, v) {
 function wallRun(len, v) {
   const h = RUN_H.wall, sp = new Sp(len + 4, h), rnd = R('wall' + len + ':' + v), by = h - 2;
   const all = new Mask(sp.w, sp.h);
-  const rows = [[by - 2, 3.6, 2.2], [by - 6, 3.4, 2.1], [by - 10, 3, 2]];
+  const rows = [[by - 2, 3.6, 2.2], [by - 6, 3.2, 2.1]];
   rows.forEach(([cy, rx, ry], r) => {
     for (let x = 1 + (r % 2) * 3 + rx; x < len - 1; x += rx * 2 + 0.6 + rnd() * 1.2) {
       const rx2 = rx * (0.8 + rnd() * 0.4), M = new Mask(sp.w, sp.h).ell(x, cy, rx2, ry);
@@ -805,23 +816,32 @@ function wallRun(len, v) {
   });
   // Moospolster oben + Flecken
   const moss = [];
-  for (let x = 2; x < len - 2; x += 5 + rnd() * 7) moss.push([x, by - 11 + rnd() * 1.5, 2.6 + rnd() * 2.4, 1.4 + rnd() * 0.6]);
-  for (let k = 0; k < len / 18; k++) moss.push([4 + rnd() * (len - 8), by - 6 + rnd() * 4, 1.6, 1.1]);
+  for (let x = 2; x < len - 2; x += 5 + rnd() * 7) moss.push([x, by - 7.5 + rnd() * 1.2, 2.6 + rnd() * 2.4, 1.4 + rnd() * 0.6]);
+  for (let k = 0; k < len / 18; k++) moss.push([4 + rnd() * (len - 8), by - 4 + rnd() * 3, 1.6, 1.1]);
   mossOn(sp, all, moss);
   for (let x = 2; x < len; x += 4 + Math.floor(rnd() * 4)) blade(sp, x, by + 1, 2 + Math.floor(rnd() * 3), rnd() < 0.5 ? -1 : 1);
   if (v % 2) for (let x = 8; x < len - 6; x += 18 + Math.floor(rnd() * 10)) bloom(sp, x, by - 1, [P.gelb, P.weiss, P.lila][x % 3]);
   return sp.finish(1, by);
 }
 function hedgeRun(len, v) {
+  // niedrige, helle Hecken in drei Spielarten: v0 geschnittene Buchsreihe, v1 Blühhecke, v2 Strauchreihe mit Lücken
   const h = RUN_H.hedge, sp = new Sp(len + 4, h), rnd = R('hedge' + len + ':' + v), by = h - 2;
-  const U = new Mask(sp.w, sp.h);
-  const body = new Mask(sp.w, sp.h).rect(1, 8, len, by - 8);
-  paint(sp, body, P.hecke, (x, y) => (y > by - 3 ? 1 : (x * 5 + y * 3) % 23 === 0 ? 3 : 2), { outline: false });
-  U.union(body);
-  for (let x = 3; x < len - 1; x += 6 + rnd() * 3) U.union(clump(sp, x, 7.5 + rnd() * 1.5, 5 + rnd() * 1.4, 4.2, P.hecke, rnd, { marks: true, outline: P.hecke[0], crescent: 2 }));
-  U.each((x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!U.has(x + dx, y + dy)) sp.put(x + dx, y + dy, P.hecke[0]); });
-  for (let x = 3; x < len - 2; x += 4 + Math.floor(rnd() * 4)) { const y = 10 + Math.floor(rnd() * 5); if (U.has(x, y)) { sp.put(x, y, P.hecke[1]); sp.put(x + 1, y + 1, P.hecke[1]); } }
-  if (v % 2) for (let x = 5; x < len - 4; x += 7 + Math.floor(rnd() * 6)) { const y = 6 + Math.floor(rnd() * 8); if (U.has(x, y)) bloom(sp, x, y, P.weiss); }
+  const U = new Mask(sp.w, sp.h), L = P.laub;
+  if (v % 3 === 2) {
+    for (let x = 5; x < len - 3; x += 11 + Math.floor(rnd() * 5)) {
+      const rx = 4.6 + rnd() * 1.8, cy = by - 4 - rnd() * 1.5;
+      U.union(clump(sp, x, cy, rx, 4.4, L, rnd, { marks: true, outline: L[0], crescent: 2 }));
+      if (rnd() < 0.6) bloom(sp, Math.round(x + rnd() * 3 - 1), Math.round(cy - 1), [P.gelb, P.weiss, P.rosa][Math.floor(rnd() * 3)]);
+    }
+  } else {
+    const hh = v % 3 === 1 ? 6 : 5;
+    const body = new Mask(sp.w, sp.h).rect(1, by - hh, len, hh);
+    paint(sp, body, L, (x, y) => (y > by - 2 ? 1 : 2), { outline: false });
+    U.union(body);
+    for (let x = 3; x < len - 1; x += 6 + rnd() * 3) U.union(clump(sp, x, by - hh + 0.5 + rnd(), 4.4 + rnd() * 1.2, 3.4, L, rnd, { marks: true, outline: L[0], crescent: 2 }));
+  }
+  U.each((x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!U.has(x + dx, y + dy)) sp.put(x + dx, y + dy, L[0]); });
+  if (v % 3 === 1) for (let x = 4; x < len - 3; x += 5 + Math.floor(rnd() * 4)) { const y = by - 7 + Math.floor(rnd() * 6); if (U.has(x, y)) bloom(sp, x, y, [P.rosa, P.weiss, P.lila][Math.floor(x / 9) % 3]); }
   for (let x = 2; x < len; x += 4 + Math.floor(rnd() * 4)) blade(sp, x, by + 1, 2 + Math.floor(rnd() * 2), rnd() < 0.5 ? -1 : 1);
   return sp.finish(1, by);
 }

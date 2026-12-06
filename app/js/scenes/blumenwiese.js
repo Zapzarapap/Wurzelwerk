@@ -143,8 +143,10 @@ export function borderOf(c, r) {
   const t = cellType(c, r), above = cellType(c, r - 1);
   let kind;
   if (above === 'hof') kind = 'fence';
-  else if (t === 'feld' || above === 'feld') kind = rr() < 0.6 ? 'wall' : 'hedge';
-  else { const roll = rr(); kind = roll < 0.32 ? 'hedge' : roll < 0.62 ? 'fence' : roll < 0.86 ? 'wall' : null; }
+  else if (t === 'feld' || above === 'feld') { const roll = rr(); kind = roll < 0.3 ? 'wall' : roll < 0.45 ? 'hedge' : null; }
+  else { const roll = rr(); kind = roll < 0.13 ? 'hedge' : roll < 0.3 ? 'fence' : roll < 0.45 ? 'wall' : null; }
+  // nie zwei gleiche Läufe direkt übereinander (Balkenwirkung); kürzere, abwechslungsreiche Abschnitte
+  if (kind && above !== 'hof' && borderOf(c, r - 1).runs.some((q) => q.kind === kind)) kind = null;
   if (!kind) return out;
   const X0 = c * CW, Y0 = r * CH;
   // freie Abschnitte: ohne Bach, mit einer Lücke (Tor)
@@ -154,7 +156,15 @@ export function borderOf(c, r) {
   for (let x = 0; x <= CW; x++) {
     const b = x === CW || blocked(x);
     if (!b && x0 === null) x0 = x;
-    if (b && x0 !== null) { if (x - x0 >= 14) out.runs.push({ kind, x0, len: x - x0, v: int(rr, 0, 2) }); x0 = null; }
+    if (b && x0 !== null) {
+      let len = x - x0, st = x0;
+      if (len >= 14) {
+        const cap = kind === 'hedge' ? 40 : 62;
+        if (len > cap) { const nl = int(rr, Math.round(cap * 0.6), cap); st += int(rr, 0, len - nl); len = nl; }
+        out.runs.push({ kind, x0: st, len, v: int(rr, 0, 2) });
+      }
+      x0 = null;
+    }
   }
   if (kind === 'fence' && !blocked(gx - 1) && !blocked(gx + gw)) out.gate = { x: gx + Math.round(gw / 2) };
   return out;
@@ -521,23 +531,31 @@ function decorate(s, out) {
 function frameTrees(C, R, vx0, vx1, vy0, vy1) {
   const out = [];
   const x0 = -PAD.left, x1 = C * CW + PAD.right;
-  const pickTree = (rnd) => {
+  // Mischung: viele niedrige Büsche, dazwischen einzelne Bäume (kleine Obstbäume häufiger als Eichen)
+  const pickPiece = (rnd, outer) => {
     const roll = rnd();
-    if (roll < 0.42) return ['oak', int(rnd, 0, 2)];
-    if (roll < 0.6) return ['fruit', int(rnd, 0, 3)];
-    if (roll < 0.76) return ['autumn', int(rnd, 0, 1)];
+    if (roll < 0.2) return ['bigbush', int(rnd, 0, 1)];
+    if (roll < 0.36) return ['bush', int(rnd, 0, 3)];
+    if (roll < 0.44) return ['rosebush', int(rnd, 0, 2)];
+    if (roll < 0.62) return ['fruit', int(rnd, 0, 3)];
+    if (roll < 0.74) return outer ? ['oak', int(rnd, 0, 2)] : ['poplar', int(rnd, 0, 1)];
+    if (roll < 0.86) return ['autumn', int(rnd, 0, 1)];
     return ['poplar', int(rnd, 0, 1)];
   };
   for (const side of [-1, 1]) {
-    for (let j = 0; j < 5; j++) {
-      const xc = side < 0 ? x0 - 4 - j * 32 : x1 + 4 + j * 32;
+    for (let j = 0; j < 3; j++) {
+      const xc = side < 0 ? x0 - 2 - j * 40 : x1 + 2 + j * 40;
       if (xc < vx0 - 50 || xc > vx1 + 50) continue;
-      const rnd = rng(`bw:frame:${side}:${j}:${side < 0 ? 0 : C}`);
-      for (let y = -30 + (j % 2) * 18; y < R * CH + PAD.bottom + 110; y += 36 + int(rnd, 0, 10)) {
-        const [kind, v] = pickTree(rnd);
-        const jx = int(rnd, -5, 5), base = y + int(rnd, -4, 4);
+      const rnd = rng(`bw:frame2:${side}:${j}:${side < 0 ? 0 : C}`);
+      for (let y = -20 + j * 26; y < R * CH + PAD.bottom + 110; y += 46 + int(rnd, 0, 26)) {
+        const [kind, v] = pickPiece(rnd, j > 0);
+        const jx = int(rnd, -6, 6), base = y + int(rnd, -6, 6), fl = rnd() < 0.5, gap = rnd();
+        // Lücken mit Blick auf Wiese und Hügel: innere Reihe oft leer, äußere Reihe seltener
+        if (gap < (j === 0 ? 0.3 : j === 1 ? 0.2 : 0.08)) continue;
+        // die innere Reihe nimmt nur Büsche und kleine Bäume (hoher Baum erst weiter außen)
+        if (j === 0 && (kind === 'oak' || kind === 'autumn' || kind === 'poplar') && rnd() < 0.6) continue;
         if (base < vy0 - 10 || base - 110 > vy1) continue;
-        out.push({ kind, v, x: xc + jx, y: base, flip: rnd() < 0.5 });
+        out.push({ kind, v, x: xc + jx, y: base, flip: fl });
       }
     }
   }

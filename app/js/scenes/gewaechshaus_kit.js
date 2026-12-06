@@ -18,9 +18,13 @@ const hx = (a) => a.map(hexToRgb);
 export const G = {
   frame: hx(['#2b3048', '#8a93a8', '#d4dad0', '#eef1e6', '#ffffff']), // cremeweiß gestrichene Sprossen
   glass: hx(['#2b3048', '#6fb2c2', '#a2dce4', '#cdf2f2', '#f4ffff']),
-  brick: hx(['#4a2230', '#8a3c38', '#b8583e', '#d47a52', '#eca476']),
-  plank: hx(['#4e2c30', '#9a6446', '#c08658', '#d6a070', '#ecc490']),
-  tile: hx(['#5a2a2c', '#a65a3e', '#c87850', '#dc9466', '#f0b888']),
+  brick: hx(['#3e2234', '#74384a', '#a0505a', '#be7070', '#dc9a92']), // Backstein, ins Rosé/Weinrote gekühlt
+  brickB: hx(['#3a2a3e', '#645064', '#8e6e78', '#aa8c92', '#cdb2b4']), // staubiger Mauve-Stein
+  brickC: hx(['#2e3448', '#56627c', '#7e8ea2', '#a2b2c0', '#cad6de']), // blaugrauer Klinker
+  walnut: hx(['#382a34', '#684a4a', '#8c6a58', '#b08e70', '#d6bc98']), // gedecktes Nussholz für Beete
+  panel: hx(['#2c4044', '#4a7a70', '#78a894', '#a2cbb0', '#d2eacc']), // salbeigrüne Wandpaneele
+  plank: hx(['#4a3844', '#8c7468', '#bca68a', '#d6c4a4', '#eee2c4']), // helle Eiche
+  tile: hx(['#444e50', '#86a096', '#b6cbb8', '#d4e2cc', '#eef4e0']), // Creme/Grün-Grau
   soil: hx(['#2a1a24', '#4a2e2c', '#6a4232', '#865a40', '#a67852']),
   zinc: hx(['#2e3448', '#62708a', '#8e9cb0', '#b8c4d2', '#e4ecf2']),
   mint: hx(['#1c3a3e', '#2f6a5e', '#3f8f72', '#62b48c', '#9ad8ac']),
