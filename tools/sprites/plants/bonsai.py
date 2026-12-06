@@ -8,6 +8,7 @@ REGION = "pflanzenhandlung"
 
 import math
 
+from parts_pflanzenhandlung import PSprite
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
 
 SOIL = 26  # Erdoberkante in der Schale
@@ -46,7 +47,7 @@ def limb(lay, pts, r0, r1, steps=60):
 
 def pad(sp, cx, cy, rx, ry, seed=0):
     """Wolkenförmiges Laubpolster: flach, oben gewellt, unten fast gerade."""
-    lay = sp.layer("leaf_deep")
+    lay = sp.layer("ph_bonsai_leaf")
     for y in range(int(cy - ry - 2), int(cy + ry) + 2):
         for x in range(int(cx - rx - 1), int(cx + rx) + 2):
             dx = (x + 0.5 - cx) / rx
@@ -56,7 +57,7 @@ def pad(sp, cx, cy, rx, ry, seed=0):
             if dx * dx + (dy * (1 - bump * 0.6)) ** 2 <= 1.0 and dy <= 0.85:
                 lay.px(x, y)
     # Lichttupfer an der Oberseite der Bögen
-    ov = sp.layer("leaf_deep", outline=False, shading=False)
+    ov = sp.layer("ph_bonsai_leaf", outline=False, shading=False)
     for (x, y) in list(lay.pixels):
         if (x, y - 1) not in lay.pixels and (x + seed) % 3 != 0:
             if (x, y + 1) in lay.pixels:
@@ -100,11 +101,11 @@ STAGES = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     dish(sp)
     plan = STAGES[stage]
     for (mx, my, mr) in plan["moss"]:
-        m = sp.layer("moss")
+        m = sp.layer("ph_moss")
         m.ellipse(mx, my, mr, 0.8)
     bark = sp.layer("ph_bark")
     pts, r0, r1 = plan["trunk"]

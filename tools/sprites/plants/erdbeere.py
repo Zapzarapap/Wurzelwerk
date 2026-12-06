@@ -3,16 +3,15 @@ langen Stielen, weiße Blüten; Stufe 5 rote Erdbeeren mit Nüsschen, die über 
 REGION = "gewaechshaus"
 
 from pixel import Sprite, BASE, LIGHT, SHADE
-from parts import stalk
-from parts_gewaechshaus import (greenhouse_ground, trifoliate, strawberry, small_bloom,
+from parts_gewaechshaus import (stem, greenhouse_ground, trifoliate, strawberry, small_bloom,
                                 BERRY_BIG, BERRY_MID, BERRY_SMALL, SOIL_Y)
 
 VARIANTS = {
     "weiss": None,                              # Blütenfarbe; die Früchte bleiben rot
-    "rosa": {"petal_white": "petal_pink"},
+    "rosa": {"gh_petal_white": "gh_petal_pink"},
 }
 
-LEAF = "leaf"
+LEAF = "gh_leaf"
 CX = 16  # Herz der Rosette
 
 # Blätter: (Stielende x,y, Richtung, Größe, Biegung des Stiels) – hinten nach vorn
@@ -41,12 +40,12 @@ BLOOMS = {
 # Früchte: (Stielansatz x,y, Ecke x,y, Schablone, Reife)  Reife: raw / half / ripe
 RAMP = {"raw": "gh_strawberry_raw", "half": "gh_strawberry_half", "ripe": "gh_strawberry"}
 BERRIES = {
-    2: [((14, 25), (8, 23), BERRY_SMALL, "half")],
-    3: [((14, 25), (7, 22), BERRY_MID, "half"), ((18, 25), (23, 23), BERRY_SMALL, "half")],
-    4: [((13, 25), (6, 22), BERRY_BIG, "half"), ((19, 25), (23, 22), BERRY_MID, "ripe"),
+    2: [((14, 25), (7, 22), BERRY_SMALL, "half")],
+    3: [((14, 25), (6, 21), BERRY_MID, "half"), ((18, 25), (23, 22), BERRY_SMALL, "half")],
+    4: [((13, 25), (4, 21), BERRY_BIG, "half"), ((19, 25), (22, 21), BERRY_MID, "ripe"),
         ((16, 25), (14, 24), BERRY_SMALL, "raw")],
-    5: [((13, 24), (6, 22), BERRY_BIG, "ripe"), ((19, 24), (23, 21), BERRY_BIG, "ripe"),
-        ((16, 25), (13, 23), BERRY_MID, "ripe"), ((18, 25), (19, 25), BERRY_SMALL, "half")],
+    5: [((13, 24), (3, 20), BERRY_BIG, "ripe"), ((19, 24), (23, 20), BERRY_BIG, "ripe"),
+        ((16, 25), (12, 22), BERRY_MID, "ripe"), ((18, 25), (18, 24), BERRY_SMALL, "half")],
 }
 
 
@@ -54,14 +53,14 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
     for (x, y, ang, size, bend) in LEAVES[stage]:
-        stalk(sp, CX, SOIL_Y - 1, x, y, bend=bend, ramp="stem")
+        stem(sp, [(CX, SOIL_Y - 1), ((CX + x) / 2 + bend, (SOIL_Y - 1 + y) / 2), (x, y)])
     for (x, y, ang, size, bend) in LEAVES[stage]:
         trifoliate(sp, LEAF, x, y, ang, size)
     for (st, (bx, by)) in BLOOMS.get(stage, []):
-        stalk(sp, st[0], st[1], bx, by + 1, bend=0.5, ramp="stem")
+        stem(sp, [(st[0], st[1]), ((st[0] + bx) / 2 + 0.5, (st[1] + by) / 2), (bx, by + 1)])
         small_bloom(sp, bx, by)
     for (st, (x, y), tpl, ripe) in BERRIES.get(stage, []):
         w = len(tpl[0])
-        stalk(sp, st[0], st[1], x + w // 2, y - 1, bend=-1 if x < st[0] else 1, ramp="stem")
+        stem(sp, [(st[0], st[1]), ((st[0] + x + w // 2) / 2 + (-1 if x < st[0] else 1), (st[1] + y) / 2), (x + w // 2, y - 1)])
         strawberry(sp, RAMP[ripe], x, y, tpl, seeds=ripe != "raw")
     return sp

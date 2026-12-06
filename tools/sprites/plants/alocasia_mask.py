@@ -2,7 +2,7 @@
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, LIGHT, BASE, SHADE
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem, rib, laterals, combine
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung)
@@ -28,7 +28,7 @@ STAGES = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     for (sx, bx, by, ang, L, W, bend) in STAGES[stage]:
         stem(sp, sx, SOIL_Y, bx, by, bend=0.0, thick=2 if L >= 11.5 else 1)

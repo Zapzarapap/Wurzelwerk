@@ -6,11 +6,10 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, LIGHT, HIGHLIGHT
-from parts import stalk
-from parts_gewaechshaus import (greenhouse_ground, lobed_leaf, trumpet_bloom, lying_squash,
+from parts_gewaechshaus import (stem, paint, greenhouse_ground, lobed_leaf, trumpet_bloom, lying_squash,
                                 TRUMPET_BIG, TRUMPET_SMALL, SOIL_Y)
 
-LEAF = "leaf"
+LEAF = "gh_zucchini_leaf"
 FRUIT = "gh_zucchini"
 UP = -math.pi / 2
 CX, CY = 16, 25  # Herz der Pflanze
@@ -22,7 +21,7 @@ def leaf(sp, x, y, R, tilt=0.0):
                        sinus=0.3, sharp=1.5)
     # silbrige Flecken entlang der Adern (typisch für Zucchiniblätter)
     if R >= 4.5:
-        sil = sp.layer("leaf_sage", outline=False, shading=False)
+        sil = sp.layer("gh_zucchini_leaf", outline=False, shading=False)
         for k in (-1, 1):
             th = UP + tilt + k * 2 * math.pi / 5
             for d in (R * 0.35, R * 0.55):
@@ -33,16 +32,14 @@ def leaf(sp, x, y, R, tilt=0.0):
 
 
 def petiole(sp, x, y, bend=0.0):
-    s = sp.layer("stem", outline=False, shading=False)
-    s.curve([(CX, CY), ((CX + x) / 2 + bend, (CY + y) / 2 + 1), (x, y)], tone=2)
-    s.curve([(CX + 1, CY), ((CX + x) / 2 + bend + 1, (CY + y) / 2 + 1), (x + 1, y)], tone=1)
+    stem(sp, [(CX, CY), ((CX + x) / 2 + bend, (CY + y) / 2 + 1), (x, y)], w=2)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
     if stage == 1:
-        stalk(sp, 16, 27, 16, 23, ramp="stem")
+        stem(sp, [(16, 27), (16, 23)])
         for (cx, cy) in ((12.5, 22.8), (19.5, 22.8)):
             l = sp.layer(LEAF)
             l.ellipse(cx, cy, 3.4, 1.0)

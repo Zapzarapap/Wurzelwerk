@@ -7,13 +7,17 @@ REGION = "blumenwiese"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import stamp
+from parts_blumenwiese import meadow_ground, thin, leaf_at, stamp
+
+
+def stalk(sp, x0, y0, x1, y1, bend=0.0, tone=BASE, ramp="bw_stem"):
+    thin(sp, [(x0, y0), ((x0 + x1) / 2 + bend, (y0 + y1) / 2), (x1, y1)], ramp=ramp, tone=tone)
+
 
 VARIANTS = {
-    "rosa": {"petal_red": "petal_pink"},
-    "lila": {"petal_red": "petal_purple"},
-    "weiss": {"petal_red": "bw_white"},
+    "rosa": {"bw_red": "bw_pink"},
+    "lila": {"bw_red": "bw_purple"},
+    "weiss": {"bw_red": "bw_white"},
     "rot": None,
 }
 
@@ -35,7 +39,7 @@ FLOWER = {
           "lbs",
           ".k."],
 }
-KX = {"k": ("petal_red", HIGHLIGHT)}
+KX = {"k": ("bw_red", HIGHLIGHT)}
 
 
 def stake_x(stick, y, top):
@@ -48,17 +52,17 @@ def stake_x(stick, y, top):
 def stakes(sp, sticks, top):
     """Rankhilfe: ein bis zwei schräge Holzstäbe (Wigwam), oben zusammengebunden."""
     for stick in sticks:
-        s = sp.layer("wood")
+        s = sp.layer("bw_wood")
         for y in range(top, BY + 1):
             x = math.floor(stake_x(stick, y, top) + 0.5)
             s.px(x, y)
             if y > top:
                 s.px(x + 1, y)
-        hl = sp.layer("wood", outline=False, shading=False)
+        hl = sp.layer("bw_wood", outline=False, shading=False)
         for y in range(top + 2, BY, 3):
             hl.px(math.floor(stake_x(stick, y, top) + 0.5), y, LIGHT)
     if len(sticks) > 1:  # Bindung oben
-        b = sp.layer("cream", outline=False, shading=False)
+        b = sp.layer("bw_white", outline=False, shading=False)
         x = math.floor(stake_x(sticks[0], top + 2, top) + 0.5)
         b.px(x, top + 2, BASE)
         b.px(x + 1, top + 2, SHADE)
@@ -74,7 +78,7 @@ def vine(sp, stick, y1, amp=2.0, phase=0.0, period=7.0):
 
 def vines(sp, top, front):
     """Hintere Windungen dunkel hinter dem Holz, vordere hell davor."""
-    lay = sp.layer("stem", outline=False, shading=False)
+    lay = sp.layer("bw_stem", outline=False, shading=False)
     for (stick, y1, amp, phase, period) in VINES:
         for i in range(int((BY - y1) * 3) + 1):
             y = BY - i / 3
@@ -90,13 +94,13 @@ def leaflets(sp, x, y, ang, s=1.0):
     a = math.radians(ang)
     ex, ey = x + math.cos(a) * 2 * s, y + math.sin(a) * 2 * s
     stalk(sp, x, y, ex, ey, tone=BASE)
-    for d in (-35, 35):
-        heart_leaf(sp.layer("leaf"), ex, ey, ang + d, 3.6 * s, 1.5 * s, notch=False, midrib=False)
+    for d in (-38, 38):
+        leaf_at(sp, "bw_leaf", ex, ey, ang + d, 4.2 * s, 1.7 * s, power=0.8, base_w=0.3, rib=False)
 
 
 def tendril(sp, x, y, side=1, n=1):
     """Feine, am Ende eingerollte Ranke."""
-    t = sp.layer("stem", outline=False, shading=False)
+    t = sp.layer("bw_stem", outline=False, shading=False)
     pts = [(0, 0), (1, -1), (2, -1), (3, -2), (3, -3), (2, -3)] if n else [(0, 0), (1, -1), (2, -2), (2, -3), (1, -3)]
     for (dx, dy) in pts:
         t.px(round(x) + dx * side, round(y) + dy, LIGHT)
@@ -109,7 +113,7 @@ def cluster(sp, x, y, side, sizes):
     for i, size in enumerate(sizes):
         fx = ex + side * (1.5 + i * 1.5)
         fy = ey - 1 + i * 4
-        stamp(sp, fx, fy, FLOWER[size], "petal_red", KX, flip=side < 0)
+        stamp(sp, fx, fy, FLOWER[size], "bw_red", KX, flip=side < 0)
 
 
 def frame(sp, sticks, top):

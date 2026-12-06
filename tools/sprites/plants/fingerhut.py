@@ -1,94 +1,67 @@
-"""Fingerhut – Blumenwiese. Breite weiche Blattrosette, darüber eine hohe
-Blütenkerze mit hängenden Glocken (gefleckter Schlund), oben grüne Knospen."""
+"""Fingerhut – Blumenwiese. Breite weiche Blattrosette, darüber eine hohe Blütenkerze mit
+hängenden Glocken (gefleckter Schlund), oben grüne Knospen."""
 REGION = "blumenwiese"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import stamp
+from parts_blumenwiese import meadow_ground, thin, stem2, leaf_at, stamp, bud as _bud
 
 VARIANTS = {
     "lila": None,
     "weiss": {"bw_foxglove": "bw_white"},
-    "rosa": {"bw_foxglove": "petal_pink"},
+    "rosa": {"bw_foxglove": "bw_pink"},
 }
 
 BY = 29
-X = {"x": ("bw_spot", BASE), "w": ("bw_white", LIGHT)}
-
+L_ = "bw_leaf"
+SP = {"d": ("bw_spot", BASE)}
 BELL = {
-    "L": [".lhb.",
-          "lhbbs",
+    "M": [".lbb.",
           "lhbbs",
           "lbbbs",
-          "hxwxs",
-          ".wxw."],
-    "M": [".lb.",
-          "lhbs",
+          "bbbbs",
+          "bddbs",
+          "s.s.s"],
+    "S": [".lb.",
           "lbbs",
-          "wxws"],
-    "S": ["lb",
-          "hs",
-          "bs"],
+          "lbbs",
+          "bdbs"],
 }
-GBUD = ["lb", "bs"]  # grüne Knospe
 
 
-def thick(sp, x0, y0, x1, y1, bend=0.0):
-    stalk(sp, x0 + 1, y0, x1 + 1, y1, bend=bend, tone=SHADE)
-    stalk(sp, x0, y0, x1, y1, bend=bend, tone=BASE)
+def bell(sp, x, y, size="M"):
+    stamp(sp, x, y, BELL[size], "bw_foxglove", SP)
 
 
-def rosette(sp, spec):
-    for (bx, ang, L, W) in spec:
-        heart_leaf(sp.layer("leaf"), bx, BY, ang, L, W, notch=False, midrib=L >= 6, vein=SHADE)
+def rosette(sp, n, L):
+    spec = [(-4, -158, 1.0), (4, -22, 1.0), (-2, -130, 1.1), (2, -50, 1.1), (0, -94, 0.9), (-6, -172, 0.7), (6, -8, 0.7)][:n]
+    for (dx, a, f) in spec:
+        leaf_at(sp, L_, 15.5 + dx, BY, a, L * f, 3.0, power=0.75, base_w=0.3, scallop=2.2, rib=True)
 
 
-def raceme(sp, x, y_top, y_bot, n_green, bells):
-    """Blütenkerze am Stiel x (oben y_top). bells: Liste (Größe, Seite, y) von oben nach unten."""
-    yb = y_top
-    for i in range(n_green):  # grüne Knospen an der Spitze
-        stamp(sp, x + (1 if i % 2 else 0), yb + 1, GBUD, "leaf")
-        yb += 2
-    for (size, side, y) in bells:
-        w = len(BELL[size][0])
-        dx = side * (w / 2 + 0.6) + (1 if side > 0 else 0)
-        stamp(sp, x + dx, y, BELL[size], "bw_foxglove", X, flip=side < 0)
-
-
-ROSETTE = {
-    1: [(13, -168, 5.5, 2.9), (18, -12, 5.5, 2.9)],
-    2: [(12, -170, 8, 3.1), (19, -10, 8, 3.1), (14, -132, 6, 2.6), (17, -50, 6, 2.6)],
-    3: [(12, -166, 8, 2.9), (19, -14, 8, 2.9), (14, -132, 6.5, 2.5), (18, -50, 6.5, 2.5)],
-    4: [(11, -168, 9, 3.1), (20, -12, 9, 3.1), (14, -138, 7, 2.6), (18, -44, 7, 2.6)],
-    5: [(11, -170, 8.8, 3.2), (21, -10, 9, 3.2), (13, -142, 7.5, 2.7), (19, -40, 7.5, 2.7), (16, -100, 5, 2.2)],
-}
+def spire(sp, top, bells, buds=(), n=3, L=6):
+    """Blütenkerze: Stängel von BY bis top, dann Blattrosette, davor die Glocken (wechselseitig)."""
+    stem2(sp, [(15, BY), (15, (BY + top) / 2), (15, top)])
+    rosette(sp, n, L)
+    for (x, y, s) in bells:
+        bell(sp, x, y, s)
+    for (x, y) in buds:
+        _bud(sp, x, y, "bw_leaf", calyx="bw_leaf")
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp, w=8 if stage >= 4 else 7)
     if stage == 1:
-        thick(sp, 15, BY - 2, 15, 22)
+        thin(sp, [(16, BY), (16, 26), (16, 24)])
+        rosette(sp, 3, 5.5)
+        _bud(sp, 16, 22, "bw_foxglove")
     elif stage == 2:
-        thick(sp, 15, BY - 2, 15, 16)
+        spire(sp, 17, [(11, 22, "S"), (19, 24, "S")], buds=[(15, 16)], n=4, L=7.5)
     elif stage == 3:
-        thick(sp, 15, BY - 2, 15, 11)
+        spire(sp, 12, [(11, 18, "M"), (19, 21, "M"), (11, 24, "M"), (19, 15, "S")], buds=[(15, 9)], n=5, L=8)
     elif stage == 4:
-        thick(sp, 15, BY - 2, 15, 5, bend=0.5)
-    elif stage == 5:
-        thick(sp, 21, BY - 2, 22, 11, bend=0.5)
-        thick(sp, 14, BY - 2, 13, 2, bend=-0.5)
-    rosette(sp, ROSETTE[stage])
-    if stage == 1:
-        raceme(sp, 15, 21, 24, 1, [("S", 1, 24)])
-    elif stage == 2:
-        raceme(sp, 15, 15, 24, 2, [("S", 1, 19), ("S", -1, 21), ("M", 1, 22)])
-    elif stage == 3:
-        raceme(sp, 15, 10, 24, 3, [("S", 1, 15), ("S", -1, 16), ("M", 1, 19), ("M", -1, 21)])
-    elif stage == 4:
-        raceme(sp, 15, 4, 24, 3, [("S", 1, 11), ("S", -1, 12), ("M", 1, 15), ("M", -1, 17), ("M", 1, 20), ("L", -1, 22)])
-    elif stage == 5:
-        raceme(sp, 22, 10, 24, 2, [("S", 1, 15), ("M", -1, 17), ("M", 1, 20)])
-        raceme(sp, 13, 1, 24, 3, [("S", 1, 7), ("S", -1, 8), ("M", 1, 11), ("M", -1, 13), ("L", 1, 16),
-                                   ("L", -1, 19), ("L", 1, 22)])
+        spire(sp, 8, [(11, 14, "M"), (19, 17, "M"), (11, 20, "M"), (19, 23, "M"), (18, 11, "S")], buds=[(15, 5)], n=6, L=8.5)
+    else:
+        spire(sp, 4, [(11, 11, "M"), (19, 14, "M"), (11, 17, "M"), (19, 20, "M"), (11, 23, "M"), (19, 26, "M"), (18, 8, "S")],
+              buds=[(15, 3)], n=7, L=9)
     return sp

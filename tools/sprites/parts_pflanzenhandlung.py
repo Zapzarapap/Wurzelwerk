@@ -2,8 +2,78 @@
 import math
 from types import SimpleNamespace
 
+from PIL import Image
+
 from pixel import Sprite, Layer, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE, HOLE
 from parts import SOIL_Y
+
+
+# --- Sprite mit weichem Bodenschatten --------------------------------------------
+
+class PSprite(Sprite):
+    """Sprite der Pflanzenhandlung: wie Sprite, aber mit weichem lavendelfarbenem
+    Schatten (#5b5470, ~35 % Alpha) rechts unten neben dem Fuß (nur Reihe 30/31, die
+    Fuß-Geometrie bleibt: unterster Outline-Pixel bei y=31)."""
+    shadow_cx = 18.6
+    shadow_rx = 8.0
+
+    def render(self, variant=None):
+        img, glow = super().render(variant)
+        for y in (30, 31):
+            for x in range(self.w):
+                dx = (x + 0.5 - self.shadow_cx) / self.shadow_rx
+                dy = (y + 0.5 - 31.0) / 1.6
+                if dx * dx + dy * dy > 1.0:
+                    continue
+                if y == 30 and x + 0.5 < self.shadow_cx + 4:
+                    continue
+                if img.getpixel((x, y))[3] == 0:
+                    img.putpixel((x, y), (91, 84, 112, 92))
+        return img, glow
+
+
+# --- Topf --------------------------------------------------------------------------
+
+def pot(sp, ramp="ph_terra", soil=True):
+    """Runder Tontopf: Wulstrand (hell oben links), Schattenband unter dem Rand, Körper in
+    drei Tönen (Licht links, Basis, Schatten rechts), runde Unterkante.
+    Erde-Oberkante y=24, Fuß endet bei y=31 (Outline)."""
+    t = sp.layer(ramp, shading=False)
+    # Rand (Wulst): zwei Reihen, Licht oben links
+    for x in range(9, 23):
+        t.px(x, 24, HIGHLIGHT if x in (10, 11) else (LIGHT if x < 14 else (BASE if x < 20 else SHADE)))
+        t.px(x, 25, LIGHT if x < 13 else (BASE if x < 19 else SHADE))
+    # Körper
+    rows = {26: (10, 21), 27: (10, 21), 28: (11, 20), 29: (11, 20), 30: (12, 19)}
+    for y, (x0, x1) in rows.items():
+        for x in range(x0, x1 + 1):
+            if y == 26:
+                tone = SHADE if x > x0 else BASE      # Schatten unter dem Rand
+            elif x <= x0 + 1:
+                tone = LIGHT
+            elif x >= x1 - 1:
+                tone = SHADE
+            else:
+                tone = BASE
+            if y == 30 and tone == BASE and x > 15:
+                tone = SHADE
+            t.px(x, y, tone)
+    t.px(11, 28, HIGHLIGHT)
+    if soil:
+        s = sp.layer("ph_soil", outline=False, shading=False)
+        s.rect(10, 24, 21, 24, tone=BASE)
+        s.px(10, 24, SHADE)
+        s.px(13, 24, LIGHT)
+        s.px(17, 24, LIGHT)
+    return t
+
+
+def soil_strip(sp):
+    """Erde noch einmal vor die Blattfüße (Bogenhanf, Gummibaum)."""
+    s = sp.layer("ph_soil", outline=False, shading=False)
+    s.rect(10, 24, 21, 24, tone=BASE)
+    s.px(10, 24, SHADE)
+    return s
 
 
 def _norm(f, n=200):
@@ -41,7 +111,7 @@ def _spine(bx, by, a0, db, L, tmin, ds=0.25):
 
 
 def leaf(sp: Sprite, ramp, bx, by, ang, L, W, shape="heart", bend=0.0, wave=0.0, wfreq=1.9,
-         splits=(), lit=LIGHT, dark=BASE, overlays=(), midrib=None):
+         splits=(), lit=LIGHT, dark=BASE, overlays=(), midrib=None, tip=True):
     """Blatt mit gebogener Achse.
 
     ang: Richtung der Spitze in Grad (0 rechts, -90 oben); bend: Winkeländerung
@@ -86,10 +156,14 @@ def leaf(sp: Sprite, ramp, bx, by, ang, L, W, shape="heart", bend=0.0, wave=0.0,
                 elif edge > 0.3 and abs(du) < 0.62:
                     tone = OUTLINE
             lay.px(x, y, tone)
-            cells[(x, y)] = SimpleNamespace(x=x, y=y, t=t, u=u, v=v, vn=edge, w=w, L=L, W=W, edge=False)
+            cells[(x, y)] = SimpleNamespace(x=x, y=y, t=t, u=u, v=v, vn=edge, w=w, L=L, W=W, edge=False,
+                                            lit=v * lit_sign > 0)
     for (x, y), c in cells.items():
         c.edge = any((x + dx, y + dy) not in cells for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
     skip = {p for p, tn in lay.pixels.items() if tn in (HOLE, OUTLINE)}
+    if tip and L >= 5:
+        # helle Spitze: Lichtseite ab 70 % der Länge, am Rand heller (HIGHLIGHT)
+        overlays = [(ramp, lambda c: HIGHLIGHT if c.t > 0.74 and c.lit and not (c.t > 0.97) else None)] + list(overlays)
     if midrib is not None and L >= 7:
         overlays = [(ramp, lambda c, m=midrib: m if abs(c.v) <= 0.5 and 0.02 < c.t < 0.88 else None)] + list(overlays)
     for oramp, fn in overlays:

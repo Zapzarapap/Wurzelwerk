@@ -2,89 +2,88 @@
 große dunkle Mitte, lange blattlose Stiele über einer niedrigen Blattrosette."""
 REGION = "blumenwiese"
 
-import math
-
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import ray_flower, eye
+from parts_blumenwiese import meadow_ground, thin, leaf_at, petals, bloom
 
 VARIANTS = {
     "rot": None,
-    "orange": {"bw_gerbera": "petal_orange"},
-    "gelb": {"bw_gerbera": "petal_yellow"},
-    "rosa": {"bw_gerbera": "bw_magenta"},
-    "weiss": {"bw_gerbera": "bw_white"},
+    "orange": {"bw_red": "bw_orange"},
+    "gelb": {"bw_red": "bw_yellow"},
+    "rosa": {"bw_red": "bw_pink"},
+    "weiss": {"bw_red": "bw_white"},
 }
 
 BY = 29
-
-ROSETTE = {
-    1: [(14, -165, 5.5, 2.3), (17, -15, 5.5, 2.3), (16, -100, 4, 1.8)],
-    2: [(13, -162, 6, 2.2), (18, -22, 6, 2.2), (15, -122, 4.5, 2), (17, -68, 5, 2)],
-    3: [(12, -166, 7, 2.4), (19, -14, 7, 2.4), (14, -132, 5.5, 2.2), (18, -52, 6, 2.2)],
-    4: [(11, -168, 7.5, 2.6), (20, -12, 7.5, 2.6), (14, -136, 6, 2.3), (18, -48, 6.5, 2.3)],
-    5: [(10, -170, 8, 2.7), (21, -10, 8, 2.7), (13, -142, 6.5, 2.4), (19, -40, 6.5, 2.4), (16, -100, 4, 2)],
-}
+L_ = "bw_leaf"
 
 
-def rosette(sp, spec, lobed=True):
-    for (bx, ang, L, W) in spec:
-        heart_leaf(sp.layer("leaf"), bx, BY, ang, L, W, notch=False, midrib=lobed,
-                   splits=(0.55,) if (lobed and L >= 5.5) else (), vein=SHADE)
+def rosette(sp, n, L):
+    spec = [(-3, -158, 1.0), (3, -22, 1.0), (-2, -128, 1.05), (2, -52, 1.05), (0, -92, 0.8), (-5, -170, 0.7), (5, -10, 0.7)][:n]
+    for (dx, a, f) in spec:
+        leaf_at(sp, L_, 15.5 + dx, BY, a, L * f, 2.0, power=0.85, base_w=0.3, scallop=2.2, rib=L > 8)
 
 
-def bud(sp, x, y, s=1.0, opening=False):
-    """Knospe: grüner Hüllkelch, oben schauen die Blütenblätter heraus."""
-    if opening:
-        ray_flower(sp, "bw_gerbera", x + 0.5, y - 0.6, 3.4 * s, 1.0, 7, ysc=0.55, notch=0.25)
-    c = sp.layer("leaf")
-    c.ellipse(x, y + 0.6, 1.8 * s, 1.5 * s)
-    if not opening:
-        t = sp.layer("bw_gerbera")
-        t.ellipse(x, y - 1.0 * s, 1.2 * s, 1.0 * s)
-    hl = sp.layer("leaf", outline=False, shading=False)
-    hl.px(int(math.floor(x - 0.8 * s)), int(math.floor(y + 0.3)), HIGHLIGHT)
+def head(sp, x, y, R):
+    bloom(sp, "bw_red", x, y, R, 10, rot=0.1, depth=0.3, valley=R >= 5, rim=False)
+    rr = 1.6 if R < 5 else 2.1
+    ring = sp.layer("bw_gold", outline=False, shading=False)
+    ctr = sp.layer("bw_dark", outline=False, shading=False)
+    for py in range(int(y - rr - 3), int(y + rr + 3)):
+        for px in range(int(x - rr - 3), int(x + rr + 3)):
+            d = ((px + 0.5 - x) ** 2 + (py + 0.5 - y) ** 2) ** 0.5
+            if d <= rr + 0.9:
+                ring.px(px, py, LIGHT if (px + 0.5 - x) + (py + 0.5 - y) < 0 else BASE)
+            if d <= rr:
+                ctr.px(px, py, BASE if (px + 0.5 - x) + (py + 0.5 - y) < 0 else SHADE)
 
 
-def gerbera(sp, x, y, R):
-    ray_flower(sp, "bw_gerbera", x, y, R, R * 0.4, 12 if R >= 6 else 10, ysc=0.88, rot=0.1, notch=0.2, groove=0.14)
-    eye(sp, x, y, R * 0.4, ysc=0.88, ring="petal_yellow")
+def bud(sp, x, y):
+    b = sp.layer(L_, shading=False)
+    for (dx, dy, t) in ((0, -1, LIGHT), (-1, 0, LIGHT), (0, 0, BASE), (1, 0, SHADE), (-1, 1, BASE), (0, 1, SHADE), (1, 1, SHADE)):
+        b.px(int(x) + dx, int(y) + dy, t)
+    r = sp.layer("bw_red", outline=False, shading=False)
+    r.px(int(x), int(y) - 2, LIGHT)
+    r.px(int(x) - 1, int(y) - 1, BASE)
+    r.px(int(x) + 1, int(y) - 1, BASE)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
-        stalk(sp, 16, BY, 17, 24, bend=0.5)
+        thin(sp, [(16, BY), (16, 26), (16, 24)])
+        rosette(sp, 3, 6)
+        bud(sp, 16, 22)
     elif stage == 2:
-        stalk(sp, 16, BY, 17, 19, bend=0.5)
-        stalk(sp, 14, BY, 11, 24, bend=-0.4)
+        thin(sp, [(15, BY), (15, 22), (16, 18)])
+        thin(sp, [(17, BY), (20, 26), (21, 23)])
+        rosette(sp, 4, 7)
+        bud(sp, 21, 22)
+        head(sp, 16, 14, 4.6)
     elif stage == 3:
-        stalk(sp, 15, BY, 14, 15, bend=-1)
-        stalk(sp, 17, BY, 22, 22, bend=0.8)
+        thin(sp, [(15, BY), (13, 20), (13, 14)])
+        thin(sp, [(16, BY), (21, 24), (22, 19)])
+        rosette(sp, 5, 8)
+        head(sp, 13, 10, 5.2)
+        head(sp, 22, 16, 4.6)
     elif stage == 4:
-        stalk(sp, 14, BY, 13, 13, bend=-0.4)
-        stalk(sp, 17, BY, 23, 21, bend=1.2)
-        stalk(sp, 16, BY, 18, 24, bend=0.3)
-    elif stage == 5:
-        stalk(sp, 15, BY, 10, 13, bend=-1.5)
-        stalk(sp, 17, BY, 23, 17, bend=1.2)
-        stalk(sp, 16, BY, 17, 21, bend=0.3)
-    rosette(sp, ROSETTE[stage], lobed=stage >= 1)
-    if stage == 1:
-        bud(sp, 17, 23, 0.8)
-    elif stage == 2:
-        bud(sp, 11, 23, 0.7)
-        gerbera(sp, 17.5, 15.5, 4.2)
-    elif stage == 3:
-        bud(sp, 22, 21, 0.8)
-        gerbera(sp, 14.5, 11.5, 5.9)
-    elif stage == 4:
-        bud(sp, 18, 23, 0.7)
-        gerbera(sp, 23.5, 17.5, 4.6)
-        gerbera(sp, 13.5, 9.5, 6.6)
-    elif stage == 5:
-        bud(sp, 17, 20, 0.85)
-        gerbera(sp, 23.5, 13.5, 5.6)
-        gerbera(sp, 10.5, 8.5, 7.0)
+        thin(sp, [(15, BY), (12, 18), (12, 11)])
+        thin(sp, [(16, BY), (22, 22), (23, 16)])
+        thin(sp, [(15, BY), (9, 25), (8, 22)])
+        thin(sp, [(17, BY), (24, 28), (26, 26)])
+        rosette(sp, 6, 8)
+        bud(sp, 26, 25)
+        head(sp, 8, 19, 4.3)
+        head(sp, 23, 12, 4.9)
+        head(sp, 12, 7, 5.6)
+    else:
+        thin(sp, [(15, BY), (11, 16), (11, 9)])
+        thin(sp, [(16, BY), (22, 19), (23, 12)])
+        thin(sp, [(15, BY), (8, 24), (7, 19)])
+        thin(sp, [(16, BY), (25, 25), (26, 22)])
+        rosette(sp, 7, 8.5)
+        bud(sp, 26, 21)
+        head(sp, 25, 8, 4.8)
+        head(sp, 7, 15, 4.6)
+        head(sp, 15, 6, 5.8)
     return sp

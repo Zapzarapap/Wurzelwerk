@@ -1,140 +1,105 @@
-"""Rose – Blumenwiese. Strauch mit gefiederten Blättern, Knospen und spiralig gerollten Blüten."""
+"""Rose – Blumenwiese. Strauch mit glänzend gefiederten Blättern, spitzen Knospen und
+spiralig gerollten Blüten."""
 REGION = "blumenwiese"
 
-import math
-
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import stamp
+from parts_blumenwiese import meadow_ground, thin, leaf_at, rose_head, petal_blob
 
 VARIANTS = {
     "rot": None,
-    "rosa": {"petal_red": "petal_pink"},
-    "weiss": {"petal_red": "bw_white"},
-    "gelb": {"petal_red": "petal_yellow"},
-    "orange": {"petal_red": "petal_orange"},
+    "rosa": {"bw_red": "bw_pink"},
+    "weiss": {"bw_red": "bw_white"},
+    "gelb": {"bw_red": "bw_yellow"},
+    "orange": {"bw_red": "bw_orange"},
 }
 
 BY = 29
+LF = "bw_leaf"
 
 
-# Rosenblüten als Kelch von schräg vorn: wellige Oberkante, eingerollte Mitte
-# (Spirale), helle Blütenblatt-Ränder, unten schmaler zulaufend.
-BLOOM = {
-    "S": [".lhl.",
-          "lbosb",
-          "lslbs",
-          ".lbs.",
-          "..s.."],
-    "M": [".lh.hl.",
-          "lhboobl",
-          "lbslsbs",
-          "lslssbs",
-          ".lbbbs.",
-          "..sss.."],
-    "L": ["..lh.hhl.",
-          ".lhbllbbl",
-          "lhsoossbs",
-          "lbslhlosb",
-          "lbsosbsbs",
-          ".lllbsbs.",
-          "..sbbbs..",
-          "...sss..."],
-    "XL": ["..lh..hl...",
-           ".lhbllhbbl.",
-           "lhbsooosbbl",
-           "lbsolhlosbs",
-           "lbsoslsosbs",
-           ".lbsoosbbs.",
-           ".llbsslbsb.",
-           "..llbbbss..",
-           "...ssss...."],
-}
-BUD = ["..l..",
-       ".lhb.",
-       ".lbs.",
-       ".lbs.",
-       "..s.."]
-SEPALS = ["l.b.b",
-          ".lbs."]
-
-
-def leaflet(sp, x, y, ang, L, ramp="bw_roseleaf"):
-    heart_leaf(sp.layer(ramp), x, y, ang, L, L * 0.45, notch=False, midrib=L >= 4, vein=SHADE)
-
-
-def leaf_group(sp, x, y, ang, s=1.0, ramp="bw_roseleaf"):
-    """Gefiedertes Rosenblatt: Stiel mit Endblättchen und zwei Seitenblättchen."""
+def leaflets(sp, x, y, ang, s=1.0, ramp=LF):
+    """Gefiedertes Blatt: drei Fiederblättchen am Stielende (x,y) in Richtung ang."""
+    import math
     a = math.radians(ang)
-    ex, ey = x + math.cos(a) * 4.5 * s, y + math.sin(a) * 4.5 * s
-    stalk(sp, x, y, ex, ey, ramp=ramp)
-    mx, my = x + math.cos(a) * 2.2 * s, y + math.sin(a) * 2.2 * s
-    leaflet(sp, mx, my, ang - 65, 3.2 * s, ramp)
-    leaflet(sp, mx, my, ang + 65, 3.2 * s, ramp)
-    leaflet(sp, ex - math.cos(a), ey - math.sin(a), ang, 4.2 * s, ramp)
+    for off, f in ((-52, 0.85), (52, 0.85), (0, 1.0)):
+        leaf_at(sp, ramp, x, y, ang + off, 4.6 * s * f, 1.7 * s, power=0.85, base_w=0.35, rib=False)
 
 
-def bud(sp, x, y, s=1.0):
-    stamp(sp, x + 0.5, y, BUD, "petal_red")
-    stamp(sp, x + 0.5, y + 2.5, SEPALS, "bw_roseleaf")
+def cane(sp, pts, ramp=LF):
+    thin(sp, pts, ramp=ramp, tone=SHADE)
 
 
-def bloom(sp, x, y, r):
-    size = "S" if r < 3 else ("M" if r < 4 else ("L" if r < 5 else "XL"))
-    h = len(BLOOM[size])
-    stamp(sp, x + 0.5, y + h / 2 + 0.5, ["lbbs"], "bw_roseleaf")  # Kelchblätter
-    stamp(sp, x + 0.5, y + 0.5, BLOOM[size], "petal_red")
+def bud(sp, x, y, h=3.4):
+    c = sp.layer(LF, shading=False)
+    for (dx, dy, t) in ((-1, 2, LIGHT), (0, 2, BASE), (1, 2, SHADE), (-1, 1, BASE), (1, 1, SHADE), (0, 3, SHADE)):
+        c.px(int(x) + dx, int(y) + dy, t)
+    petal_blob(sp, "bw_red", x, y, 1.9, h, tip=0.7)
+
+
+def rose(sp, x, y, r):
+    rose_head(sp, "bw_red", x, y, r)
+    c = sp.layer(LF, shading=False)
+    for (dx, dy, t) in ((-2, 1, BASE), (2, 1, SHADE), (-1, 2, LIGHT), (0, 2, BASE), (1, 2, SHADE)):
+        c.px(int(x) + dx, int(y + r) + dy - 1, t)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
-        # roter Trieb mit kleinen gefiederten Blättern und erster Knospe
-        stalk(sp, 15, BY, 15, 23, bend=0.4, ramp="bw_roseshoot")
-        leaf_group(sp, 15, 26, -155, 0.65)
-        leaf_group(sp, 15, 25, -25, 0.65)
-        bud(sp, 15, 20, 0.8)
+        cane(sp, [(16, BY), (16, 26), (16, 23)])
+        leaflets(sp, 16, 26, -150, 0.8, "bw_spring")
+        leaflets(sp, 16, 25, -30, 0.8, "bw_spring")
+        bud(sp, 16, 20, 3.0)
     elif stage == 2:
-        stalk(sp, 15, BY, 15, 18, bend=0.5)
-        leaf_group(sp, 15, 26, -150, 0.85)
-        leaf_group(sp, 15, 24, -30, 0.85)
-        leaf_group(sp, 14, 21, -140, 0.7)
-        bloom(sp, 15, 13.5, 3.4)
+        cane(sp, [(15, BY), (15, 22), (16, 18)])
+        cane(sp, [(17, BY), (21, 26), (22, 23)])
+        leaflets(sp, 15, 27, -150, 1.0)
+        leaflets(sp, 16, 25, -30, 1.0)
+        leaflets(sp, 15, 22, -135, 0.9, "bw_spring")
+        bud(sp, 22, 21, 3.0)
+        rose(sp, 16, 15, 3.4)
     elif stage == 3:
-        stalk(sp, 15, BY, 14, 13, bend=-1)
-        stalk(sp, 16, BY, 21, 21, bend=1)
-        leaf_group(sp, 15, 26, -160, 1.0)
-        leaf_group(sp, 15, 23, -25, 1.0)
-        leaf_group(sp, 14, 19, -150, 0.9)
-        leaf_group(sp, 19, 24, -150, 0.7)
-        bud(sp, 21, 19, 0.9)
-        bloom(sp, 14, 9, 4.4)
+        cane(sp, [(14, BY), (13, 20), (13, 14)])
+        cane(sp, [(17, BY), (20, 23), (20, 18)])
+        cane(sp, [(18, BY), (24, 27), (25, 24)])
+        leaflets(sp, 14, 27, -158, 1.1)
+        leaflets(sp, 17, 26, -22, 1.1)
+        leaflets(sp, 13, 21, -140, 1.0)
+        leaflets(sp, 20, 22, -35, 1.0)
+        bud(sp, 25, 23, 3.0)
+        rose(sp, 13, 10.5, 4.0)
+        rose(sp, 20, 16, 3.5)
     elif stage == 4:
-        stalk(sp, 15, BY, 13, 12, bend=-2)
-        stalk(sp, 16, BY, 22, 19, bend=1.5)
-        stalk(sp, 15, 26, 8, 23, bend=-1)
-        leaf_group(sp, 15, 26, -165, 1.1)
-        leaf_group(sp, 15, 22, -20, 1.1)
-        leaf_group(sp, 14, 18, -150, 1.0)
-        leaf_group(sp, 19, 23, -150, 0.8)
-        bud(sp, 8, 21, 0.9)
-        bloom(sp, 22.5, 15.5, 3.6)
-        bloom(sp, 13, 8, 4.6)
+        cane(sp, [(13, BY), (11, 20), (11, 13)])
+        cane(sp, [(16, BY), (17, 20), (17, 9)])
+        cane(sp, [(18, BY), (23, 24), (24, 19)])
+        cane(sp, [(15, BY), (9, 26), (7, 23)])
+        leaflets(sp, 13, 27, -160, 1.15)
+        leaflets(sp, 18, 27, -20, 1.15)
+        leaflets(sp, 11, 21, -145, 1.0)
+        leaflets(sp, 17, 22, -38, 1.0)
+        leaflets(sp, 15, 21, -118, 0.9, "bw_spring")
+        bud(sp, 7, 22, 3.0)
+        rose(sp, 11, 10, 4.0)
+        rose(sp, 24, 15.5, 3.6)
+        rose(sp, 17, 7, 4.2)
     else:
-        stalk(sp, 15, BY, 12, 14, bend=-2)
-        stalk(sp, 16, BY, 23, 20, bend=2)
-        stalk(sp, 15, 27, 8, 23, bend=-1)
-        stalk(sp, 16, 25, 20, 13, bend=1.5)
-        leaf_group(sp, 15, 27, -168, 1.2)
-        leaf_group(sp, 16, 26, -15, 1.2)
-        leaf_group(sp, 14, 20, -150, 1.1)
-        leaf_group(sp, 17, 19, -35, 1.1)
-        leaf_group(sp, 12, 25, 160, 0.8)
-        leaf_group(sp, 16, 24, -92, 1.25)
-        leaflet(sp, 17, 28, -60, 3.6)
-        bud(sp, 20, 10, 0.95)
-        bloom(sp, 24, 17, 3.6)
-        bloom(sp, 8, 20, 3.6)
-        bloom(sp, 12, 9, 5.4)
+        cane(sp, [(13, BY), (9, 20), (8, 12)])
+        cane(sp, [(16, BY), (17, 18), (17, 8)])
+        cane(sp, [(18, BY), (24, 22), (25, 15)])
+        cane(sp, [(15, BY), (8, 26), (5, 22)])
+        cane(sp, [(19, BY), (27, 28), (29, 25)])
+        leaflets(sp, 13, 27, -162, 1.2)
+        leaflets(sp, 19, 27, -18, 1.2)
+        leaflets(sp, 9, 21, -145, 1.0)
+        leaflets(sp, 24, 21, -35, 1.0)
+        leaflets(sp, 16, 21, -105, 1.0)
+        leaflets(sp, 17, 15, -60, 0.8, "bw_spring")
+        bud(sp, 5, 21, 3.0)
+        bud(sp, 29, 24, 3.0)
+        rose(sp, 8, 10, 4.2)
+        rose(sp, 25, 12.5, 3.8)
+        rose(sp, 17, 5.5, 4.6)
+        rose(sp, 12.5, 17, 3.6)
     return sp

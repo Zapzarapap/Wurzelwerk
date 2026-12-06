@@ -2,8 +2,7 @@
 REGION = "gewaechshaus"
 
 from pixel import Sprite
-from parts import heart_leaf, stalk
-from parts_gewaechshaus import greenhouse_ground, chili_pod
+from parts_gewaechshaus import clump, greenhouse_ground, chili_pod, stem, blade, small_bloom
 
 VARIANTS = {
     "rot": None,
@@ -12,7 +11,7 @@ VARIANTS = {
     "orange": {"gh_chili_red": "gh_chili_orange"},
 }
 
-LEAF = "leaf_deep"
+LEAF = "gh_leaf_deep"
 
 # Stiele (x0, y0, x1, y1)
 STEMS = {
@@ -48,31 +47,34 @@ LEAVES = {
 # Schoten: (Stiel-Start x,y, Oberkante x, y, Länge, Biegung, Breite, farbig?)
 # Variantenfarbe ab Stufe 2; dazwischen noch grüne, junge Schoten.
 PODS = {
-    2: [((11, 18), 9, 19, 5, -0.5, 3, True)],
-    3: [((11, 15), 10, 16, 6, -0.5, 3, True), ((21, 14), 21, 15, 5, 0.5, 2, False)],
-    4: [((10, 14), 10, 15, 8, -0.5, 3, True), ((21, 13), 21, 14, 8, 0.5, 3, True),
-        ((16, 18), 16, 19, 5, 0.5, 2, False)],
-    5: [((8, 12), 7, 13, 9, -1, 3, True), ((12, 16), 12, 17, 8, 0, 3, True),
-        ((20, 13), 20, 14, 8, 0.5, 3, True), ((23, 11), 25, 12, 9, 1, 3, True)],
+    2: [((11, 18), 9, 19, 6, -0.5, 3, True)],
+    3: [((11, 15), 10, 16, 8, -0.5, 4, True), ((21, 14), 21, 15, 6, 0.5, 3, False)],
+    4: [((10, 14), 9, 15, 10, -1, 4, True), ((21, 13), 22, 14, 10, 1, 4, True),
+        ((16, 18), 16, 19, 6, 0.5, 3, False)],
+    5: [((8, 12), 6, 13, 11, -1, 4, True), ((12, 16), 12, 17, 9, 0, 4, True),
+        ((20, 13), 20, 14, 10, 0.5, 4, True), ((23, 11), 26, 12, 11, 1, 4, True)],
 }
+
+
+CLUMP = {3: (16, 5, 4), 4: (13, 6, 5), 5: (12, 8, 6)}  # Blattmasse hinter den Blättern
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
+    if stage >= 3:
+        cy, rx, ry = CLUMP[stage]
+        clump(sp, LEAF, 16, cy, rx, ry, bumps=6 if stage < 5 else 8, seed=stage)
     for (x0, y0, x1, y1) in STEMS[stage]:
-        stalk(sp, x0, y0, x1, y1, ramp="stem")
+        stem(sp, [(x0, y0), (x1, y1)], w=2 if (x0, y0) == (15, 27) else 1)
     for (bx, by, ang, L, W) in LEAVES[stage]:
-        heart_leaf(sp.layer(LEAF), bx, by, ang, L, W, notch=False, midrib=L >= 6)
+        blade(sp, LEAF, bx, by, ang, L * 1.1, W * 1.25, rib=L >= 5)
     for (st, x, y, L, bend, W, col) in PODS.get(stage, []):
-        stalk(sp, st[0], st[1], x, y - 1, ramp="stem")
+        stem(sp, [(st[0], st[1]), (x, y - 1)])
         chili_pod(sp, "gh_chili_red" if col else "gh_chili_unripe", x, y, L, bend, W)
     if stage == 5:
-        # eine noch unreife Schote
-        chili_pod(sp, "gh_chili_unripe", 15, 20, 4, -0.5, 2)
+        chili_pod(sp, "gh_chili_unripe", 15, 20, 5, -0.5, 3)
     flowers = {2: ((13, 22), (19, 19)), 3: ((13, 19), (19, 17)), 4: ((13, 17),), 5: ()}
     for (x, y) in flowers.get(stage, ()):
-        f = sp.layer("petal_white", outline=False, shading=False)
-        f.px(x, y, 3)
-        f.px(x + 1, y, 4)
+        small_bloom(sp, x, y)
     return sp

@@ -4,8 +4,7 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, BASE, LIGHT, HIGHLIGHT, SHADE
-from parts import heart_leaf, stalk
-from parts_gewaechshaus import greenhouse_ground, SOIL_Y
+from parts_gewaechshaus import greenhouse_ground, stem, blade, clump, shaded, ell, SOIL_Y
 
 LEAF = "gh_basil"
 
@@ -41,6 +40,9 @@ STEMS = {  # Hauptstiele (x0,y0 -> x1,y1)
 }
 
 
+CLUMP = {3: (21, 6, 4), 4: (19, 7, 6), 5: (18, 8, 7)}
+
+
 def gloss(sp, bx, by, ang, L):
     a = math.radians(ang)
     ca, sa = math.cos(a), math.sin(a)
@@ -56,39 +58,27 @@ def gloss(sp, bx, by, ang, L):
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
+    if stage >= 3:
+        cy, rx, ry = CLUMP[stage]
+        clump(sp, "gh_basil", 16, cy, rx, ry, bumps=6 if stage < 5 else 8, seed=stage + 3)
     for (x0, y0, x1, y1) in STEMS[stage]:
-        stalk(sp, x0, y0, x1, y1, ramp="stem")
+        stem(sp, [(x0, y0), (x1, y1)])
     for (sx, sy, bx, by, ang, L, W) in LEAVES[stage]:
-        stalk(sp, sx, sy, bx, by, ramp="stem")
+        stem(sp, [(sx, sy), (bx, by)])
     for (sx, sy, bx, by, ang, L, W) in LEAVES[stage]:
-        heart_leaf(sp.layer(LEAF), bx, by, ang, L, W, notch=False, midrib=L >= 6)
-        if L >= 5:
-            gloss(sp, bx, by, ang, L)
+        blade(sp, LEAF, bx, by, ang, L * 1.1, W * 1.0, rib=L >= 5, power=0.7)
     if stage == 5:
         # Blütenähren: weiße Lippenblüten in Etagen, grüne Hochblätter dazwischen
-        stalk(sp, 16, 9, 16, 6, ramp="stem")
-        spike(sp, 16, 2, 8)
-        spike(sp, 12, 6, 10, tiers=2)
+        stem(sp, [(16, 9), (16, 6)])
+        spike(sp, 16, 0, 9)
+        spike(sp, 11, 4, 11)
     return sp
 
 
 def spike(sp, x, ytop, ybot, tiers=3):
-    """Basilikum-Blütenähre (x = Mitte, ytop..ybot)."""
-    body = sp.layer(LEAF, shading=False)
-    for y in range(ytop, ybot + 1):
-        body.px(x, y, SHADE)
-    whites = []
-    for i in range(tiers):
-        y = ytop + 1 + 2 * i
-        if y + 1 > ybot:
-            break
-        body.px(x - 1, y)
-        body.px(x + 1, y)
-        body.px(x - 1, y + 1, LIGHT)
-        body.px(x + 1, y + 1, BASE)
-        whites += [(x - 1, y, HIGHLIGHT), (x + 1, y, LIGHT)]
-    body.px(x, ytop)
-    whites.append((x, ytop, HIGHLIGHT))
-    w = sp.layer("petal_white", outline=False, shading=False)
-    for (px, py, t) in whites:
-        w.px(px, py, t)
+    """Basilikum-Blütenstand: kurzer grüner Stiel mit einer weißen, glänzenden Blütenähre oben."""
+    st = sp.layer(LEAF, outline=False, shading=False)
+    for y in range(ytop + 4, ybot + 1):
+        st.px(x, y, BASE)
+    pts = ell(x, ytop + 2, 1.6, 2.6)
+    shaded(sp, "gh_petal_white", pts, x, ytop + 2, 1.6, 2.6, gloss=2)

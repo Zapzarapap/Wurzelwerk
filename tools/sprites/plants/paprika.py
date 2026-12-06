@@ -3,8 +3,7 @@ Stufe 4 grüne, Stufe 5 große reife Paprika in Blockform."""
 REGION = "gewaechshaus"
 
 from pixel import Sprite
-from parts import heart_leaf, stalk
-from parts_gewaechshaus import (greenhouse_ground, bell_pepper, small_bloom,
+from parts_gewaechshaus import (clump, greenhouse_ground, bell_pepper, small_bloom, stem, blade, clump,
                                 PEPPER_BIG, PEPPER_MID, PEPPER_SMALL, SOIL_Y)
 
 VARIANTS = {
@@ -14,7 +13,7 @@ VARIANTS = {
     "gruen": {"gh_paprika_red": "gh_paprika_green"},
 }
 
-LEAF = "leaf_deep"
+LEAF = "gh_leaf_deep"
 UNRIPE = "gh_paprika_green"
 
 STEMS = {
@@ -45,23 +44,29 @@ LEAVES = {
 FRUITS = {
     2: [((11, 20), (8, 21), PEPPER_SMALL, 1, True)],
     3: [((10, 16), (7, 17), PEPPER_SMALL, 1, True), ((22, 15), (20, 16), PEPPER_SMALL, -1, False)],
-    4: [((10, 15), (7, 16), PEPPER_MID, 1, True), ((23, 14), (21, 15), PEPPER_MID, -1, True),
+    4: [((10, 15), (6, 16), PEPPER_MID, 1, True), ((23, 14), (20, 15), PEPPER_MID, -1, True),
         ((15, 20), (13, 21), PEPPER_SMALL, 1, False)],
-    5: [((10, 14), (6, 16), PEPPER_BIG, 1, True), ((22, 13), (19, 15), PEPPER_BIG, -1, True),
-        ((15, 20), (12, 21), PEPPER_MID, 1, True)],
+    5: [((10, 14), (4, 15), PEPPER_BIG, 1, True), ((22, 13), (20, 14), PEPPER_BIG, -1, True),
+        ((15, 20), (12, 20), PEPPER_MID, 1, True)],
 }
+
+
+CLUMP = {3: (16, 5.5, 4.5), 4: (13, 7.5, 6), 5: (12, 9.5, 7)}  # Blattmasse hinter den Blättern
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
+    if stage >= 3:
+        cy, rx, ry = CLUMP[stage]
+        clump(sp, LEAF, 16, cy, rx, ry, bumps=6 if stage < 5 else 8, seed=stage)
     for (x0, y0, x1, y1) in STEMS[stage]:
-        stalk(sp, x0, y0, x1, y1, ramp="stem")
+        stem(sp, [(x0, y0), (x1, y1)], w=2 if (x0, y0) == (16, 27) else 1)
     for (bx, by, ang, L, W) in LEAVES[stage]:
-        heart_leaf(sp.layer(LEAF), bx, by, ang, L, W, notch=False, midrib=L >= 6)
+        blade(sp, LEAF, bx, by, ang, L * 1.1, W * 1.15, rib=L >= 5)
     for (st, (x, y), tpl, lean, ripe) in FRUITS.get(stage, []):
         W = len(tpl[0])
-        stalk(sp, st[0], st[1], x + (W - 1) // 2 + lean, y - 2, ramp="stem")
+        stem(sp, [(st[0], st[1]), (x + (W - 1) // 2 + lean, y - 2)])
         bell_pepper(sp, "gh_paprika_red" if ripe else UNRIPE, x, y, tpl, lean=lean)
     if stage == 2:
         small_bloom(sp, 14, 22)

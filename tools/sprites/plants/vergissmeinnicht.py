@@ -1,106 +1,89 @@
-"""Vergissmeinnicht – Blumenwiese. Niedriges, rundes Polster aus kleinen ovalen
-Blättern, übersät mit winzigen hellblauen Blüten mit gelbem Auge; junge
-Knospen sind rosa."""
+"""Vergissmeinnicht – Blumenwiese. Niedriges, rundes Polster aus kleinen ovalen Blättern,
+übersät mit winzigen hellblauen Blüten mit gelbem Auge; junge Knospen sind rosa."""
 REGION = "blumenwiese"
 
 import math
 
-from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, rng
-from parts import heart_leaf, stalk, meadow_ground
+from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
+from parts_blumenwiese import meadow_ground, thin, leaf_at, stamp
 
 VARIANTS = {
     "blau": None,
-    "rosa": {"bw_skyblue": "petal_pink"},
+    "rosa": {"bw_skyblue": "bw_pink"},
     "weiss": {"bw_skyblue": "bw_white"},
 }
 
 BY = 29
+L_ = "bw_leaf"
+FL = [".h.",
+      "lcb",
+      ".bs"]
+EYE = {"c": ("bw_gold", HIGHLIGHT)}
 
-# Polster je Stufe: (Breite/2, Höhe, Blattzahl)
-CUSHION = {
-    1: (3.0, 3.5, 0),
-    2: (5.5, 4.5, 9),
-    3: (8.0, 6.0, 13),
-    4: (10.0, 7.5, 17),
-    5: (12.0, 9.0, 22),
+# Polster je Stufe: (Breite/2, Höhe)
+CUSHION = {1: (3.0, 3.0), 2: (6.0, 5.0), 3: (8.0, 6.0), 4: (10.0, 7.5), 5: (12.0, 9.0)}
+# Blüten (x, y)
+BLOSSOMS = {
+    1: [(16, 24)],
+    2: [(11, 23), (16, 21), (20, 24)],
+    3: [(9, 23), (14, 20), (19, 19), (22, 23), (12, 26)],
+    4: [(7, 24), (11, 20), (16, 17), (21, 19), (25, 23), (13, 25), (19, 24)],
+    5: [(5, 24), (9, 20), (13, 16), (18, 13), (23, 17), (27, 23), (11, 24), (16, 21), (21, 24), (25, 20), (7, 17)],
 }
-# Blütendolden: (x, y, Anzahl Blüten); Knospen (x, y)
-CLUSTERS = {
-    2: [(12, 22, 2), (19, 21, 3)],
-    3: [(9, 21, 3), (15, 18, 4), (21, 20, 3)],
-    4: [(9, 21, 3), (15, 17, 4), (21, 19, 3), (25, 24, 2), (6, 25, 2)],
-    5: [(7, 20, 3), (12, 15, 4), (18, 13, 4), (23, 17, 4), (26, 23, 2), (4, 25, 2), (16, 21, 3), (21, 24, 2)],
-}
-BUDS = {2: [(15, 24), (9, 26), (22, 26)], 3: [(12, 24), (18, 24), (25, 25), (5, 26)], 4: [(12, 23), (18, 22)], 5: [(9, 24), (24, 21), (14, 25)]}
-# Lage der Einzelblüten in einer Dolde (Pluszeichen 3×3, berühren sich zu einem Büschel)
-OFFS = [(0, 0), (2, 1), (-2, 1), (1, -2), (-1, 3)]
+BUDS = {2: [(14, 24)], 3: [(17, 23), (7, 26)], 4: [(10, 24), (23, 21)], 5: [(15, 17), (24, 13), (8, 21), (20, 19)]}
 
 
-def sprout(sp):
-    for (bx, ang, L) in ((15, -140, 3.5), (17, -40, 3.5), (16, -95, 4.5)):
-        heart_leaf(sp.layer("leaf"), bx, BY, ang, L, 1.4, notch=False, midrib=False)
-
-
-def in_dome(x, y, rx, h):
-    dx, dy = (x - 15.5) / rx, (BY + 0.5 - y) / h
-    return dx * dx + dy * dy <= 1.0 and y <= BY
-
-
-def cushion(sp, rx, h, n_leaves, seed):
-    """Polster: Grundkuppel + kleine ovale Blätter, die über den Rand ragen (bucklige Kontur)."""
-    r = rng(seed)
-    mass = sp.layer("leaf")
-    mass.shape(lambda x, y: in_dome(x, y, rx - 1.8, h - 1.8), 0, 0, 31, BY)
-    for i in range(n_leaves):
-        th = math.pi * (0.03 + 0.94 * (i + r.random() * 0.5) / n_leaves)
-        cx = 15.5 - math.cos(th) * (rx - 0.6)
-        cy = BY + 0.5 - math.sin(th) * (h - 0.3)
-        mass.ellipse(cx, cy, 1.6 + r.random() * 0.7, 1.1 + r.random() * 0.3)
-    det = sp.layer("leaf", outline=False, shading=False)
-    for _ in range(n_leaves * 2):
-        x, y = 15.5 + (r.random() * 2 - 1) * rx, BY - r.random() * h
-        q = (int(x), int(y))
-        if q in mass.pixels and (q[0], q[1] - 1) in mass.pixels and (q[0], q[1] - 2) in mass.pixels:
-            det.px(q[0], q[1], LIGHT if x < 15.5 else SHADE)
+def cushion(sp, rx, h):
+    """Polster: Kuppel aus mehreren Blattbüscheln, Licht oben links, helle Blattspitzen."""
+    mass = sp.layer(L_, shading=False)
+    pix = []
+    for py in range(int(BY - h - 2), BY + 1):
+        for px in range(int(15.5 - rx - 2), int(15.5 + rx + 3)):
+            dx, dy = (px + 0.5 - 15.5) / rx, (BY + 0.5 - (py + 0.5)) / h
+            if dy < 0:
+                continue
+            # leicht gebuckelte Kuppelkontur
+            bump = 1 + 0.15 * math.sin(dx * 11.0 + 0.6) * (0.4 + dy)
+            if dx * dx + dy * dy <= bump:
+                pix.append((px, py, dx, dy))
+    for (px, py, dx, dy) in pix:
+        sl = -(dx + (1 - dy)) * 0.7
+        tone = LIGHT if sl > 0.22 else (SHADE if sl < -0.55 else BASE)
+        mass.px(px, py, tone)
+    det = sp.layer(L_, outline=False, shading=False)
+    # Blattspitzen: kurze helle Striche auf der Kuppel, sparsam und geordnet
+    k = 0
+    for (px, py, dx, dy) in pix:
+        if (px * 3 + py * 5) % 11 == 0 and dy > 0.25 and dy < 0.95:
+            det.px(px, py, HIGHLIGHT if dx < 0 else LIGHT)
+            if (px + 1, py) in mass.pixels and dx < 0:
+                det.px(px + 1, py, LIGHT)
     return mass
 
 
-def cluster(sp, x, y, n):
-    """Dolde aus n winzigen Blüten (Pluszeichen) mit gelbem Auge, gemeinsame Outline."""
-    pet = sp.layer("bw_skyblue", shading=False)
-    eyes = []
-    for (dx, dy) in OFFS[:n]:
-        cx, cy = x + dx, y + dy
-        pet.px(cx, cy - 1, HIGHLIGHT)
-        pet.px(cx - 1, cy, LIGHT)
-        pet.px(cx + 1, cy, BASE)
-        pet.px(cx, cy + 1, BASE)
-        pet.px(cx, cy, LIGHT)
-        eyes.append((cx, cy))
-    # Kanten unten rechts dunkler
-    for (px, py) in list(pet.pixels):
-        if (px + 1, py) not in pet.pixels and (px, py + 1) not in pet.pixels:
-            pet.pixels[(px, py)] = SHADE
-    eye = sp.layer("petal_yellow", outline=False, shading=False)
-    for (cx, cy) in eyes:
-        eye.px(cx, cy, LIGHT)
+def blossom(sp, x, y):
+    stamp(sp, x, y, FL, "bw_skyblue", EYE)
+
+
+def pink_bud(sp, x, y):
+    b = sp.layer("bw_pink", shading=False)
+    b.px(x, y, LIGHT)
+    b.px(x, y + 1, BASE)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp, w=7 if stage < 4 else 9)
-    rx, h, nl = CUSHION[stage]
+    rx, h = CUSHION[stage]
     if stage == 1:
-        stalk(sp, 16, BY - 2, 16, 24, ramp="leaf", tone=BASE)
-        sprout(sp)
-        cluster(sp, 16, 22, 1)
+        for (bx, a, L) in ((15, -140, 3.5), (17, -40, 3.5), (16, -95, 4.5)):
+            leaf_at(sp, L_, bx, BY, a, L, 1.5, power=0.8, base_w=0.4, rib=False)
+        thin(sp, [(16, BY - 2), (16, 26), (16, 25)])
+        pink_bud(sp, 16, 22)
         return sp
-    for (x, y, n) in CLUSTERS[stage]:
-        stalk(sp, x, y + 2, 15.5 + (x - 15.5) * 0.5, BY - 2, ramp="leaf", tone=BASE)
-    cushion(sp, rx, h, nl, seed=stage * 13)
-    bud = sp.layer("petal_pink", outline=False, shading=False)
+    cushion(sp, rx, h)
     for (x, y) in BUDS[stage]:
-        bud.px(x, y, LIGHT)
-    for (x, y, n) in sorted(CLUSTERS[stage], key=lambda c: c[1]):
-        cluster(sp, x, y, n)
+        pink_bud(sp, x, y)
+    for (x, y) in sorted(BLOSSOMS[stage], key=lambda p: p[1]):
+        blossom(sp, x, y)
     return sp

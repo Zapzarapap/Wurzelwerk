@@ -1,278 +1,616 @@
-// Gewächshaus – Sprites (Teile, Tiere, Vordergrund). Zeichnet Sitzecke, Wasserfass, Werkzeug,
-// Rankhilfen, Kaltbeet, Vogelscheuche, Katze, Spatzen und Vordergrund-Grün per PixelArt.
-// Layout und Böden liegen in gewaechshaus.js.
-import { PixelArt, OUTLINE, SHADE, BASE, LIGHT, HIGH, trap, fin } from '../scenekit/draw.js';
+// Gewächshaus – Objekte und Sprites im Stil „Cozy Chunky“ (art/STYLE2.md).
+//
+// OBJ.<name>(…) → {sp, ax, ay}: rohe Pixel (Sp) für den Hintergrund (stamp in gewaechshaus.js) –
+//   Hochbeete, Rundbeet, Pflanzkasten, Rankgitter, Pflanztisch, Stellage, Töpfe, Hängekörbe,
+//   Wasserfass, Zinkwanne, Sitzecke mit Katze und Tee, Säcke, Außenbeete, Lattenzaun, Büsche.
+// BUILD.<kind>(v) → Sprite {img, glow, ax, ay}: Teile (Deko, Bäume, Laterne, Rotkehlchen …).
+// Licht oben links, farbige Outline (dunkelster Rampenton), 3–4 Töne, keine Körnung.
+import { P, G, Sp, Mask, paint, clump, mixc, rng, obj, box, bloom, leaf, blade, TREE_BUILD, TREE_DIMS } from './gewaechshaus_kit.js';
 
-export const HX = {
-  iron: ['#1c2a24', '#2c4036', '#3f5a4c', '#5a7a68', '#86a692'],
-  ginger: ['#4a1e0e', '#8a3e18', '#c4642a', '#e08a44', '#f4b878'],
-  sparrow: ['#3a2a1e', '#5e4632', '#866a4a', '#a88a64', '#cdb48e'],
-  zinc: ['#3a4448', '#66747a', '#8e9ca0', '#b4c0c2', '#dae2e2'],
-  oak: ['#2e1c12', '#553420', '#7a4c2e', '#9a6a42', '#b88a5c'],
-  wicker: ['#5a3c1c', '#9a6a34', '#c8944c', '#e0b46c', '#f2d494'],
-  glass: ['#4c6a6a', '#86aaa6', '#b4d2cc', '#d8ece6', '#f6fffc'],
-  bamboo: ['#4a3a14', '#8a7226', '#b89a3e', '#d8be5c', '#eedc8a'],
-  denim: ['#1c2a4a', '#30487a', '#4a6aa4', '#6e8ec4', '#9ab4de'],
-  straw: ['#6a5030', '#b49460', '#d8bc84', '#ecd8a8', '#f8f0d0'],
-  fern: ['#12301c', '#1e4a2a', '#2e6a38', '#468c46', '#6cae58'],
-};
+export { TREE_DIMS };
+const R = (seed) => rng('gh2:art:' + seed);
+const ret = (sp, ax, ay) => ({ sp, ax, ay });
 
-// Sprite-Maße [w, h] (für Boxen)
-export const SZ2 = {
-  teatable: [26, 24], stool: [10, 11], catbed: [20, 8], waterbarrel: [22, 28], toolbucket: [24, 34],
-  tepee: [22, 44], coldframe: [36, 17], scarecrow: [20, 34], compost: [24, 18],
-};
+// =================================================================================================
+//  Bausteine
+// =================================================================================================
 
-/** Quadratische Kurve (Wedel): Punkte von (x0,y0) über Kontrollpunkt (cx,cy) nach (x1,y1). */
-function curve(x0, y0, cx, cy, x1, y1, n = 20) {
-  const out = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    out.push([u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1, t]);
+/** Erdfläche (Maske) füllen: ruhiges Mittelbraun, Schatten der Hinterkante, wenige Furchen und Krümel. */
+function soilFill(sp, M, seed, { furrow = 7 } = {}) {
+  const b = M.bounds(), rnd = R('soil' + seed);
+  M.each((x, y) => {
+    let t = 2;
+    if (!M.has(x, y - 1) || !M.has(x, y - 2)) t = 1; // Hinterkante wirft Schatten
+    else if (!M.has(x + 1, y) || !M.has(x, y + 1)) t = 1;
+    sp.put(x, y, G.soil[t]);
+  });
+  // Furchen: kurze waagrechte Striche (klar, 1 px), darüber eine helle Kante
+  for (let y = b.y0 + 4; y < b.y1 - 1; y += furrow) {
+    for (let x = b.x0 + 2; x < b.x1 - 1; x += 9) {
+      const len = 3 + Math.floor(rnd() * 3), xx = x + Math.floor(rnd() * 3);
+      for (let i = 0; i < len; i++) if (M.has(xx + i, y) && M.has(xx + i, y + 1)) { sp.put(xx + i, y, G.soil[1]); sp.put(xx + i, y - 1, G.soil[3]); }
+    }
   }
-  return out;
+  // einzelne helle Krümel
+  const n = Math.round(((b.x1 - b.x0) * (b.y1 - b.y0)) / 90);
+  for (let k = 0; k < n; k++) {
+    const x = Math.round(b.x0 + 2 + rnd() * (b.x1 - b.x0 - 4)), y = Math.round(b.y0 + 3 + rnd() * (b.y1 - b.y0 - 4));
+    if (M.has(x, y) && M.has(x + 1, y)) { sp.put(x, y, G.soil[3]); sp.put(x + 1, y, G.soil[1]); }
+  }
 }
 
-export const ART = {
-  /** Kleiner Bistrotisch mit Decke, Teekanne, Tassen und Kerze. */
-  teatable() {
-    const a = new PixelArt(26, 24);
-    const leg = a.layer(HX.iron, { outline: false, shading: false });
-    leg.line(7, 12, 5, 23, LIGHT).line(19, 12, 21, 23, SHADE).line(13, 13, 13, 23, BASE);
-    leg.line(4, 23, 7, 23, BASE).line(19, 23, 22, 23, SHADE).line(11, 23, 15, 23, BASE);
-    const top = a.layer('cream');
-    top.ellipse(13, 9, 11, 3.6);
-    const cl = a.layer('petal_red', { outline: false, shading: false });
-    for (let y = 6; y <= 12; y++) for (let x = 3; x <= 23; x++) {
-      const dx = (x + 0.5 - 13) / 11, dy = (y + 0.5 - 9) / 3.6;
-      if (dx * dx + dy * dy < 0.82 && (x + y * 2) % 5 === 0) cl.set(x, y, LIGHT);
+/** Holzbrett (Draufsicht-Fläche + Vorderkante), Licht oben links. */
+function board(sp, x, y, w, depth, front, ramp = P.holz, joints = 0) {
+  const M = new Mask(sp.w, sp.h).rect(x, y, w, depth + front);
+  paint(sp, M, ramp, (px, py) => {
+    if (py < y + depth) {
+      if (py === y) return 4;
+      if (joints && (px - x) % joints === joints - 1) return 2;
+      return px - x < 3 ? 4 : 3;
     }
-    const pot = a.layer('terracotta');
-    pot.ellipse(9, 6, 3.4, 2.6);
-    a.layer('terracotta', { outline: false, shading: false }).line(12, 5, 14, 3, LIGHT).set(9, 3, HIGH).set(8, 4, LIGHT);
-    a.layer('terracotta', { outline: false, shading: false }).set(5, 5, SHADE).set(5, 6, SHADE);
-    a.layer('petal_white').rect(15, 7, 3, 2);
-    a.layer('petal_white').rect(19, 9, 3, 2);
-    a.layer('petal_yellow', { outline: false, shading: false }).set(16, 7, LIGHT).set(20, 9, LIGHT);
-    a.layer('cream').rect(13, 4, 1, 3);
-    a.layer('lamp', { outline: false, shading: false, glow: true }).set(13, 3, HIGH).set(13, 2, LIGHT);
-    return fin(a, 13, 23);
-  },
-  stool(v = 0) {
-    const a = new PixelArt(10, 11);
-    const leg = a.layer('wood', { outline: false, shading: false });
-    leg.line(2, 4, 1, 10, SHADE).line(7, 4, 8, 10, SHADE).line(4, 5, 4, 10, LIGHT);
-    a.layer(v % 2 ? 'wood' : 'petal_red').ellipse(5, 3, 4.4, 2.2);
-    a.layer(v % 2 ? 'wood' : 'petal_red', { outline: false, shading: false }).set(3, 2, HIGH).set(4, 2, LIGHT);
-    return fin(a, 5, 10);
-  },
-  catbed() {
-    const a = new PixelArt(20, 8);
-    a.layer(HX.wicker).ellipse(10, 4.5, 9.2, 3.4);
-    const w = a.layer(HX.wicker, { outline: false, shading: false });
-    for (let x = 2; x <= 17; x++) w.set(x, 6, x % 2 ? SHADE : BASE);
-    a.layer('petal_blue', { outline: false, shading: false }).ellipse(10, 3.6, 7, 2, BASE);
-    a.layer('petal_blue', { outline: false, shading: false }).line(4, 3, 9, 2, LIGHT);
-    return fin(a, 10, 7);
-  },
-  /** Rote Katze, eingerollt (Bildfolge: Atmen, Ohr zuckt, Schwanzspitze). */
-  catsleep(v = 0) {
-    const a = new PixelArt(16, 11);
-    const up = v === 1 ? 1 : 0;
-    const b = a.layer(HX.ginger);
-    b.ellipse(9, 7 - up * 0.5, 5.6, 3 + up * 0.6);
-    const h = a.layer(HX.ginger);
-    h.ellipse(4, 7, 2.5, 2.2);
-    h.set(2, 4).set(3, 4).set(6, 4 - (v === 2 ? 1 : 0)).set(5, 4);
-    const t = a.layer(HX.ginger);
-    t.line(5, 9, 10, 10, LIGHT).line(10, 10, 14, 8, BASE);
-    if (v === 2) t.set(14, 7).set(15, 6);
-    const st = a.layer(HX.ginger, { outline: false, shading: false });
-    for (const x of [8, 10, 12]) st.set(x, 4 + 1 - up, SHADE).set(x, 5 + 1 - up, SHADE);
-    a.layer('dark', { outline: false, shading: false }).set(2, 7, v === 1 ? LIGHT : HIGH).set(3, 7, v === 1 ? LIGHT : HIGH);
-    a.layer('petal_pink', { outline: false, shading: false }).set(3, 8, LIGHT).set(3, 5, LIGHT);
-    return fin(a, 8, 10);
-  },
-  /** Spatz (0 aufrecht, 1 pickt, 2 schaut), Anker = Füße. */
-  sparrow(v = 0) {
-    const a = new PixelArt(10, 8);
-    const b = a.layer(HX.sparrow);
-    const dy = v === 1 ? 1 : 0;
-    b.ellipse(4.5, 4 + dy * 0.4, 2.8, 2.2);
-    b.ellipse(v === 1 ? 7.5 : 6.5, 2.5 + dy * 1.5, 1.7, 1.6);
-    b.set(1, 4).set(0, 5);
-    a.layer(HX.sparrow, { outline: false, shading: false }).set(4, 3, HIGH).set(5, 4, LIGHT).set(3, 5, SHADE);
-    a.layer('petal_yellow', { outline: false, shading: false }).set(v === 1 ? 9 : 8, 3 + dy, LIGHT);
-    a.layer('dark', { outline: false, shading: false }).set(v === 1 ? 8 : 7, 2 + dy, HIGH).set(4, 7, LIGHT).set(5, 7, LIGHT);
-    return fin(a, 4, 7);
-  },
-  waterbarrel() {
-    const a = new PixelArt(22, 28);
-    const b = a.layer(HX.oak, { shading: false });
-    for (let y = 5; y <= 26; y++) for (let x = 2; x <= 17; x++) b.set(x, y, x === 2 || x === 3 ? LIGHT : x >= 16 ? SHADE : (x % 4 === 1 ? SHADE : BASE));
-    const hoop = a.layer('dark', { outline: false, shading: false });
-    for (const y of [8, 15, 23]) for (let x = 2; x <= 17; x++) hoop.set(x, y, x < 7 ? HIGH : LIGHT);
-    const wt = a.layer('bw_skyblue', { outline: false, shading: false });
-    for (let x = 3; x <= 16; x++) wt.set(x, 4, x < 8 ? HIGH : LIGHT).set(x, 5, BASE);
-    const lid = a.layer(HX.oak, { outline: false, shading: false });
-    for (let x = 2; x <= 17; x++) lid.set(x, 3, HIGH);
-    const z = a.layer(HX.zinc);
-    z.rect(17, 19, 4, 2);
-    z.rect(19, 21, 2, 3);
-    a.layer(HX.zinc, { outline: false, shading: false }).set(17, 19, HIGH).set(20, 23, SHADE);
-    a.layer('bw_skyblue', { outline: false, shading: false }).set(20, 25, LIGHT).set(20, 26, BASE);
-    return fin(a, 10, 27);
-  },
-  /** Zinkeimer mit Spaten, Rechen und Hacke. */
-  toolbucket() {
-    const a = new PixelArt(24, 34);
-    const hd = a.layer('wood', { outline: false, shading: false });
-    hd.line(8, 24, 7, 6, LIGHT).line(9, 24, 8, 6, SHADE);
-    hd.line(14, 24, 15, 9, LIGHT).line(15, 24, 16, 9, SHADE);
-    hd.line(19, 24, 18, 11, LIGHT).line(20, 24, 19, 11, SHADE);
-    const sp = a.layer(HX.zinc);
-    sp.rect(5, 3, 5, 2); // D-Griff
-    const rk = a.layer(HX.zinc);
-    rk.rect(12, 6, 7, 2);
-    for (const x of [12, 14, 16, 18]) rk.set(x, 5);
-    const ho = a.layer(HX.zinc);
-    ho.rect(16, 8, 4, 2).set(20, 9).set(21, 10);
-    const bk = a.layer(HX.zinc, { shading: false });
-    for (let y = 22; y <= 32; y++) {
-      const hw = 8 + Math.round((y - 22) * -0.25);
-      for (let x = 12 - hw; x < 12 + hw; x++) bk.set(x, y, x < 12 - hw + 3 ? LIGHT : x > 12 + hw - 4 ? SHADE : BASE);
+    return py === y + depth ? 2 : 1;
+  });
+  return M;
+}
+
+/** Senkrechter Pfosten/Bein. */
+function post(sp, x, y0, y1, w = 3, ramp = P.holz) {
+  const M = new Mask(sp.w, sp.h).rect(x, y0, w, y1 - y0 + 1);
+  paint(sp, M, ramp, (px) => (px === x ? 3 : px === x + w - 1 ? 1 : 2));
+}
+
+/** Kleiner Tontopf direkt in ein Sprite (Mitte cx, Unterkante by). */
+function miniPot(sp, cx, by, w = 6, h = 5, ramp = P.terra) {
+  const M = new Mask(sp.w, sp.h).poly([[cx - w / 2, by - h], [cx + w / 2, by - h], [cx + w / 2 - 1, by], [cx - w / 2 + 1, by]]);
+  paint(sp, M, ramp, (x, y) => (y === by - h ? 4 : x < cx - 1 ? 3 : x > cx + 1 ? 1 : 2));
+}
+
+// =================================================================================================
+//  Hintergrund-Objekte (rohe Pixel)
+// =================================================================================================
+export const OBJ = {};
+
+/** Topf: Anker = Erdoberfläche Mitte. v: 0/1 Terrakotta, 2 blau glasiert, 3 creme, 4 mint, 5 Zink-Eimer. big = breiter. */
+const POT_RAMPS = [P.terra, P.terra, hx2(P.blau, G.sky, 0.45), P.leinen, G.mint, G.zinc];
+function hx2(a, b, t) { return a.map((c, i) => mixc(c, b[i], t)); }
+OBJ.pot = (v = 0, big = 0) => obj(`pot|${v}|${big}`, () => {
+  const W = big ? 20 : 16, H = big ? 16 : 14, cx = W / 2, sp = new Sp(W, H), ramp = POT_RAMPS[v % POT_RAMPS.length];
+  const rw = big ? 16 : 12, bw0 = big ? 14 : 11, bw1 = big ? 10 : 8;
+  // Körper
+  const body = new Mask(W, H).poly([[cx - bw0 / 2, 4], [cx + bw0 / 2, 4], [cx + bw1 / 2, H - 1], [cx - bw1 / 2, H - 1]]);
+  paint(sp, body, ramp, (x, y) => {
+    const u = (x + 0.5 - (cx - bw0 / 2)) / bw0;
+    if (y === 5 || y === 6) return 1; // Schatten unter dem Rand
+    if (v === 0 && y === H - 4) return 1; // Zierrille
+    return u < 0.24 ? 3 : u < 0.62 ? 2 : 1;
+  });
+  for (let y = 7; y < H - 2; y++) sp.put(Math.round(cx - bw0 / 2 + 2), y, ramp[4]); // Glanzkante
+  // Rand (Wulst) mit Öffnung
+  const rim = new Mask(W, H).rect(cx - rw / 2, 1, rw, 4);
+  rim.del(cx - rw / 2, 1).del(cx + rw / 2 - 1, 1);
+  paint(sp, rim, ramp, (x, y) => (y === 1 ? 4 : y === 4 ? 2 : x < cx - rw / 2 + 2 ? 4 : 3));
+  // Erde in der Öffnung
+  for (let x = Math.round(cx - rw / 2 + 2); x < cx + rw / 2 - 2; x++) { sp.put(x, 2, G.soil[1]); sp.put(x, 3, G.soil[2]); }
+  sp.put(Math.round(cx - rw / 2 + 3), 3, G.soil[3]);
+  return ret(sp, Math.floor(cx), 3);
+});
+
+/** Hängekorb (Weide) mit drei Seilen bis zum Balken (len px darüber). Anker = Erdoberfläche. */
+OBJ.basket = (len) => obj(`basket|${len}`, () => {
+  const W = 20, H = len + 10, sp = new Sp(W, H), cx = 10, top = len;
+  // Seile (hinter dem Korb), Haken oben
+  const rope = new Mask(W, H).line(cx, 1, cx - 7, top + 1, 0.5).line(cx, 1, cx + 7, top + 1, 0.5).line(cx, 1, cx, top, 0.5);
+  paint(sp, rope, P.korb, (x, y) => (y % 3 === 0 ? 3 : 2), { outline: false });
+  sp.put(cx, 0, G.zinc[1]); sp.put(cx - 1, 0, G.zinc[0]); sp.put(cx + 1, 0, G.zinc[0]);
+  // Korb: Schale mit Flechtmuster
+  const bowl = new Mask(W, H).poly([[2, top + 1], [18, top + 1], [15, top + 8], [5, top + 8]]);
+  paint(sp, bowl, P.korb, (x, y) => {
+    if (y === top + 1) return 4;
+    if ((x + (y % 2 ? 1 : 0)) % 3 === 0) return 1;
+    return x < 7 ? 3 : x > 13 ? 1 : 2;
+  });
+  for (let x = 4; x <= 15; x++) { sp.put(x, top + 2, G.soil[1]); }
+  return ret(sp, cx, top + 2);
+});
+
+/** Hochbeet (Holz/Stein/Ziegel): w×h inkl. Rand; Erde innen; Vorderfront 7 px. Anker oben links. */
+OBJ.bed = (w, h, style = 'wood', seed = 0) => obj(`bed|${w}|${h}|${style}|${seed}`, () => {
+  const sp = new Sp(w + 2, h + 2), rnd = R('bed' + seed), F = 7;
+  const x0 = 1, y0 = 1, x1 = w, y1 = h; // innen 1..w, 1..h
+  const ramp = style === 'stone' ? P.stein : style === 'brick' ? G.brick : P.holz;
+  // Vorderfront
+  const front = new Mask(sp.w, sp.h).rect(x0, y1 - F + 1, w, F);
+  paint(sp, front, ramp, (x, y) => {
+    const ly = y - (y1 - F + 1);
+    if (style === 'wood') {
+      if (x - x0 < 3 || x1 - x < 3) return x - x0 < 3 ? (x - x0 === 0 ? 3 : 2) : 1; // Eckpfosten
+      if (ly === 3) return 1; // Fuge zwischen zwei Bohlen
+      if (ly === 0 || ly === 4) return 3;
+      return 2;
     }
-    const rim = a.layer(HX.zinc, { outline: false, shading: false });
-    for (let x = 4; x < 20; x++) rim.set(x, 22, HIGH).set(x, 26, SHADE);
-    return fin(a, 12, 33);
-  },
-  /** Rankhilfe aus Bambusstäben mit Bohnen- oder Wickenranken (v 0 Bohne, 1 Wicke). */
-  tepee(v = 0) {
-    const a = new PixelArt(22, 44);
-    const p = a.layer(HX.bamboo, { outline: false, shading: false });
-    p.line(3, 43, 11, 3, LIGHT).line(4, 43, 12, 3, BASE);
-    p.line(19, 43, 11, 3, SHADE).line(18, 43, 10, 3, BASE);
-    p.line(11, 41, 11, 3, BASE);
-    for (const y of [12, 22, 32]) { p.set(Math.round(11 - (y - 3) * 0.2), y, HIGH); }
-    a.layer('cream', { outline: false, shading: false }).rect(9, 8, 5, 1, LIGHT).set(10, 9, BASE);
-    const lv = a.layer('leaf', { outline: false, shading: false });
-    for (let y = 38; y >= 12; y -= 3) {
-      const k = (38 - y) / 3, off = Math.round((43 - y) * 0.2);
-      const x = k % 2 ? 11 - off + 1 : 11 + off - 2;
-      lv.rect(x - 1, y, 2, 2, k % 3 ? BASE : LIGHT).set(x - 2 + (k % 2) * 3, y + 1, SHADE);
+    if (style === 'stone') {
+      const row = ly < 3 ? 0 : 1, off = row ? 4 : 0;
+      if (ly === 3 || (x - x0 + off) % 9 === 8) return 1;
+      return ly === 0 || ly === 4 ? 3 : 2;
     }
-    const fl = a.layer(v ? 'petal_pink' : 'petal_red', { outline: false, shading: false });
-    for (const [x, y] of [[8, 30], [14, 24], [9, 18], [13, 36], [11, 14]]) fl.set(x, y, LIGHT).set(x + 1, y, BASE);
-    return fin(a, 11, 43);
-  },
-  /** Kaltbeet: Holzkasten mit schrägem Glasdeckel. */
-  coldframe() {
-    const a = new PixelArt(36, 17);
-    const bx = a.layer('wood', { shading: false });
-    for (let y = 9; y <= 15; y++) for (let x = 1; x <= 34; x++) bx.set(x, y, y === 9 ? HIGH : (y - 10) % 3 === 2 ? SHADE : x === 1 ? LIGHT : x === 34 ? SHADE : BASE);
-    const gl = a.layer(HX.glass, { outline: false, shading: false });
-    for (let y = 2; y <= 8; y++) for (let x = 3; x <= 32; x++) gl.set(x, y, y === 2 ? LIGHT : (x + y * 2) % 11 < 2 ? HIGH : BASE);
-    const fr = a.layer('wood', { outline: false, shading: false });
-    for (let x = 2; x <= 33; x++) fr.set(x, 1, LIGHT).set(x, 9, BASE);
-    for (const x of [2, 12, 22, 33]) for (let y = 1; y <= 9; y++) fr.set(x, y, x < 10 ? LIGHT : SHADE);
-    const gr = a.layer('leaf', { outline: false, shading: false });
-    for (let x = 4; x <= 31; x += 3) gr.set(x, 7, x % 2 ? LIGHT : BASE).set(x + 1, 8, SHADE);
-    a.layer('dark', { outline: false, shading: false }).rect(2, 16, 33, 1, LIGHT);
-    return fin(a, 18, 16);
-  },
-  scarecrow() {
-    const a = new PixelArt(20, 34);
-    const pl = a.layer('wood', { outline: false, shading: false });
-    pl.line(10, 13, 10, 33, BASE).line(9, 13, 9, 33, LIGHT);
-    pl.line(1, 16, 19, 16, BASE).line(1, 15, 19, 15, LIGHT);
-    const sh = a.layer(HX.denim);
-    sh.rect(6, 14, 9, 8);
-    a.layer('petal_yellow', { outline: false, shading: false }).rect(8, 17, 3, 3, BASE).set(8, 17, LIGHT);
-    const st = a.layer(HX.straw, { outline: false, shading: false });
-    for (const [x, y] of [[0, 15], [0, 17], [1, 18], [19, 15], [19, 17], [18, 18], [7, 23], [9, 24], [12, 23], [10, 23]]) st.set(x, y, LIGHT).set(x + (x < 10 ? 1 : -1), y, BASE);
-    const hd = a.layer(HX.straw);
-    hd.ellipse(10, 9.5, 3.2, 3.2);
-    a.layer('dark', { outline: false, shading: false }).set(9, 9, HIGH).set(12, 9, HIGH).set(10, 11, LIGHT).set(11, 11, LIGHT);
-    const hat = a.layer('wood');
-    hat.ellipse(10, 6.4, 6.4, 1.6);
-    hat.rect(7, 1, 6, 5);
-    a.layer('petal_red', { outline: false, shading: false }).rect(7, 5, 6, 1, BASE);
-    a.layer('petal_yellow', { outline: false, shading: false }).set(13, 4, LIGHT);
-    return fin(a, 10, 33);
-  },
-  compost() {
-    const a = new PixelArt(24, 18);
-    const sl = a.layer('wood', { shading: false });
-    for (let y = 7; y <= 16; y++) for (let x = 1; x <= 22; x++) sl.set(x, y, (y - 7) % 3 === 2 ? SHADE : x === 1 ? LIGHT : x === 22 ? SHADE : (x % 5 === 3 ? BASE : LIGHT));
-    const heap = a.layer('gh_earth');
-    heap.ellipse(12, 6, 10, 3.2);
-    const lf = a.layer('leaf', { outline: false, shading: false });
-    for (const [x, y] of [[6, 4], [10, 3], [15, 4], [18, 5], [9, 6]]) lf.set(x, y, LIGHT).set(x + 1, y, BASE);
-    const pe = a.layer('petal_orange', { outline: false, shading: false });
-    pe.set(13, 4, LIGHT).set(14, 5, BASE);
-    return fin(a, 12, 17);
-  },
-  // --- Vordergrund (ragt ins Bild) ---------------------------------------------------
-  /** Palmwedel von unten (Anker: unten Mitte). */
-  fgpalm(v = 0) {
-    const a = new PixelArt(46, 34);
-    const fr = a.layer(HX.fern);
-    const fronds = v % 2
-      ? [[23, 33, 10, 8, 3, 18], [23, 33, 20, 2, 18, 4], [23, 33, 36, 6, 43, 20]]
-      : [[23, 33, 8, 14, 2, 24], [23, 33, 15, 4, 10, 6], [23, 33, 31, 3, 36, 8], [23, 33, 40, 14, 44, 26]];
-    for (const [x0, y0, cx, cy, x1, y1] of fronds) {
-      const pts = curve(x0, y0, cx, cy, x1, y1, 24);
-      pts.forEach(([x, y, t], i) => {
-        fr.set(x, y);
-        if (i < 4) return;
-        const nx = i + 1 < pts.length ? pts[i + 1][0] - x : 0, ny = i + 1 < pts.length ? pts[i + 1][1] - y : -1;
-        const len = Math.hypot(nx, ny) || 1, px = -ny / len, py = nx / len;
-        const ll = 3.4 * (1 - t * 0.5);
-        if (i % 2 === 0) { fr.set(x + px * ll, y + py * ll); fr.set(x + px * ll * 0.5, y + py * ll * 0.5); }
-        else { fr.set(x - px * ll, y - py * ll); fr.set(x - px * ll * 0.5, y - py * ll * 0.5); }
-      });
+    const row = Math.floor(ly / 3), off = row % 2 ? 3 : 0; // Ziegel
+    if (ly % 3 === 2 || (x - x0 + off) % 7 === 6) return 1;
+    return ly % 3 === 0 ? 3 : 2;
+  });
+  // Rand (Draufsicht): Rahmen um die Erde
+  const rim = new Mask(sp.w, sp.h).rect(x0, y0, w, h - F);
+  const soilM = new Mask(sp.w, sp.h).rect(x0 + 3, y0 + 3, w - 6, h - F - 6);
+  rim.minus(soilM);
+  paint(sp, rim, ramp, (x, y) => {
+    const top = y < y0 + 3, bot = y > y1 - F - 3;
+    if (style === 'wood') {
+      if (y === y0 || (x === x0 && !bot)) return 4;
+      if (bot) return y === y1 - F ? 2 : 3;
+      if ((top || bot) && (x - x0) % 23 === 22) return 2;
+      return x > x1 - 3 ? 2 : 3;
     }
-    return fin(a, 23, 33);
-  },
-  /** Topf mit großen Blättern am unteren Rand (Anker: unten Mitte). */
-  fgpot(v = 0) {
-    const a = new PixelArt(34, 36);
-    const lv = a.layer(v % 2 ? 'leaf' : 'leaf_deep');
-    const leaves = v % 2
-      ? [[10, 14, 5.5, 3.6], [17, 8, 5, 3.4], [24, 13, 5.5, 3.6], [6, 20, 4.4, 3], [28, 20, 4.4, 3], [17, 16, 4.6, 3.4]]
-      : [[8, 16, 6, 3.8], [17, 9, 5.6, 4], [26, 15, 6, 3.8], [12, 22, 5, 3.2], [23, 22, 5, 3.2]];
-    for (const [x, y, rx, ry] of leaves) lv.ellipse(x, y, rx, ry);
-    const vn = a.layer(v % 2 ? 'leaf' : 'leaf_deep', { outline: false, shading: false });
-    for (const [x, y] of leaves) vn.line(17, 27, x, y, SHADE);
-    const pt = a.layer(v % 2 ? ['#24324a', '#41587a', '#5e7aa0', '#86a2c4', '#b6cce2'] : 'terracotta');
-    trap(pt, 17, 26, 35, 16, 11);
-    const rim = a.layer(v % 2 ? ['#24324a', '#41587a', '#5e7aa0', '#86a2c4', '#b6cce2'] : 'terracotta', { outline: false, shading: false });
-    for (let x = 9; x <= 24; x++) rim.set(x, 26, HIGH).set(x, 27, LIGHT);
-    return fin(a, 17, 35);
-  },
-  /** Hängende Ranke von oben (Anker: oben Mitte, ay = 0). */
-  fgvine(v = 0) {
-    const a = new PixelArt(16, 36);
-    const st = a.layer('stem', { outline: false, shading: false });
-    const len = 24 + (v % 2) * 8;
-    for (let y = 0; y < len; y++) st.set(8 + Math.round(Math.sin(y / 5 + v) * 2), y, y % 3 ? BASE : SHADE);
-    const lv = a.layer('leaf_deep');
-    for (let y = 4; y < len; y += 5) {
-      const x = 8 + Math.round(Math.sin(y / 5 + v) * 2), side = (y / 5) % 2 ? 1 : -1;
-      lv.ellipse(x + side * 3, y + 1, 2.8, 2);
+    if (style === 'stone') {
+      if ((top || bot) && (x - x0 + (bot ? 5 : 0)) % 9 === 8) return 1;
+      if (!top && !bot && (y - y0) % 7 === 6) return 1;
+      return y === y0 || x === x0 ? 4 : x > x1 - 3 ? 2 : 3;
     }
-    lv.ellipse(8 + Math.round(Math.sin(len / 5 + v) * 2), len + 1, 2.2, 2.4);
-    return fin(a, 8, 0);
-  },
-  /** Blattzweig von der Seite (Anker: unten Mitte; Seiten-Slots spiegeln). */
-  fgsprig(v = 0) {
-    const a = new PixelArt(34, 20);
-    const st = a.layer('stem', { outline: false, shading: false });
-    const pts = curve(0, 12 + v, 14, 4, 30, 14, 20);
-    pts.forEach(([x, y]) => st.set(x, y, BASE));
-    const lv = a.layer('leaf_deep');
-    pts.forEach(([x, y], i) => { if (i % 3 === 1) lv.ellipse(x + 1, y + (i % 2 ? -3 : 3), 3.4, 2.2); });
-    lv.ellipse(31, 15, 3, 2.2);
-    return fin(a, 17, 19);
-  },
+    if ((top || bot) && (x - x0) % 7 === 6) return 1;
+    return y === y0 ? 4 : 3;
+  });
+  soilFill(sp, soilM, seed);
+  // Moos an den Steinen
+  if (style === 'stone') for (let k = 0; k < 3; k++) {
+    const x = Math.round(x0 + 4 + rnd() * (w - 10)), y = y1 - F + 1;
+    sp.put(x, y, P.moos[3]); sp.put(x + 1, y, P.moos[2]); sp.put(x + 1, y + 1, P.moos[1]);
+  }
+  return ret(sp, 0, 0);
+});
+
+/** Rundbeet mit Steinkante (rx, ry der Erdfläche). Anker = Mitte der Erdfläche. */
+OBJ.round = (rx, ry) => obj(`round|${rx}|${ry}`, () => {
+  const W = Math.ceil(rx * 2 + 12), H = Math.ceil(ry * 2 + 14), cx = W / 2, cy = ry + 5, sp = new Sp(W, H);
+  const outer = new Mask(W, H).ell(cx, cy, rx + 4, ry + 3.2);
+  const front = new Mask(W, H).ell(cx, cy + 4, rx + 4, ry + 3.2);
+  front.minus(new Mask(W, H).ell(cx, cy, rx + 4, ry + 3.2).minus(new Mask(W, H).rect(0, Math.round(cy), W, H)));
+  front.minus(new Mask(W, H).rect(0, 0, W, Math.round(cy)));
+  // Vorderseite der Steinkante (Steine von vorn)
+  paint(sp, front, P.stein, (x, y) => {
+    const a = Math.atan2((y - cy) / ry, (x - cx) / rx), seg = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 34);
+    if (seg % 2 === 0 && (x * 3 + y) % 5 === 0) return 1;
+    return outer.has(x, y - 2) ? 2 : 1;
+  });
+  // Oberseite: Steinring
+  const ring = new Mask(W, H).ell(cx, cy, rx + 4, ry + 3.2).minus(new Mask(W, H).ell(cx, cy, rx, ry));
+  paint(sp, ring, P.stein, (x, y) => {
+    const a = Math.atan2((y - cy) / (ry + 1.6), (x - cx) / (rx + 2)), seg = Math.round(((a + Math.PI) / (Math.PI * 2)) * 30);
+    const k = ((a + Math.PI) / (Math.PI * 2)) * 30 - seg;
+    if (Math.abs(k) > 0.4) return 1; // Fuge zwischen den Steinen
+    return y < cy - ry * 0.3 ? 4 : y < cy + ry * 0.4 ? 3 : 2;
+  });
+  const soilM = new Mask(W, H).ell(cx, cy, rx, ry);
+  soilFill(sp, soilM, rx * 7 + ry, { furrow: 8 });
+  // Moos auf der Kante
+  for (const [dx, dy] of [[-0.8, 0.5], [0.6, -0.8], [0.9, 0.4]]) {
+    const x = Math.round(cx + dx * (rx + 2)), y = Math.round(cy + dy * (ry + 1.6));
+    sp.put(x, y, P.moos[3]); sp.put(x + 1, y, P.moos[2]); sp.put(x, y + 1, P.moos[1]);
+  }
+  return ret(sp, Math.round(cx), Math.round(cy));
+});
+
+/** Pflanzkasten vor der Sockelmauer (w lang). Anker oben links. */
+OBJ.trough = (w) => obj(`trough|${w}`, () => OBJ.bed(w, 17, 'wood', 7));
+
+/** Rankgitter (Holz, Rautengitter) w×h, Anker unten links. */
+OBJ.trellis = (w, h) => obj(`trellis|${w}|${h}`, () => {
+  const sp = new Sp(w + 2, h + 2), M = new Mask(sp.w, sp.h);
+  for (let k = -h; k < w + h; k += 12) { M.line(1 + k, h, 1 + k + h, 1, 0.5); M.line(1 + k, 1, 1 + k + h, h, 0.5); }
+  M.each((x, y) => { if (x < 2 || x > w - 1 || y < 2 || y > h) M.del(x, y); });
+  M.rect(1, 1, 3, h).rect(w - 2, 1, 3, h).rect(1, 1, w, 2);
+  paint(sp, M, P.holz, (x, y, m) => (x <= 3 || x >= w - 2 ? (x === 1 || x === w - 2 ? 3 : 2) : y <= 2 ? (y === 1 ? 4 : 2) : !m.has(x - 1, y - 1) ? 4 : 3));
+  return ret(sp, 1, h + 1);
+});
+
+/** Pflanztisch (Werkbank) mit Rückwand, Werkzeug, Saatschalen, unterem Brett mit Töpfen/Sack. Anker oben links. */
+OBJ.bench = (w, trays = true) => obj(`bench|${w}|${trays}`, () => {
+  const H = 46, sp = new Sp(w + 2, H), rnd = R('bench' + w);
+  const TOP = 16; // Arbeitsfläche (Oberkante)
+  // Rückwand mit Werkzeug
+  const back = new Mask(sp.w, sp.h).rect(3, 2, w - 4, TOP - 2);
+  paint(sp, back, P.holz, (x, y) => (y === 2 ? 4 : (y - 2) % 5 === 4 ? 1 : x < 6 ? 3 : 2));
+  // Werkzeug an Haken: Schaufel, Rechen, Schere
+  const tools = new Mask(sp.w, sp.h);
+  tools.rect(12, 4, 1, 7).rect(11, 10, 3, 4);
+  tools.rect(24, 4, 1, 8).rect(21, 11, 7, 1);
+  paint(sp, tools, G.zinc, (x, y) => (y < 9 ? 2 : 3));
+  for (let x = 21; x <= 27; x += 2) sp.put(x, 12, G.zinc[1]);
+  sp.put(12, 4, P.holz[3]); sp.put(12, 5, P.holz[3]); sp.put(12, 6, P.holz[2]); sp.put(24, 5, P.holz[3]); sp.put(24, 6, P.holz[2]); sp.put(24, 7, P.holz[2]);
+  // kleines Bord mit Gläsern
+  const shelf = new Mask(sp.w, sp.h).rect(w - 34, 7, 26, 2);
+  paint(sp, shelf, P.holz, (x, y) => (y === 7 ? 4 : 1));
+  for (const [x, c] of [[w - 31, P.gelb], [w - 25, P.rot], [w - 19, P.lila], [w - 14, P.gelb]]) {
+    const j = new Mask(sp.w, sp.h).rect(x, 3, 4, 4);
+    paint(sp, j, G.glass, (xx, yy) => (yy === 3 ? 4 : xx === x ? 3 : 2));
+    sp.put(x + 1, 5, c[2]); sp.put(x + 2, 5, c[2]); sp.put(x + 1, 6, c[1]); sp.put(x + 2, 6, c[1]);
+  }
+  // Beine
+  for (const x of [3, w - 4]) post(sp, x, TOP + 5, H - 2, 3, P.holz);
+  for (const x of [8, w - 9]) post(sp, x, TOP + 5, H - 4, 2, P.holz);
+  // unteres Brett mit Töpfen und Sack
+  board(sp, 4, H - 11, w - 6, 3, 2, P.holz);
+  const sack = new Mask(sp.w, sp.h).poly([[10, H - 11], [11, H - 21], [14, H - 23], [21, H - 22], [23, H - 11]]);
+  paint(sp, sack, P.leinen, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : x > 19 ? 2 : 3));
+  for (let x = 13; x <= 19; x++) sp.put(x, H - 16, P.gras[2]);
+  for (const cx of [32, 38, 44]) miniPot(sp, cx, H - 11, 6, 5);
+  miniPot(sp, 38, H - 15, 6, 4);
+  miniPot(sp, 38, H - 18, 6, 3);
+  // Arbeitsfläche
+  board(sp, 1, TOP, w, 5, 3, P.holz, 14);
+  // Saatschalen mit Keimlingen
+  if (trays) for (const tx of w > 110 ? [w - 50, w - 27] : [w - 27]) {
+    const T = new Mask(sp.w, sp.h).rect(tx, TOP - 2, 22, 6);
+    paint(sp, T, P.dunkel, (x, y) => (y === TOP - 2 ? 4 : y === TOP + 3 ? 1 : 3));
+    for (let y = TOP - 1; y <= TOP + 2; y++) for (let x = tx + 1; x < tx + 21; x++) sp.put(x, y, (x - tx) % 4 === 0 ? G.soil[1] : G.soil[2]);
+    for (let x = tx + 2; x < tx + 21; x += 4) for (const y of [TOP - 1, TOP + 2]) {
+      if (rnd() < 0.15) continue;
+      sp.put(x, y - 1, P.gras[3]); sp.put(x + 1, y - 2, P.gras[4]); sp.put(x - 1, y - 2, P.gras[4]);
+    }
+  }
+  // Gießkännchen auf der Fläche
+  return ret(sp, 0, TOP);
+});
+
+/** Stellage: drei gestaffelte Bretter (Abstand 22 px), seitliche Leiterpfosten. Anker = linke Oberkante Brett 1. */
+OBJ.stand = (w) => obj(`stand|${w}`, () => {
+  const H = 62, sp = new Sp(w + 2, H);
+  // hintere Pfosten
+  for (const x of [3, w - 4]) post(sp, x, 0, 50, 2, P.holz);
+  for (let k = 0; k < 3; k++) {
+    const y = 4 + k * 22;
+    if (k > 0) for (const x of [1, w - 3]) post(sp, x, y - 2, y + 16, 3, P.holz);
+    board(sp, 1, y, w, 4, 2, P.holz, 18);
+  }
+  // vordere Beine
+  for (const x of [1, w - 3]) post(sp, x, 54, H - 2, 3, P.holz);
+  return ret(sp, 1, 4);
+});
+
+/** Wasserfass mit Eisenbändern und Wasserspiegel. Anker unten Mitte. */
+OBJ.barrel = (v = 0) => obj(`barrel|${v}`, () => {
+  const W = 24, H = 28, sp = new Sp(W, H), cx = 12;
+  const body = new Mask(W, H);
+  for (let y = 4; y < H - 1; y++) { const t = (y - 4) / (H - 6), hw = 9 + Math.sin(t * Math.PI) * 1.5; body.rect(Math.round(cx - hw), y, Math.round(hw * 2), 1); }
+  paint(sp, body, P.holz, (x, y) => {
+    const u = (x - 2) / 20;
+    if ((x - 1) % 4 === 0) return u < 0.3 ? 2 : 1; // Dauben-Fugen
+    return u < 0.28 ? 3 : u < 0.66 ? 2 : 1;
+  });
+  for (const y of [8, H - 7]) for (let x = 1; x < W - 1; x++) if (body.has(x, y)) { sp.put(x, y, x < 8 ? G.zinc[3] : G.zinc[2]); sp.put(x, y + 1, G.zinc[1]); }
+  // Oberkante + Wasser
+  const top = new Mask(W, H).ell(cx, 4.5, 10, 3.2);
+  paint(sp, top, P.holz, () => 3);
+  const water = new Mask(W, H).ell(cx, 4.8, 8, 2.2);
+  paint(sp, water, P.wasser, (x, y) => (y <= 4 && x < cx ? 3 : 2), { outline: P.holz[1] });
+  sp.put(cx - 3, 4, P.wasser[4]); sp.put(cx - 2, 4, P.wasser[4]); sp.put(cx + 3, 5, P.wasser[3]);
+  // Zapfhahn
+  if (v === 1) { sp.put(cx + 6, 18, G.zinc[3]); sp.put(cx + 7, 18, G.zinc[2]); sp.put(cx + 8, 19, G.zinc[1]); }
+  return ret(sp, cx, H - 1);
+});
+
+/** Zinkwanne mit Erde. Anker = Erdoberfläche Mitte. */
+OBJ.tub = () => obj('tub', () => {
+  const W = 26, H = 16, sp = new Sp(W, H), cx = 13;
+  const body = new Mask(W, H).poly([[2, 4], [24, 4], [22, 14], [4, 14]]);
+  paint(sp, body, G.zinc, (x, y) => (y === 9 ? 1 : x < 7 ? 3 : x > 18 ? 1 : 2));
+  for (const x of [2, 23]) { sp.put(x - (x < 10 ? 1 : -1), 6, G.zinc[0]); sp.put(x - (x < 10 ? 1 : -1), 7, G.zinc[2]); } // Griffe
+  const rim = new Mask(W, H).ell(cx, 4, 11.5, 3);
+  paint(sp, rim, G.zinc, (x, y) => (y <= 2 ? 4 : 3));
+  const soil = new Mask(W, H).ell(cx, 4.3, 9.5, 2);
+  soilFill(sp, soil, 3);
+  return ret(sp, cx, 4);
+});
+
+/** Erdsack (Jute) mit Aufdruck. Anker unten Mitte. */
+OBJ.sack = (v = 0) => obj(`sack|${v}`, () => {
+  const W = 16, H = 16, sp = new Sp(W, H);
+  const M = new Mask(W, H).poly([[2, 15], [3, 5], [5, 2], [11, 2], [13, 5], [14, 15]]);
+  paint(sp, M, P.leinen, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : x > 10 ? 2 : 3));
+  for (let x = 5; x <= 11; x++) sp.put(x, 3, P.leinen[1]);
+  const lab = v ? P.gras : P.terra;
+  for (let y = 8; y <= 10; y++) for (let x = 5; x <= 10; x++) sp.put(x, y, y === 8 ? lab[3] : lab[2]);
+  return ret(sp, 8, 15);
+});
+
+/** Topfstapel (leere Tontöpfe). Anker unten Mitte. */
+OBJ.potstack = () => obj('potstack', () => {
+  const sp = new Sp(14, 16);
+  miniPot(sp, 7, 15, 10, 6);
+  miniPot(sp, 7, 10, 10, 4);
+  miniPot(sp, 7, 7, 10, 4);
+  return ret(sp, 7, 15);
+});
+
+/** Sitzecke: Ohrensessel mit schlafender Katze, Beistelltisch mit Teekanne, Tasse und Windlicht. Anker unten links. */
+OBJ.cozy = () => obj('cozy', () => {
+  const W = 50, H = 40, sp = new Sp(W, H), rnd = R('cozy');
+  const ch = G.mustard;
+  // Rückenlehne
+  const back = new Mask(W, H).rect(3, 3, 26, 16).ell(16, 5, 13, 4);
+  paint(sp, back, ch, (x, y, m) => (!m.has(x, y - 1) ? 4 : x < 7 ? 3 : x > 25 ? 1 : (x - 3) % 8 === 7 ? 1 : 2));
+  // Sitzkissen (Karo-Decke)
+  const seat = new Mask(W, H).rect(5, 19, 22, 7);
+  paint(sp, seat, G.plaid, (x, y) => (y === 19 ? 4 : (x % 4 === 0 || y % 4 === 0) ? 1 : 3));
+  // Armlehnen
+  for (const x0 of [1, 25]) {
+    const A = new Mask(W, H).rect(x0, 14, 6, 17).ell(x0 + 3, 14, 3, 2);
+    paint(sp, A, ch, (x, y, m) => (!m.has(x, y - 1) ? 4 : x === x0 ? 3 : x === x0 + 5 ? 1 : 2));
+  }
+  // Front
+  const fr = new Mask(W, H).rect(7, 26, 18, 6);
+  paint(sp, fr, ch, (x, y) => (y === 26 ? 3 : 1));
+  for (const x of [3, 28]) { sp.put(x, 33, P.holz[1]); sp.put(x, 34, P.holz[0]); }
+  // Katze, eingerollt auf dem Kissen
+  const cat = new Mask(W, H).ell(16, 19, 7.5, 4).ell(10.5, 17.5, 3.4, 3);
+  paint(sp, cat, G.tabby, (x, y, m) => {
+    if (!m.has(x - 1, y - 1) && !m.has(x, y - 1)) return 4;
+    if ((x + 1) % 4 === 0 && x > 12 && y < 21) return 1; // Streifen
+    return y > 20 ? 2 : 3;
+  });
+  sp.put(9, 14, G.tabby[0]); sp.put(9, 15, G.tabby[3]); sp.put(12, 14, G.tabby[0]); sp.put(12, 15, G.tabby[3]); // Ohren
+  sp.put(9, 18, G.tabby[0]); sp.put(10, 18, G.tabby[0]); sp.put(12, 18, G.tabby[0]); // geschlossene Augen
+  sp.put(11, 19, P.rosa[2]);
+  for (let x = 10; x <= 21; x++) sp.put(x, 22, x < 15 ? G.tabby[1] : G.tabby[0]); // Schwanz um den Körper
+  sp.put(9, 21, G.tabby[2]); sp.put(10, 21, G.tabby[3]);
+  // Beistelltisch
+  const leg = new Mask(W, H).rect(40, 22, 2, 12).rect(37, 33, 8, 1);
+  paint(sp, leg, P.holz, (x) => (x === 40 ? 3 : 1));
+  const top = new Mask(W, H).ell(41, 21, 8, 3);
+  paint(sp, top, P.holz, (x, y) => (y <= 19 ? 4 : y >= 23 ? 1 : 3));
+  // Teekanne
+  const pot = new Mask(W, H).ell(38, 16.5, 3.4, 2.8).rect(41, 16, 2, 1);
+  paint(sp, pot, P.blau, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : x > 39 ? 2 : 3));
+  sp.put(38, 13, P.blau[0]); sp.put(38, 14, P.blau[3]);
+  // Tasse
+  const cup = new Mask(W, H).rect(44, 17, 3, 3);
+  paint(sp, cup, P.weiss, (x, y) => (y === 17 ? 3 : 2));
+  sp.put(45, 17, P.holz[1]); sp.put(47, 18, P.weiss[1]);
+  // Windlicht (Kerze im Glas) – Lichtquelle
+  const lan = new Mask(W, H).rect(42, 12, 3, 5);
+  paint(sp, lan, G.glass, () => 3);
+  sp.put(43, 15, P.lampe[3]); sp.put(43, 14, P.lampe[4]); sp.glow(43, 15, P.lampe[3]); sp.glow(43, 14, P.lampe[4]);
+  void rnd;
+  return ret(sp, 0, 34);
+});
+
+/** Flickenteppich (rund, Karo-Rand) – Anker Mitte. */
+OBJ.rug = (rx, ry) => obj(`rug|${rx}|${ry}`, () => {
+  const W = rx * 2 + 4, H = ry * 2 + 4, sp = new Sp(W, H), cx = W / 2, cy = H / 2;
+  const M = new Mask(W, H).ell(cx, cy, rx, ry);
+  paint(sp, M, G.sage, (x, y, m) => {
+    const d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2;
+    if (d > 0.72) return (x + y) % 3 === 0 ? 1 : 3;
+    if (d > 0.5) return 2;
+    return d > 0.2 ? 3 : 4;
+  });
+  return ret(sp, Math.round(cx), Math.round(cy));
+});
+
+// --- Draußen --------------------------------------------------------------------------------------
+
+/** Gemüsebeet draußen (niedrige Holzkante), mit Kohl/Salat/Möhren als kleine, ruhige Deko. */
+OBJ.outbed = (w, v = 0) => obj(`outbed|${w}|${v}`, () => {
+  const h = 20, sp = new Sp(w + 2, h + 2), rnd = R('outbed' + w + v);
+  const M = new Mask(sp.w, sp.h).rect(1, 1, w, h - 3);
+  const soilM = new Mask(sp.w, sp.h).rect(3, 3, w - 4, h - 7);
+  const front = new Mask(sp.w, sp.h).rect(1, h - 2, w, 3);
+  paint(sp, front, P.holz, (x) => ((x - 1) % 16 === 15 ? 1 : 2));
+  paint(sp, M.minus(soilM), P.holz, (x, y) => (y === 1 ? 4 : y >= h - 4 ? 3 : x === 1 ? 4 : 3));
+  soilFill(sp, soilM, w + v, { furrow: 6 });
+  // Reihen mit Gemüse (kleiner als Pflanzen-Sprites)
+  const kinds = [['kohl', 'salat'], ['moehre', 'salat'], ['kohl', 'moehre']][v % 3];
+  [6, 12].forEach((y, row) => {
+    const k = kinds[row];
+    for (let x = 7; x < w - 3; x += k === 'moehre' ? 6 : 9) {
+      const xx = x + Math.round((rnd() - 0.5) * 2);
+      if (k === 'kohl') {
+        const c = clump(sp, xx, y - 1, 3.4, 2.6, P.laubK, rnd, { marks: false, crescent: 1 });
+        sp.put(xx - 1, y - 2, P.laubK[4]); void c;
+      } else if (k === 'salat') {
+        clump(sp, xx, y - 1, 3, 2.2, P.gras, rnd, { marks: false, crescent: 1 });
+        sp.put(xx, y - 2, P.gras[4]);
+      } else {
+        for (const [dx, dy] of [[-1, -1], [0, -3], [1, -2], [1, -1], [0, -2]]) sp.put(xx + dx, y + dy, P.gras[dy < -2 ? 4 : 3]);
+        sp.put(xx, y, P.herbst[2]); sp.put(xx + 1, y, P.herbst[1]);
+      }
+    }
+  });
+  return ret(sp, 0, 0);
+});
+
+/** Lattenzaun (cremeweiß), Länge w, Anker unten links. gate: Lücke [g0, g1) für das Tor. */
+OBJ.fence = (w, g0 = -1, g1 = -1) => obj(`fence|${w}|${g0}|${g1}`, () => {
+  const H = 17, sp = new Sp(w + 2, H + 1), M = new Mask(sp.w, sp.h);
+  const inGate = (x) => x >= g0 && x < g1;
+  // Querlatten
+  for (const y of [6, 12]) for (let x = 1; x <= w; x++) if (!inGate(x)) M.rect(x, y, 1, 2);
+  // Latten mit Spitze
+  for (let x = 2; x < w - 1; x += 6) {
+    if (inGate(x) || inGate(x + 3)) continue;
+    M.rect(x, 3, 3, H - 3).add(x + 1, 2);
+  }
+  paint(sp, M, G.frame, (x, y, m) => {
+    if (y >= 6 && y <= 7 && !m.has(x, 5)) return y === 6 ? 3 : 1;
+    if (y >= 12 && y <= 13 && !m.has(x, 11)) return y === 12 ? 3 : 1;
+    if (!m.has(x - 1, y)) return 4;
+    if (!m.has(x + 1, y)) return 1;
+    return y > H - 4 ? 2 : 3;
+  });
+  // Torpfosten
+  if (g0 >= 0) for (const x of [g0 - 3, g1]) {
+    const Pm = new Mask(sp.w, sp.h).rect(x, 1, 4, H - 1);
+    paint(sp, Pm, G.frame, (xx, yy) => (yy === 1 ? 4 : xx === x ? 3 : xx === x + 3 ? 1 : 2));
+    sp.put(x + 1, 0, G.frame[0]); sp.put(x + 2, 0, G.frame[0]);
+  }
+  return ret(sp, 1, H);
+});
+
+/** Busch (Büschel-Stil) mit Blüten, Anker unten Mitte. v: Farbe der Blüten. */
+OBJ.bush = (v = 0, w = 30, h = 20) => obj(`bush|${v}|${w}|${h}`, () => {
+  const sp = new Sp(w, h), rnd = R('bush' + v + w), cx = w / 2;
+  const pal = v % 3 === 2 ? P.laubK : P.laub;
+  for (const [dx, dy, rx, ry] of [[-0.25, 0.55, 0.3, 0.42], [0.25, 0.55, 0.3, 0.42], [0, 0.35, 0.36, 0.42]])
+    clump(sp, cx + dx * w, dy * h + 1, rx * w, ry * h, pal, rnd, { outline: pal[0], marks: true });
+  const fl = [P.rosa, P.weiss, P.gelb, P.lila][v % 4];
+  for (let k = 0; k < 5; k++) bloom(sp, Math.round(cx + (rnd() - 0.5) * w * 0.6), Math.round(h * 0.25 + rnd() * h * 0.45), fl);
+  return ret(sp, Math.round(cx), h - 1);
+});
+
+/** Blumenbüschel am Wegrand (klein). */
+OBJ.flowers = (v = 0) => obj(`flowers|${v}`, () => {
+  const sp = new Sp(14, 12), rnd = R('fl' + v);
+  for (const [x, len, lean] of [[3, 5, -1], [5, 7, 0], [8, 6, 1], [10, 4, 1], [6, 4, -1]]) blade(sp, x, 11, len, lean);
+  const fl = [P.rosa, P.weiss, P.gelb, P.lila, P.rot][v % 5];
+  for (const [x, y] of [[4, 5], [8, 4], [10, 7]]) bloom(sp, x, y, fl);
+  void rnd;
+  return ret(sp, 7, 11);
+});
+
+// =================================================================================================
+//  Teile (Sprites)
+// =================================================================================================
+export const BUILD = {};
+const def = (name, fn) => { BUILD[name] = fn; };
+const fin = (o) => o.sp.finish(o.ax, o.ay);
+
+for (const k of Object.keys(TREE_BUILD)) def(k, (v) => TREE_BUILD[k](v));
+
+/** Pflanzschild (Holzstab mit Etikett). */
+def('label', (v) => {
+  const sp = new Sp(7, 11);
+  const M = new Mask(7, 11).rect(3, 4, 1, 7);
+  paint(sp, M, P.holz, () => 3);
+  const L = new Mask(7, 11).rect(1, 1, 5, 4);
+  paint(sp, L, v % 2 ? P.weiss : G.sand, (x, y) => (y === 1 ? 4 : 3));
+  const c = [P.rot, P.gras, P.gelb][v % 3];
+  sp.put(2, 3, c[2]); sp.put(3, 3, c[2]); sp.put(4, 2, c[1]);
+  return sp.finish(3, 10);
+});
+
+/** Keimling (zwei Keimblätter). */
+def('sprout', (v) => {
+  const sp = new Sp(9, 7);
+  const st = new Mask(9, 7).rect(4, 3, 1, 4);
+  paint(sp, st, P.gras, () => 2, { outline: false });
+  for (const [x, y, r] of [[2, 2, P.gras], [6, 2, P.gras]]) leaf(sp, x - (x < 4 ? 0 : 1), y, r);
+  if (v % 2) { sp.put(4, 1, P.gras[4]); sp.put(4, 0, P.gras[0]); }
+  return sp.finish(4, 6);
+});
+
+/** Pflanzschaufel, in der Erde steckend. */
+def('trowel', () => {
+  const sp = new Sp(8, 12);
+  const h = new Mask(8, 12).rect(3, 1, 2, 5);
+  paint(sp, h, P.holz, (x) => (x === 3 ? 3 : 2));
+  const b = new Mask(8, 12).poly([[2, 6], [6, 6], [5, 11], [3, 11]]);
+  paint(sp, b, G.zinc, (x) => (x < 4 ? 4 : 2));
+  return sp.finish(4, 10);
+});
+
+/** Gießkanne (v 0 Zink, 1 mint, 2 terrakotta-rot). */
+def('can', (v) => {
+  const W = 20, H = 14, sp = new Sp(W, H), ramp = [G.zinc, G.mint, P.rot][v % 3];
+  const spout = new Mask(W, H).line(13, 8, 18, 3, 0.7);
+  paint(sp, spout, ramp, () => 2);
+  const rose = new Mask(W, H).rect(17, 2, 2, 2);
+  paint(sp, rose, ramp, () => 3);
+  const body = new Mask(W, H).rect(4, 5, 10, 8);
+  paint(sp, body, ramp, (x, y) => (y === 5 ? 4 : x < 6 ? 3 : x > 11 ? 1 : 2));
+  const hd = new Mask(W, H);
+  for (let a = Math.PI; a <= Math.PI * 2; a += 0.15) hd.add(Math.round(9 + Math.cos(a) * 5), Math.round(5 + Math.sin(a) * 4));
+  paint(sp, hd, ramp, () => 2);
+  sp.put(1, 9, ramp[0]); sp.put(2, 8, ramp[2]); sp.put(2, 9, ramp[1]); sp.put(3, 8, ramp[2]);
+  return sp.finish(9, 13);
+});
+
+/** Gummistiefel (gelb/grün). */
+def('boots', (v) => {
+  const W = 14, H = 12, sp = new Sp(W, H), ramp = v % 2 ? G.mint : P.gelb;
+  for (const x0 of [1, 7]) {
+    const M = new Mask(W, H).rect(x0 + 1, 1, 4, 8).rect(x0, 8, 6, 3);
+    paint(sp, M, ramp, (x, y) => (y === 1 ? 4 : x === x0 + 1 || x === x0 ? 3 : y > 8 ? 1 : 2));
+  }
+  return sp.finish(7, 11);
+});
+
+/** Erntekorb mit Tomaten/Möhren. */
+def('harvest', (v) => {
+  const W = 18, H = 12, sp = new Sp(W, H), rnd = R('harv' + v);
+  const fr = [P.rot, P.herbst, P.gelb][v % 3];
+  for (const [x, y] of [[6, 4], [10, 3], [13, 5], [8, 6]]) {
+    const M = new Mask(W, H).ell(x, y, 2.4, 2);
+    paint(sp, M, fr, (xx, yy, m) => (!m.has(xx - 1, yy - 1) ? 4 : 2));
+  }
+  sp.put(10, 1, P.gras[3]); sp.put(11, 1, P.gras[2]);
+  const b = new Mask(W, H).poly([[2, 6], [16, 6], [14, 11], [4, 11]]);
+  paint(sp, b, P.korb, (x, y) => (y === 6 ? 4 : (x + y) % 3 === 0 ? 1 : x < 6 ? 3 : 2));
+  void rnd;
+  return sp.finish(9, 11);
+});
+
+/** Laternenpfahl (schwarz-blau, warmes Glas) – Lichtquelle. */
+def('lamppost', () => {
+  const W = 11, H = 32, sp = new Sp(W, H);
+  const pole = new Mask(W, H).rect(5, 10, 2, 21).rect(3, 29, 6, 2);
+  paint(sp, pole, P.dunkel, (x) => (x === 5 ? 4 : 2));
+  const cage = new Mask(W, H).rect(2, 2, 8, 8);
+  paint(sp, cage, P.dunkel, (x, y) => (y === 2 || y === 9 ? 3 : 1));
+  for (let y = 4; y <= 8; y++) for (let x = 3; x <= 8; x++) { const c = x === 5 || x === 6 ? P.lampe[4] : P.lampe[3]; sp.put(x, y, c); sp.glow(x, y, c); }
+  for (let x = 1; x <= 10; x++) sp.put(x, 2, P.dunkel[x < 4 ? 4 : 2]);
+  sp.put(5, 0, P.dunkel[0]); sp.put(5, 1, P.dunkel[3]); sp.put(6, 1, P.dunkel[2]);
+  return sp.finish(5, 31, { halo: { dx: 0, dy: -25, r: 30, rgb: [255, 200, 120], a: 0.4 } });
+});
+
+/** Rotkehlchen (sitzt, Anker = Füße). */
+def('robin', (v) => {
+  const W = 9, H = 8, sp = new Sp(W, H);
+  const M = new Mask(W, H).ell(4, 4, 3, 2.6).ell(6, 2.5, 1.8, 1.8);
+  paint(sp, M, P.rehbraun, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : 2));
+  for (const [x, y] of [[5, 4], [6, 4], [5, 5], [4, 5]]) sp.put(x, y, P.herbst[2]);
+  sp.put(6, 2, P.dunkel[0]); sp.put(8, 3, P.gelb[1]);
+  sp.put(1, 3, P.rehbraun[1]); sp.put(0, 3, P.rehbraun[0]);
+  sp.put(4, 7, P.dunkel[1]); sp.put(5, 7, P.dunkel[1]);
+  if (v) sp.put(6, 2, P.rehbraun[3]); // blinzelt
+  return sp.finish(4, 7);
+});
+
+/** Gartenbank draußen (Holz). */
+def('gbench', () => {
+  const W = 30, H = 16, sp = new Sp(W, H);
+  const back = new Mask(W, H).rect(2, 1, 26, 3).rect(2, 5, 26, 2);
+  paint(sp, back, G.mint, (x, y) => (y === 1 || y === 5 ? 4 : 2));
+  board(sp, 1, 8, 28, 2, 2, G.mint);
+  for (const x of [3, 25]) post(sp, x, 12, 15, 2, G.mint);
+  return sp.finish(15, 15);
+});
+
+/** Schubkarre. */
+def('barrow', () => {
+  const W = 30, H = 17, sp = new Sp(W, H), rnd = R('barrow');
+  const tub = new Mask(W, H).poly([[4, 3], [22, 3], [19, 11], [7, 11]]);
+  paint(sp, tub, P.rot, (x, y) => (y === 3 ? 4 : x < 9 ? 3 : x > 17 ? 1 : 2));
+  for (let x = 6; x <= 20; x++) { sp.put(x, 4, G.soil[2]); sp.put(x, 5, G.soil[1]); }
+  clump(sp, 11, 3, 3.5, 2.4, P.laubK, rnd, { marks: false, crescent: 1 });
+  const wh = new Mask(W, H).ell(6, 13, 3, 3);
+  paint(sp, wh, P.dunkel, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : 2));
+  const hd = new Mask(W, H).line(20, 8, 29, 12, 0.6).rect(17, 11, 1, 5);
+  paint(sp, hd, P.holz, () => 2);
+  return sp.finish(14, 16);
+});
+
+/** Kleiner Busch als Teil (unten an den Ecken des Gartens). */
+def('bush', (v) => fin(OBJ.bush(v, 30, 20)));
+def('bushs', (v) => fin(OBJ.bush(v + 1, 22, 15)));
+
+export const SZ = {
+  label: [7, 11], sprout: [9, 7], trowel: [8, 12], can: [20, 14], boots: [14, 12], harvest: [18, 12],
+  lamppost: [11, 32], robin: [9, 8], gbench: [30, 16], barrow: [30, 17], bush: [30, 20], bushs: [22, 15],
 };

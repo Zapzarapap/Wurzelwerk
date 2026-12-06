@@ -1,96 +1,82 @@
-"""Sonnenblume – Blumenwiese. Hoher kräftiger Stängel, große Blätter, riesige Körbchenblüte."""
+"""Sonnenblume – Blumenwiese. Hoher kräftiger Stängel, große Blätter mit hellen Spitzen,
+riesige Körbchenblüte (leuchtend gelbe Blütenblätter, warme Scheibe)."""
 REGION = "blumenwiese"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import ray_flower, seed_disc, stamp
+from parts_blumenwiese import meadow_ground, stem2, leaf_at, bloom, petals, stamp, LEAF
 
 VARIANTS = {
     "gelb": None,
-    "rotbraun": {"petal_yellow": "bw_russet"},
+    "rotbraun": {"bw_yellow": "bw_russet"},
 }
 
 BY = 29
 
 
-def thick(sp, x0, y0, x1, y1, bend=0.0):
-    stalk(sp, x0 + 1, y0, x1 + 1, y1, bend=bend, tone=SHADE)
-    stalk(sp, x0, y0, x1, y1, bend=bend, tone=BASE)
+def leaf(sp, bx, by, ang, L, W, bend=0.0):
+    leaf_at(sp, LEAF, bx, by, ang, L, W, bend=bend, power=0.9, base_w=0.3, veins=0)
 
 
-def leaf(sp, bx, by, ang, L, W):
-    """Herzblatt mit kurzem Blattstiel, der vom Stängel (bx,by) abgeht."""
-    import math
-    a = math.radians(ang)
-    px, py = bx + math.cos(a) * 2.5, by + math.sin(a) * 2.5
-    stalk(sp, bx, by, px, py)
-    heart_leaf(sp.layer("leaf"), px, py, ang + 12 * (1 if math.cos(a) < 0 else -1), L, W, midrib=True, vein=SHADE)
+def head(sp, x, y, R, rc, n=12):
+    n = 8 if R < 6 else (9 if R < 8 else 10)
+    petals(sp, "bw_yellow", x, y, R, n, 1.5 if R < 6 else 1.9, r0=rc - 0.5, rot=0.3)
+    c = sp.layer("bw_disc", shading=False)
+    for py in range(int(y - rc - 2), int(y + rc + 3)):
+        for px in range(int(x - rc - 2), int(x + rc + 3)):
+            dx, dy = px + 0.5 - x, py + 0.5 - y
+            d = (dx * dx + dy * dy) ** 0.5
+            if d <= rc:
+                lit = -(dx + dy) / max(d, 0.01)
+                t = LIGHT if lit > 0.45 else (SHADE if lit < -0.4 else BASE)
+                c.px(px, py, t)
+    if rc >= 2.5:
+        c.px(int(x - rc * 0.5), int(y - rc * 0.5), HIGHLIGHT)
 
 
-BUD = [".l.l.b.",
-       "lhlhlbs",
-       "hlhlbbs",
-       "lhbbbss",
-       ".lbbss.",
-       "..s.s.."]
-
-
-def head(sp, x, y, R, disc, n=15):
-    ray_flower(sp, "petal_yellow", x, y, R, disc, n, ysc=0.92, rot=0.25, notch=0.32 if R > 6 else 0.2,
-               groove=0.17, inner_dark=0.6)
-    seed_disc(sp, "soil", x, y, disc, disc * 0.92)
-
-
-def bud(sp, x, y, r, open_=False):
-    """Knospe mit spitzen Hüllblättern; open_: erste gelbe Blütenblätter schauen hervor."""
-    if open_:
-        ray_flower(sp, "petal_yellow", x + 0.5, y, r * 1.9, r * 0.8, 12, ysc=0.9, notch=0.3, groove=0.12)
-    stamp(sp, x + 0.5, y + 0.5, BUD, "leaf")
-
-
-def sprout_bud(sp, x, y):
-    """Mini-Knospe mit gelbem Schimmer (Stufe 1)."""
-    b = sp.layer("leaf")
-    b.ellipse(x, y, 1.7, 1.6)
-    t = sp.layer("petal_yellow", outline=False, shading=False)
-    t.px(round(x - 1.5), round(y - 1.5), BASE)
-    t.px(round(x - 0.5), round(y - 2.5), LIGHT)
-    t.px(round(x + 0.5), round(y - 1.5), BASE)
+def bud(sp, x, y):
+    """Knospe: grüne Hülle mit gelbem Schimmer."""
+    b = sp.layer(LEAF, shading=False)
+    for (dx, dy, t) in ((0, 0, LIGHT), (1, 0, BASE), (-1, 1, LIGHT), (0, 1, BASE), (1, 1, SHADE), (0, 2, SHADE), (-1, 2, BASE)):
+        b.px(x + dx, y + dy, t)
+    t = sp.layer("bw_yellow", outline=False, shading=False)
+    t.px(x - 1, y - 1, BASE)
+    t.px(x, y - 1, HIGHLIGHT)
+    t.px(x + 1, y - 1, LIGHT)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
-        thick(sp, 15, BY, 15, 24, bend=0.3)
-        leaf(sp, 15, 27, -150, 4.5, 2.6)
-        leaf(sp, 16, 26, -30, 4.5, 2.6)
-        sprout_bud(sp, 15.5, 22.5)
+        stem2(sp, [(15, BY), (15, 26), (15, 23)])
+        leaf(sp, 15, 27, -150, 5, 2.4)
+        leaf(sp, 16, 26, -30, 5, 2.4)
+        bud(sp, 15, 21)
     elif stage == 2:
-        thick(sp, 15, BY, 15, 18, bend=0.5)
-        leaf(sp, 15, 27, -160, 6, 3.2)
-        leaf(sp, 15, 25, -20, 6, 3.2)
-        head(sp, 15, 14.5, 5.4, 2.0, n=11)
+        stem2(sp, [(15, BY), (15, 22), (15, 18)])
+        leaf(sp, 15, 27, -124, 7.5, 3.0)
+        leaf(sp, 16, 25, -32, 7, 3.0)
+        head(sp, 15.5, 14, 5.0, 1.9, n=10)
     elif stage == 3:
-        thick(sp, 15, BY, 15, 16, bend=1)
-        leaf(sp, 15, 27, -168, 6.5, 3.2)
-        leaf(sp, 16, 23, -12, 6.5, 3.2)
-        leaf(sp, 15, 20, -150, 5, 2.6)
-        head(sp, 15, 11.5, 6.8, 2.7, n=13)
+        stem2(sp, [(15, BY), (15, 20), (15, 16)])
+        leaf(sp, 15, 27, -146, 9.5, 3.0)
+        leaf(sp, 16, 24, -34, 9.5, 3.0)
+        leaf(sp, 15, 21, -122, 6, 2.6)
+        head(sp, 15.5, 11.5, 6.4, 2.6, n=12)
     elif stage == 4:
-        thick(sp, 15, BY, 15, 15, bend=1.5)
-        leaf(sp, 15, 27, -170, 7.5, 3.6)
-        leaf(sp, 16, 24, -10, 7.5, 3.6)
-        leaf(sp, 15, 21, -150, 6, 3.0)
-        leaf(sp, 16, 18, -35, 5.5, 2.6)
-        head(sp, 14.5, 10.5, 7.8, 3.2)
+        stem2(sp, [(15, BY), (15, 20), (15, 15)])
+        leaf(sp, 15, 27, -146, 10.5, 3.3)
+        leaf(sp, 16, 24, -34, 10.5, 3.3)
+        leaf(sp, 15, 21, -124, 7.5, 3.0)
+        leaf(sp, 16, 19, -58, 6.5, 2.6)
+        head(sp, 15.5, 10, 7.6, 3.1, n=13)
     else:
-        thick(sp, 15, BY, 14, 15, bend=2)
-        stalk(sp, 16, 24, 25, 20, bend=-1)
-        leaf(sp, 15, 27, -172, 8, 4.0)
-        leaf(sp, 16, 24, -8, 7.5, 3.8)
-        leaf(sp, 15, 21, -150, 6, 3.0)
-        leaf(sp, 15, 19, -35, 5.5, 2.8)
-        head(sp, 25, 16.5, 4.8, 1.8, n=11)
-        head(sp, 14.5, 9.5, 8.8, 3.7)
+        stem2(sp, [(15, BY), (15, 20), (15, 14)])
+        stem2(sp, [(16, 25), (21, 21), (25, 19)])
+        leaf(sp, 15, 27, -148, 11, 3.5)
+        leaf(sp, 16, 24, -32, 11, 3.5)
+        leaf(sp, 15, 21, -124, 8, 3.2)
+        leaf(sp, 16, 19, -56, 7, 2.8)
+        head(sp, 25, 15.5, 4.4, 1.6, n=10)
+        head(sp, 14.5, 9, 8.6, 3.6, n=14)
     return sp

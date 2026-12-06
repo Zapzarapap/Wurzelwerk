@@ -10,14 +10,14 @@ REGION = "pflanzenhandlung"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, rib
 
 VARIANTS = {
-    "weiss": {"petal_red": "petal_white"},
-    "rosa": {"petal_red": "petal_pink"},
-    "lila": {"petal_red": "petal_purple"},
-    "gelb": {"petal_red": "petal_yellow"},
+    "weiss": {"ph_petal_red": "ph_petal_white"},
+    "rosa": {"ph_petal_red": "ph_petal_pink"},
+    "lila": {"ph_petal_red": "ph_petal_purple"},
+    "gelb": {"ph_petal_red": "ph_petal_yellow"},
 }
 
 STAKE_X = 19
@@ -40,7 +40,7 @@ FLOWER = ["..P..",
 def flower(sp, x0, y0):
     """Phalaenopsis-Blüte von vorn (5x5, links oben = x0, y0): oberes Kelchblatt,
     zwei breite Kronblätter, zwei untere Kelchblätter, dunkle Lippe in der Mitte."""
-    f = sp.layer("petal_red")
+    f = sp.layer("ph_petal_red")
     lip = sp.layer("ph_orchid_lip", outline=False, shading=False)
     for dy, row in enumerate(FLOWER):
         for dx, ch in enumerate(row):
@@ -54,7 +54,7 @@ def flower(sp, x0, y0):
 
 
 def bud(sp, x, y, big=False):
-    b = sp.layer("petal_red")
+    b = sp.layer("ph_petal_red")
     b.px(x, y)
     if big:
         b.px(x + 1, y)
@@ -98,14 +98,14 @@ SPIKE = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
-    pot(sp, "cream")
+    sp = PSprite()
+    pot(sp, "ph_pot_cream")
     sd = SPIKE[stage]
     if sd["stake"] is not None:
         st = sp.layer("ph_bamboo", outline=False, shading=False)
         st.rect(STAKE_X + 1, sd["stake"], STAKE_X + 1, SOIL_Y - 1, tone=BASE)
         st.px(STAKE_X + 1, sd["stake"] - 1, LIGHT)
-    sk = sp.layer("stem", outline=False, shading=False)
+    sk = sp.layer("ph_stem", outline=False, shading=False)
     sk.line(STAKE_X - 1, SOIL_Y - 1, STAKE_X, 19, tone=SHADE)
     pts = sd["pts"]
     sk.line(STAKE_X, 19, *pts[0], tone=SHADE)

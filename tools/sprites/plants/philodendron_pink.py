@@ -11,7 +11,7 @@ REGION = "pflanzenhandlung"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem
 
 POLE_X = 15  # Moosstab (2 px)
@@ -42,7 +42,7 @@ STAGES = {
     5: dict(pole=7, leaves=[
         (15, 9, 11.5, 7.5, -125, 9.0, 3.6, -16, 0, "half"),
         (16, 11, 21, 10, -45, 9.5, 3.7, 20, 0, "splash"),
-        (15, 14, 9.5, 12.5, -170, 9.5, 3.6, -24, 0, "dot"),
+        (15, 14, 10.5, 12.5, -170, 9.5, 3.6, -24, 0, "dot"),
         (16, 17, 21.5, 16.5, -6, 9.0, 3.5, 26, 0, ""),
         (15, 21, 10, 21, 165, 7.5, 3.0, -16, 0, "half2"),
         (16, 22, 20.5, 22.5, 30, 6.0, 2.5, 14, 0, "splash"),
@@ -82,7 +82,7 @@ def blade(sp, bx, by, ang, L, W, bend, pat, seed):
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp, "ph_pot_cream")
     plan = STAGES[stage]
     if plan["pole"] is not None:

@@ -2,7 +2,7 @@
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, LIGHT, BASE, SHADE
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem, veins, herringbone, uv_to_xy
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung, jung?, Stielbiegung)
@@ -28,14 +28,14 @@ STAGES = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     for (sx, bx, by, ang, L, W, bend, young, sb) in STAGES[stage]:
         stem(sp, sx, SOIL_Y, bx, by, bend=sb, thick=2 if L >= 7 else 1)
         ramp = "ph_dragon_young" if young else "ph_silver"
         lay, cells = leaf(sp, ramp, bx, by, ang, L, W, "heart", bend=bend)
-        n = 1 if L < 7 else 2
+        n = 0 if W < 4.2 else (1 if W < 5.4 else 2)
         veins(sp, "ph_silver_vein", cells,
-              herringbone(L, W, n=n, t0=0.2, t1=0.55, slope=0.9, reach=0.72),
+              herringbone(L, W, n=n, t0=0.24, t1=0.55, slope=0.9, reach=0.74, gap=0.9),
               tone=SHADE if not young else BASE, geom=uv_to_xy(bx, by, ang, L, bend))
     return sp

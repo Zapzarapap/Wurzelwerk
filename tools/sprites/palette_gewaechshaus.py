@@ -1,90 +1,89 @@
-"""Zusatzrampen für die Region Gewächshaus. [outline, shade, base, light, highlight]"""
+"""Zusatzrampen für die Region Gewächshaus (Stil „Cozy Chunky“, STYLE2.md).
+[outline, shade, base, light, highlight]. Outline = dunkelste Farbe, leicht lila/blau getönt
+(nie Schwarz); Schatten kippen ins Kühle (Türkis/Blau/Magenta), Lichter ins Warme."""
 
 EXTRA = {
-    # Beeterde (dunkler und feuchter als der Topf-Boden "soil")
-    "gh_earth":          ["#1c1410", "#2c1e16", "#3e2a1e", "#54382a", "#704e3a"],
+    # Beet (Erde, Holzkante)
+    "gh_earth":          ["#34182a", "#58303a", "#7c4a44", "#9c6650", "#c08a68"],
+    "gh_wood":           ["#3e2a2c", "#7a4a38", "#a8683f", "#cf8f55", "#ecb878"],
+    "gh_cream":          ["#5a4458", "#b09ca4", "#e8d8c2", "#f8eedc", "#fffaf0"],
+
+    # Blattwerk
+    "gh_leaf":           ["#1b4a3a", "#2b7a4b", "#3f9e4f", "#62c256", "#9be06a"],
+    "gh_leaf_deep":      ["#173b4a", "#1f6a52", "#2f8f4a", "#58b852", "#96dc6a"],
+    "gh_stem":           ["#24543a", "#2c7a48", "#3f9e4f", "#78c85a", "#b4ec7c"],
+    "gh_cuke":           ["#173b3a", "#1f7a48", "#3ab040", "#74dc52", "#c8ff90"],
+    "gh_basil":          ["#1a4a30", "#2e8a3a", "#52b848", "#84dc58", "#c4f47c"],
+    "gh_eggplant_leaf":  ["#1a3b4a", "#25605e", "#35886c", "#58b088", "#98e0b0"],
+    "gh_zucchini_leaf":  ["#173b4a", "#25746a", "#38a070", "#68cc86", "#b0f4b4"],
+    "gh_pea":            ["#17404a", "#1f7a5a", "#3aa86a", "#6cd48c", "#b8f4b8"],
+    "gh_carrot_leaf":    ["#173b3a", "#1f7a48", "#38a848", "#6ad050", "#aef07a"],
+    "gh_lettuce":        ["#1b4a3a", "#3a9a44", "#74d04c", "#a8ec68", "#e0ffa0"],
+    "gh_lettuce_heart":  ["#2a5a3a", "#58b04a", "#a0e060", "#d0f888", "#f8ffc0"],
+    "gh_lettuce_red":    ["#3a0e38", "#7a1e5a", "#b83a6a", "#e06888", "#ffb0c0"],
+    "gh_corn_leaf":      ["#1a4a3a", "#2b8a4b", "#4cb050", "#7ad45a", "#b4f07a"],
+    "gh_corn_husk":      ["#1f5a3a", "#3a9a48", "#6cc850", "#9ce86a", "#d0ffa0"],
+    "gh_rosemary":       ["#17403a", "#25705a", "#3a9878", "#68c498", "#a8f0c8"],
+    "gh_rosemary_wood":  ["#3a2430", "#6e3d2e", "#96593a", "#b87a4c", "#d9a066"],
+
+    # Blüten
+    "gh_petal_white":    ["#5a4a70", "#b8a8d0", "#eee4ee", "#fffafc", "#ffffff"],
+    "gh_petal_yellow":   ["#7a3c10", "#d4881a", "#ffc82c", "#ffe45c", "#fff8b0"],
+    "gh_petal_orange":   ["#6a2410", "#d04a1a", "#ff8a2c", "#ffb050", "#ffe090"],
+    "gh_petal_pink":     ["#6a2a5a", "#c85a90", "#f088b4", "#ffb4d0", "#ffe4ee"],
+    "gh_petal_purple":   ["#3c2860", "#7a4cb0", "#a870e0", "#cc9cf4", "#f0d8ff"],
+    "gh_petal_lightblue":["#283c8a", "#4c6ee0", "#7ca0ff", "#b0ccff", "#e8f0ff"],
 
     # Tomaten
-    "gh_tomato_red":     ["#4e1418", "#9a2224", "#d63a2c", "#f06a48", "#fcae88"],
-    "gh_tomato_yellow":  ["#5a3c0c", "#b07a14", "#ecb424", "#f8d450", "#fdf090"],
-    "gh_tomato_green":   ["#243a1c", "#3e6a2c", "#6a9a3c", "#92bc54", "#bcd878"],
-
-    # Gurke
-    "gh_cuke":           ["#16301c", "#245a2c", "#3a8238", "#62aa48", "#9ad26a"],
-
-    # Basilikum (glänzend, leicht gelbstichiges Grün)
-    "gh_basil":          ["#1c3c22", "#2c6a30", "#4a9a3a", "#82c850", "#c4ee86"],
-
-    # Melone: helle Schale + dunkle Streifen
-    "gh_melon":          ["#2c4a22", "#5a8a38", "#8cb850", "#bcd878", "#e2f2ac"],
-    "gh_melon_stripe":   ["#14301a", "#1e5028", "#2c7038", "#3e9048", "#62b45a"],
-
-    # Kürbis
-    "gh_pumpkin_orange": ["#5a2410", "#a8481a", "#e8762a", "#f8a048", "#fdcc84"],
-    "gh_pumpkin_green":  ["#1a3a2a", "#2a5e40", "#3e8456", "#5ea872", "#92cc98"],
-    "gh_pumpkin_beige":  ["#6a5030", "#b49460", "#d8bc84", "#ecd8a8", "#f8f0d0"],
+    "gh_tomato_red":     ["#4a1030", "#b01830", "#ee3828", "#ff6c48", "#ffc8a8"],
+    "gh_tomato_yellow":  ["#5a2a14", "#d08210", "#ffc820", "#ffe450", "#fffab0"],
+    "gh_tomato_green":   ["#1b4a3a", "#3f8a3a", "#7ccc48", "#b0ec68", "#e6ffa8"],
+    "gh_tomato_unripe":  ["#1b4a3a", "#3f8a3a", "#7ccc48", "#b0ec68", "#e6ffa8"],
 
     # Chili
-    "gh_chili_red":      ["#4a1018", "#8e1c22", "#cc2a24", "#ec5236", "#fa8c64"],
-    "gh_chili_yellow":   ["#5a420c", "#b08414", "#f0c020", "#fcdc50", "#fef69a"],
-    "gh_chili_green":    ["#1e4a22", "#3c7c34", "#5ea844", "#8cd05c", "#c0ee90"],
+    "gh_chili_red":      ["#4a0c2a", "#b01430", "#ee2c2c", "#ff6040", "#ffb090"],
+    "gh_chili_yellow":   ["#5a2a14", "#d08a10", "#ffd020", "#ffee58", "#fffcb0"],
+    "gh_chili_green":    ["#16404a", "#2a8040", "#52c040", "#90e858", "#d0ffa0"],
+    "gh_chili_orange":   ["#5a1a1e", "#c43a1c", "#ff7820", "#ffa840", "#ffe0a0"],
+    "gh_chili_unripe":   ["#1b4a3a", "#3a8a38", "#6ccc44", "#a8ec60", "#e4ffa8"],
 
-    # unreife Früchte: heller/gelblicher als das Laub, damit sie sich abheben
-    "gh_tomato_unripe":  ["#2e4a1a", "#5e8a2e", "#90bc46", "#b8d86a", "#e2f0a4"],
-    "gh_chili_unripe":   ["#2c4a16", "#5a8a24", "#8cbc38", "#b6dc5c", "#e4f6a0"],
-    "gh_chili_orange":   ["#5a2410", "#a8481a", "#ec7424", "#f8a044", "#fdd084"],
+    # Paprika
+    "gh_paprika_red":    ["#4a0c2a", "#b01430", "#ee2c2c", "#ff6040", "#ffd0b8"],
+    "gh_paprika_yellow": ["#5a2a14", "#d08a10", "#ffd020", "#ffee58", "#fffcd0"],
+    "gh_paprika_orange": ["#5a1a1e", "#c43a1c", "#ff7820", "#ffa840", "#ffe8c0"],
+    "gh_paprika_green":  ["#16404a", "#2a8040", "#52c040", "#90e858", "#e0ffb0"],
 
-    # Butternut (glatt, sandbeige-orange)
+    # Aubergine, Zucchini
+    "gh_aubergine":      ["#1e0c3a", "#3c1a78", "#6a34b0", "#9a5ce0", "#e0c8ff"],
+    "gh_zucchini":       ["#0e3a3a", "#1a6a46", "#2a9a48", "#58c850", "#b8f48a"],
+
+    # Kürbis, Melone
+    "gh_pumpkin_orange": ["#6a1e2a", "#c24020", "#f27a2a", "#ffa840", "#ffe08a"],
+    "gh_pumpkin_green":  ["#16384a", "#1f6a5a", "#34966a", "#62c488", "#a8f0b8"],
+    "gh_pumpkin_beige":  ["#5a3a3a", "#b88a56", "#e6b878", "#f8d9a0", "#fff2cc"],
     "gh_butternut":      ["#6a4422", "#b07a40", "#dca462", "#f0c688", "#fae4b8"],
+    "gh_melon":          ["#2a5a3a", "#4a9a50", "#8cd060", "#c0ec84", "#eaffb8"],
+    "gh_melon_stripe":   ["#103a30", "#1c6a44", "#2a9650", "#40c060", "#7ee080"],
 
     # Erdbeere
-    "gh_strawberry":     ["#4a0e1a", "#a01a26", "#dc2c30", "#f45a48", "#fca088"],
-    "gh_strawberry_raw": ["#4a5a2a", "#98ac58", "#d0dc96", "#ecf2c4", "#fafde6"],  # unreif, weißlich-grün
-    "gh_strawberry_half": ["#5a2024", "#b8503c", "#ee7e5a", "#fba286", "#fed4bc"],  # halbreif, rosig-orange
-
-    # Paprika (glänzend, sehr helle Glanzlichter)
-    "gh_paprika_red":    ["#4a0c12", "#9a1a1e", "#d8302a", "#f26446", "#fec4a8"],
-    "gh_paprika_yellow": ["#5a400a", "#b88a14", "#f2c624", "#fce45a", "#fffad0"],
-    "gh_paprika_orange": ["#5a240a", "#b04c14", "#f07a1e", "#fca64a", "#fee0b4"],
-    "gh_paprika_green":  ["#163a14", "#2e6a20", "#4a9a2c", "#76c044", "#d0f0a0"],
-
-    # Aubergine: Frucht dunkellila glänzend, Laub graugrün, Kelch grau-grün
-    "gh_aubergine":      ["#1c0c26", "#3a1c4e", "#572c70", "#7a4896", "#c4a4e0"],
-    "gh_eggplant_leaf":  ["#24342a", "#3c5644", "#5a7a5e", "#7e9e7c", "#a8c2a0"],
-
-    # Zucchini: dunkelgrün mit hellen Sprenkeln
-    "gh_zucchini":       ["#10301a", "#1f5428", "#327a38", "#56a04a", "#a6d886"],
+    "gh_strawberry":     ["#4a0c2a", "#b0162c", "#f02c34", "#ff6048", "#ffc0a8"],
+    "gh_strawberry_raw": ["#3a5a3a", "#88b058", "#d0e890", "#f0fcc0", "#ffffe8"],
+    "gh_strawberry_half": ["#5a1a30", "#d04030", "#ff8048", "#ffa868", "#ffe0b8"],
 
     # Mais
-    "gh_corn_leaf":      ["#21401e", "#38682c", "#56963a", "#82bc4e", "#b8dc78"],
-    "gh_corn_kernel":    ["#6a480c", "#c0861a", "#eebc30", "#f8d85a", "#fdf09c"],
-    "gh_corn_husk":      ["#34502a", "#62883e", "#94b65c", "#bed686", "#e2eeb4"],
-    "gh_corn_silk":      ["#5a2e14", "#8e5024", "#c27a3c", "#dca462", "#f0cc90"],
-    "gh_corn_tassel":    ["#66522a", "#a68a48", "#ccb068", "#e4cc8a", "#f4e6b6"],
+    "gh_corn_kernel":    ["#7a3a10", "#d89010", "#ffc830", "#ffe058", "#fff8b0"],
+    "gh_corn_silk":      ["#5a2030", "#a04a30", "#d88a48", "#f0b868", "#ffe0a0"],
+    "gh_corn_tassel":    ["#6a4a28", "#b88a40", "#e4bc5a", "#f8dc84", "#fff4c0"],
 
-    # Karotte: fein gefiedertes Kraut, Rübe in Orange/Gelb/Lila
-    "gh_carrot_leaf":    ["#1c3c1c", "#2c6a2a", "#48983a", "#78c24e", "#b4e278"],
-    "gh_carrot":         ["#5a220c", "#ac4612", "#ea7620", "#faa444", "#fed28c"],
-    "gh_carrot_yellow":  ["#5a400c", "#b48416", "#eebc2a", "#fad85a", "#fef2a4"],
-    "gh_carrot_purple":  ["#2a0c26", "#561a48", "#82306c", "#a8508e", "#d48cbc"],
+    # Wurzelgemüse
+    "gh_carrot":         ["#6a1a24", "#c8421a", "#ff7c1c", "#ffa840", "#ffe090"],
+    "gh_carrot_yellow":  ["#6a3a14", "#d09010", "#ffcc24", "#ffe85a", "#fffcb0"],
+    "gh_carrot_purple":  ["#2a0c3a", "#5a1c78", "#8a38a8", "#b865d0", "#e8b0f0"],
+    "gh_radish":         ["#4a0c30", "#b01c40", "#f03a54", "#ff708a", "#ffc4cc"],
+    "gh_radish_pink":    ["#5a1c44", "#c04a78", "#f27aa4", "#ffa8c4", "#ffe0ec"],
+    "gh_radish_purple":  ["#2a0c40", "#5a1e8a", "#8a3cc0", "#b468e0", "#e8b8ff"],
+    "gh_radish_white":   ["#4a4a70", "#a8a8cc", "#e4e4f0", "#fafaff", "#ffffff"],
 
-    # Kopfsalat: hellgrün, Herz noch heller/gelblicher; rote Sorte für die äußeren Blätter
-    "gh_lettuce":        ["#2a481c", "#4a7c2c", "#76ae40", "#a2d460", "#d2ee96"],
-    "gh_lettuce_heart":  ["#3a5420", "#6a9634", "#9cc84c", "#c4e274", "#ecf8b8"],
-    "gh_lettuce_red":    ["#36101e", "#681e34", "#922f48", "#b8525c", "#dc8c84"],
-
-    # Erbse: bläulich-bereiftes Laub, Schoten frisch grün
-    "gh_pea":            ["#1c3a2a", "#2c5e40", "#468a58", "#72b276", "#a8d8a0"],
-    "gh_pea_pod":        ["#2a4a16", "#5a8e2a", "#86be40", "#b0de62", "#e0f6a6"],
-
-    # Radieschen
-    "gh_radish":         ["#4a0c1e", "#901a32", "#d0304a", "#ee6070", "#fca8b0"],
-    "gh_radish_pink":    ["#5a1c36", "#a4405e", "#dc7090", "#f4a0b8", "#fcd0dc"],
-    "gh_radish_purple":  ["#280c2e", "#4e1c58", "#782e84", "#a050aa", "#d08cd6"],
-    "gh_radish_white":   ["#5e5a5c", "#a8a2a2", "#dad6d2", "#f2f0ea", "#ffffff"],
-
-    # Rosmarin: graugrüne Nadeln, verholzte Zweige, hellblaue Blüten
-    "gh_rosemary":       ["#1c2e26", "#30483c", "#4e6a58", "#78967e", "#aec4aa"],
-    "gh_rosemary_wood":  ["#2e2016", "#4c3626", "#6c5038", "#8e6e50", "#b29470"],
-    "gh_petal_lightblue":["#283c6c", "#4c6eb2", "#7ca2e0", "#a8c8f2", "#dae8fc"],
+    # Erbse
+    "gh_pea_pod":        ["#1b4a2a", "#3a9a30", "#6ccc3c", "#a0ec58", "#e0ffa0"],
 }

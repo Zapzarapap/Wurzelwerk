@@ -8,7 +8,7 @@ hängen an langen Stielen nach außen; Stufe 5 mit Ableger („Kindel“) am Top
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import stem
 
 
@@ -42,7 +42,7 @@ def coin(sp, cx, cy, r, squash=0.8, ramp="ph_pilea"):
 
 
 def petiole(sp, x0, y0, x1, y1, bend=0.0):
-    s = sp.layer("stem", outline=False, shading=False)
+    s = sp.layer("ph_stem", outline=False, shading=False)
     mx, my = (x0 + x1) / 2 + bend, (y0 + y1) / 2 - abs(bend) * 1.2
     s.curve([(x0, y0), (mx, my), (x1, y1)], tone=BASE)
     return s
@@ -92,7 +92,7 @@ STAGES = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     plan = STAGES[stage]
     if plan.get("pup"):

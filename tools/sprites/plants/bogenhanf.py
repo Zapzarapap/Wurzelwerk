@@ -10,7 +10,7 @@ REGION = "pflanzenhandlung"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf
 
 # (Fuß x, Winkel, Länge, halbe Breite, Biegung) – hinten -> vorn
@@ -66,11 +66,10 @@ def sword(sp, fx, ang, L, W, bend, seed):
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp, "ph_pot_cream")
     for i, (fx, ang, L, W, bend) in enumerate(STAGES[stage]):
         sword(sp, fx, ang, L, W, bend, i)
     # Erde vor die Blattfüße, damit sie aus dem Topf wachsen
-    s = sp.layer("soil", outline=False, shading=False)
-    s.rect(11, 24, 20, 24, tone=SHADE)
+    soil_strip(sp)
     return sp

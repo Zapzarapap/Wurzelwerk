@@ -6,13 +6,12 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import stalk
-from parts_gewaechshaus import (greenhouse_ground, brushwood, winding_stem, pea_bloom, pea_pod,
+from parts_gewaechshaus import (stem, blob_leaf, greenhouse_ground, brushwood, winding_stem, pea_bloom, pea_pod,
                                 tendril, SOIL_Y)
 
 VARIANTS = {
     "weiss": None,
-    "lila": {"petal_white": "petal_purple"},   # violett blühende Sorten (z. B. Kapuzinererbse)
+    "lila": {"gh_petal_white": "gh_petal_purple"},   # violett blühende Sorten (z. B. Kapuzinererbse)
 }
 
 LEAF = "gh_pea"
@@ -56,10 +55,9 @@ PODS = {
 def leaflet_pair(sp, x, y, r, side):
     """Ein Blatt an einem Knoten: kurzer Blattstiel, zwei runde Fiederblättchen
     (oben größer), dazu ein kleines Nebenblatt am Stängel. side = Richtung."""
-    stalk(sp, x, y, x + side * 3, y - 2, ramp="stem", tone=BASE)
-    for (dx, dy, rr) in ((side * 3.2, -2.6, r), (side * 2.0, 0.4, r * 0.75)):
-        l = sp.layer(LEAF)
-        l.ellipse(x + dx, y + dy, rr, rr * 0.8)
+    stem(sp, [(x, y), (x + side * 3, y - 2)])
+    for (dx, dy, rr) in ((side * 3.4, -2.8, r * 1.2), (side * 2.0, 0.6, r * 0.9)):
+        blob_leaf(sp, LEAF, x + dx, y + dy, rr, rr * 0.85)
 
 
 def draw(stage: int) -> Sprite:
@@ -70,7 +68,7 @@ def draw(stage: int) -> Sprite:
     for vi, (vx, vtop, ph) in enumerate(VINES[stage]):
         _, pts = winding_stem(sp, vx, vtop, amp=1.0 if stage > 1 else 0, freq=0.6, phase=ph)
         r = 1.2 if stage <= 2 else 1.5
-        step = 4 if stage >= 3 else 3
+        step = 5 if stage >= 3 else 4
         for k, (x, y) in enumerate(pts[2::step]):
             side = 1 if (k + vi) % 2 == 0 else -1
             if stage == 1:

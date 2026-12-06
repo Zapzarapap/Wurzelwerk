@@ -1,98 +1,85 @@
-"""Mohn – Blumenwiese. Farbe wird zufällig aus den natürlichen Farben gewählt."""
+"""Mohn – Blumenwiese. Leuchtende Schalenblüte mit dunkler Mitte auf langem Stiel,
+nickende Knospen, gefiederte blaugrüne Blätter. Farbe wird aus den natürlichen Farben gewählt."""
 REGION = "blumenwiese"
 
-from pixel import Sprite, SHADE, BASE, LIGHT
-from parts import heart_leaf, stalk, meadow_ground
+from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
+from parts_blumenwiese import meadow_ground, thin, leaf_at, bloom, stamp
 
 VARIANTS = {
     "rot": None,
-    "orange": {"petal_red": "petal_orange"},
-    "rosa": {"petal_red": "petal_pink"},
-    "weiss": {"petal_red": "petal_white"},
+    "orange": {"bw_red": "bw_orange"},
+    "rosa": {"bw_red": "bw_pink"},
+    "weiss": {"bw_red": "bw_white"},
 }
 
 BASE_Y = 29
+SAGE = "bw_sage"
 
 
 def rosette(sp, n, L):
-    angles = [-160, -20, -125, -55, -95][:n]
-    for i, a in enumerate(angles):
-        lay = sp.layer("leaf_sage")
-        heart_leaf(lay, 15.5, BASE_Y, a, L - (i % 2), 1.5, notch=False, midrib=False)
+    spec = [(-2, -150, 1.0), (2, -30, 1.0), (-1, -118, 1.1), (1, -62, 1.1), (0, -92, 0.8)][:n]
+    for (dx, a, f) in spec:
+        leaf_at(sp, SAGE, 15.5 + dx, BASE_Y, a, (L + 2) * f, 1.5, power=0.9, base_w=0.3, rib=False, scallop=2.0)
 
 
 def flower(sp, x, y, r):
-    """Mohnblüte als offener Kelch, leicht von oben gesehen."""
-    ry = r * 0.78
-    p = sp.layer("petal_red")
-    p.ellipse(x, y, r, ry)
-    # gewellter Rand: oben mittig eine kleine Delle
-    p.erase(round(x - 0.5), round(y - ry))
-    # Innenseite des Kelchs (dunkler) + schwarze Mitte
-    inner = sp.layer("petal_red", outline=False, shading=False)
-    inner.ellipse(x, y - ry * 0.45, r * 0.62, ry * 0.36, tone=SHADE)
-    c = sp.layer("dark", outline=False, shading=False)
-    cx, cy = round(x - 0.5), round(y - ry * 0.45 - 0.5)
-    c.px(cx, cy, BASE)
-    c.px(cx + 1, cy, BASE)
-    # Lichtkante unten am Kelch
-    hl = sp.layer("petal_red", outline=False, shading=False)
-    hl.px(round(x - r * 0.5), round(y + ry * 0.3), LIGHT)
+    """Schalenblüte, leicht von oben: fünf runde, zerknitterte Blütenblätter, dunkle Mitte."""
+    bloom(sp, "bw_red", x, y, r + 1.0, 5, rot=-0.6, ysc=0.9, depth=0.24, ctr=("bw_dark", 1.5 if r < 3.4 else 1.9),
+          rc=1.9, valley=True, rim=False, ctr_outline=False)
+
+
+BUD_ART = [".l.",
+           "lrb",
+           "brs",
+           ".s."]
 
 
 def bud(sp, x, y, hanging=True, color=True):
-    """Behaarte Knospe; mit color schaut schon ein Streifen Rot heraus."""
-    b = sp.layer("leaf_sage")
-    b.ellipse(x, y, 1.3, 2.0)
-    if color:
-        t = sp.layer("petal_red", outline=False, shading=False)
-        t.px(round(x - 0.5), round(y - 1.5), BASE)
-        t.px(round(x - 0.5), round(y - 0.5), SHADE)
-        t.px(round(x + 0.5), round(y - 1.5), LIGHT)
-    return b
+    """Behaarte, grüne Knospe; mit color schaut schon Rot heraus."""
+    stamp(sp, x, y, BUD_ART, SAGE, extra={"r": ("bw_red", BASE if color else LIGHT)})
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp)
     if stage == 1:
+        thin(sp, [(16, BASE_Y), (16, 27), (16, 25)])
         rosette(sp, 3, 4)
-        stalk(sp, 16, BASE_Y, 16, 24)
-        bud(sp, 16, 24)
+        bud(sp, 16, 23)
     elif stage == 2:
-        stalk(sp, 15, BASE_Y, 16, 18, bend=-1)
-        stalk(sp, 17, BASE_Y, 21, 22, bend=1)
-        bud(sp, 21, 22)
+        thin(sp, [(15, BASE_Y), (15, 22), (16, 19)])
+        thin(sp, [(17, BASE_Y), (20, 26), (21, 23)])
         rosette(sp, 4, 5)
-        flower(sp, 16, 17, 3.0)
+        bud(sp, 21, 22)
+        flower(sp, 16, 16, 3.2)
     elif stage == 3:
-        stalk(sp, 15, BASE_Y, 13, 14, bend=-2)
-        stalk(sp, 16, BASE_Y, 20, 20, bend=2)
-        stalk(sp, 17, BASE_Y, 24, 24, bend=1)
+        thin(sp, [(15, BASE_Y), (13, 20), (13, 15)])
+        thin(sp, [(16, BASE_Y), (19, 24), (20, 22)])
+        thin(sp, [(17, BASE_Y), (22, 28), (24, 26)])
+        rosette(sp, 5, 6)
         bud(sp, 24, 25)
-        rosette(sp, 5, 6)
-        flower(sp, 13, 12, 3.4)
-        flower(sp, 20, 19, 3.1)
+        flower(sp, 13, 12, 3.6)
+        flower(sp, 20, 19, 3.2)
     elif stage == 4:
-        stalk(sp, 15, BASE_Y, 13, 9, bend=-2)
-        stalk(sp, 16, BASE_Y, 21, 16, bend=2)
-        stalk(sp, 15, BASE_Y, 8, 20, bend=-1)
-        stalk(sp, 17, BASE_Y, 25, 24, bend=1)
+        thin(sp, [(15, BASE_Y), (13, 18), (13, 12)])
+        thin(sp, [(16, BASE_Y), (20, 22), (21, 19)])
+        thin(sp, [(15, BASE_Y), (10, 24), (8, 22)])
+        thin(sp, [(17, BASE_Y), (24, 28), (25, 26)])
+        rosette(sp, 5, 6)
         bud(sp, 25, 25)
-        rosette(sp, 5, 6)
-        flower(sp, 8, 19, 3.1)
-        flower(sp, 21, 15, 3.4)
-        flower(sp, 13, 8, 3.6)
+        flower(sp, 8, 19, 3.3)
+        flower(sp, 21, 16, 3.5)
+        flower(sp, 13, 8, 3.8)
     else:
-        stalk(sp, 15, BASE_Y, 12, 7, bend=-2)
-        stalk(sp, 16, BASE_Y, 21, 12, bend=2)
-        stalk(sp, 15, BASE_Y, 8, 16, bend=-1)
-        stalk(sp, 16, BASE_Y, 24, 20, bend=1)
-        stalk(sp, 16, BASE_Y, 17, 19, bend=0)
+        thin(sp, [(15, BASE_Y), (12, 16), (12, 9)])
+        thin(sp, [(16, BASE_Y), (21, 18), (21, 14)])
+        thin(sp, [(15, BASE_Y), (9, 22), (8, 19)])
+        thin(sp, [(16, BASE_Y), (24, 24), (24, 22)])
+        thin(sp, [(16, BASE_Y), (17, 24), (17, 21)])
         rosette(sp, 5, 6)
-        bud(sp, 17, 18)
-        flower(sp, 24, 19, 3.2)
-        flower(sp, 8, 15, 3.3)
-        flower(sp, 21, 11, 3.4)
-        flower(sp, 12, 6, 3.8)
+        bud(sp, 17, 19)
+        flower(sp, 24, 19, 3.3)
+        flower(sp, 8, 16, 3.5)
+        flower(sp, 21, 11, 3.7)
+        flower(sp, 12, 6, 4.0)
     return sp

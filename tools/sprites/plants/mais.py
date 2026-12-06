@@ -49,7 +49,7 @@ def draw(stage: int) -> Sprite:
     if stage == 5:
         corn_tassel(sp, SX + 1, 1, branches=((-4, 3), (4, 3), (-3, 5), (3, 5)), spike=6)
     for pts in LEAVES[stage]:
-        ribbon_leaf(sp, LEAF, pts, wide=0.5 if stage > 1 else 0.7)
+        ribbon_leaf(sp, LEAF, pts, wide=0.5 if stage > 1 else 0.7, width=1.8 if stage > 1 else 1.3)
     if stage == 2:
         corn_ear(sp, SX + 2, 21, H=4, lean=1)
     if stage == 3:

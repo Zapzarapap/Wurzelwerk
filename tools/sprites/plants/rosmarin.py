@@ -6,12 +6,12 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_gewaechshaus import greenhouse_ground, needle_sprig, SOIL_Y
+from parts_gewaechshaus import greenhouse_ground, blade, shaded, ell, SOIL_Y
 
 VARIANTS = {
     "hellblau": None,
-    "weiss": {"gh_petal_lightblue": "petal_white"},
-    "rosa": {"gh_petal_lightblue": "petal_pink"},
+    "weiss": {"gh_petal_lightblue": "gh_petal_white"},
+    "rosa": {"gh_petal_lightblue": "gh_petal_pink"},
 }
 
 LEAF = "gh_rosemary"
@@ -62,16 +62,23 @@ def draw(stage: int) -> Sprite:
         w = sp.layer(WOOD, shading=False)
         w.line(x0, y0, x1, y1, BASE)
         w.line(x0 + 1, y0, x1 + 1, y1, SHADE)
+        w.px(x0, y0 - 1, LIGHT)
     axes = []
     for (x0, y0, x1, y1, bend, bare) in SPRIGS[stage]:
-        _, pts = needle_sprig(sp, LEAF, x0, y0, x1, y1, bend, bare, dense=1.0 if stage >= 2 else 0.5)
-        axes.append(pts)
+        ax = math.degrees(math.atan2(y1 - y0, x1 - x0))
+        L = math.hypot(x1 - x0, y1 - y0) * (1 - bare)
+        sx, sy = x0 + (x1 - x0) * bare, y0 + (y1 - y0) * bare
+        fan = (-24, 24, 0) if stage >= 2 else (0,)
+        for da in fan:
+            a = math.radians(ax + da)
+            ln = L * (0.88 if da else 1.05)
+            blade(sp, LEAF, sx, sy, ax + da, ln, 1.35 if stage >= 2 else 1.0, rib=False, power=0.5, base_w=0.6)
+        axes.append((sx, sy, x1, y1))
     for (i, t, side) in FLOWERS.get(stage, []):
-        pts = axes[i]
-        x, y = pts[min(len(pts) - 1, int(t * (len(pts) - 1)))]
-        f = sp.layer(BLOOM)
-        bx = x + side * 2
-        f.px(bx, y - 1, HIGHLIGHT)
-        f.px(bx + side, y - 1, BASE)
-        f.px(bx, y, LIGHT if side < 0 else BASE)
+        sx, sy, x1, y1 = axes[i]
+        x = round(sx + (x1 - sx) * t) + side
+        y = round(sy + (y1 - sy) * t)
+        f = sp.layer(BLOOM, shading=False)
+        for (dx, dy, tn) in ((0, 0, LIGHT), (1, 0, SHADE), (0, -1, HIGHLIGHT)):
+            f.px(x + dx, y + dy, tn)
     return sp

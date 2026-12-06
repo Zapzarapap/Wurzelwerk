@@ -4,7 +4,7 @@ kleines Feld. Blüten, Knospen und Blätter im Stil von mohn.py."""
 REGION = "blumenwiese"
 
 from pixel import Sprite, SHADE, BASE, LIGHT
-from parts import heart_leaf, stalk, meadow_ground
+from parts_blumenwiese import meadow_ground, thin, leaf_at
 from mohn import flower, bud
 
 BY = 29
@@ -12,22 +12,23 @@ BY = 29
 
 def tuft(sp, x, n, L):
     """Kleine Mohn-Blattrosette am Fuß x."""
-    angles = [-160, -20, -125, -55, -95][:n]
-    for i, a in enumerate(angles):
-        heart_leaf(sp.layer("leaf_sage"), x, BY, a, L - (i % 2), 1.4, notch=False, midrib=False)
+    spec = [-148, -32, -118, -62, -92][:n]
+    for i, a in enumerate(spec):
+        leaf_at(sp, "bw_sage", x, BY, a, L + 1.5 - (i % 2), 1.4, power=0.9, base_w=0.3, rib=False, scallop=2.0)
 
 
 def nodding(sp, x0, x1, y1):
     """Stiel mit nickender Knospe (Haken oben)."""
-    stalk(sp, x0, BY, x1, y1, bend=(x1 - x0) * -0.3)
+    thin(sp, [(x0, BY), ((x0 + x1) / 2 - (x1 - x0) * 0.3, (BY + y1) / 2), (x1, y1)])
     d = 1 if x1 >= x0 else -1
-    stalk(sp, x1, y1, x1 + 2 * d, y1 + 2)
+    thin(sp, [(x1, y1), (x1 + 2 * d, y1 + 1)])
     bud(sp, x1 + 2 * d, y1 + 3)
 
 
-def bloom(sp, x0, x, y, r):
-    stalk(sp, x0, BY, x, y + 2, bend=(x - x0) * -0.25)
+def bloom_stem(sp, x0, x, y, r):
+    thin(sp, [(x0, BY), ((x0 + x) / 2 - (x - x0) * 0.25, (BY + y) / 2), (x, y + 2)])
     return (x, y, r)
+
 
 
 # Je Stufe: Blattbüschel (x, Blätter, Länge), nickende Knospen (Fuß x, x, y),
@@ -53,9 +54,9 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp, w=9 if stage < 3 else 13)
     st = STAGES[stage]
-    flowers = [bloom(sp, x0, x, y, r) for (x0, x, y, r) in st["fl"]]
+    flowers = [bloom_stem(sp, x0, x, y, r) for (x0, x, y, r) in st["fl"]]
     for (x0, x, y) in st["up"]:
-        stalk(sp, x0, BY, x, y + 2, bend=(x - x0) * -0.3)
+        thin(sp, [(x0, BY), ((x0 + x) / 2 - (x - x0) * 0.3, (BY + y) / 2), (x, y + 2)])
     for (x0, x1, y1) in st["nod"]:
         nodding(sp, x0, x1, y1)
     for (x, n, L) in st["tufts"]:

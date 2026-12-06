@@ -7,12 +7,12 @@ aufgestellte orange Kelchblätter als „Federschopf“ und blaue Pfeilzunge.
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem, rib
 
 VARIANTS = {
-    "orange": {"petal_red": "petal_orange"},
-    "gelb": {"petal_red": "petal_yellow"},
+    "orange": {"ph_petal_red": "ph_petal_orange"},
+    "gelb": {"ph_petal_red": "ph_petal_yellow"},
 }
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung, Stielbiegung)
@@ -29,7 +29,7 @@ STAGES = {
         (16, 16.5, 16, -82, 8, 2.1, 6, 0)],
     5: [(15, 12.5, 12.5, -100, 12, 2.8, -10, 0.5),
         (17, 21, 12, -68, 11.5, 2.7, 12, -0.5),
-        (14, 9, 19, -164, 9, 2.4, -22, 0.5),
+        (14, 10, 19, -164, 9, 2.4, -22, 0.5),
         (17.5, 23, 17.5, -32, 9, 2.4, 26, -0.5),
         (16, 17, 15, -84, 9, 2.3, 6, 0)],
 }
@@ -77,17 +77,17 @@ def bird(sp, x, y, size=4):
         sh.rect(x - d["under"], y + 1, x, y + 1)
     sh.px(x - d["beak"] - 1, y - 1)
     for pts in d["spikes"]:
-        cr = sp.layer("petal_red")
+        cr = sp.layer("ph_petal_red")
         for (dx, dy) in pts:
             cr.px(x + dx, y + dy)
     if d["blue"]:
-        bl = sp.layer("petal_blue")
+        bl = sp.layer("ph_petal_blue")
         for (dx, dy) in d["blue"]:
             bl.px(x + dx, y + dy)
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     plan = STAGES[stage]
     for (sx, bx, by, size, sb) in FLOWERS[stage]:

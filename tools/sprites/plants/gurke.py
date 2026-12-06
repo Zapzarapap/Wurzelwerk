@@ -2,11 +2,10 @@
 REGION = "gewaechshaus"
 
 from pixel import Sprite, BASE, LIGHT, SHADE, HIGHLIGHT
-from parts import heart_leaf, stalk
 from parts_gewaechshaus import (greenhouse_ground, stake, bar, winding_stem, flower,
-                                tendril, SOIL_Y)
+                                tendril, stem, blade, shaded, ell, SOIL_Y)
 
-LEAF = "leaf"
+LEAF = "gh_leaf"
 LX, RX = 6, 24  # Gitterstäbe (linke Spalte)
 
 # Gitterhöhe je Stufe (oberste Stabspitze) und Querlatten
@@ -35,22 +34,43 @@ LEAVES = {
 }
 
 CUKES = {
-    2: [((16, 19), (10.5, 23), 1.5, 2.6)],
-    3: [((16, 17), (9.5, 21.5), 1.8, 3.4), ((17, 22), (21.5, 25), 1.4, 2.2)],
-    4: [((16, 17), (9.5, 22), 2.0, 4.2), ((17, 17), (21, 23), 1.9, 3.6)],
-    5: [((16, 18), (9.5, 22), 2.0, 4.4), ((17, 17), (21, 23), 2.1, 4.2),
-        ((16, 21), (14.5, 25), 1.5, 2.4)],
+    2: [((16, 19), (10.5, 23), 1.8, 3.0)],
+    3: [((16, 17), (9.5, 21.5), 2.2, 4.0), ((17, 22), (21.5, 25), 1.7, 2.6)],
+    4: [((16, 17), (9.5, 22), 2.5, 5.0), ((17, 17), (21.5, 22.5), 2.3, 4.4)],
+    5: [((16, 18), (9.5, 21.5), 2.6, 5.4), ((17, 17), (22, 22.5), 2.6, 5.2),
+        ((16, 21), (15.5, 25), 1.8, 2.8)],
 }
 FLOWERS = {2: [(21, 20)], 3: [(22, 18), (8, 16)], 4: [(22, 19), (8, 17)], 5: [(24, 12), (7, 18)]}
+
+
+def cuke(sp, st, cx, cy, rx, ry):
+    """Große glänzende Gurke: langer Zylinder, helle Warzenpunkte, gelbes Blütenende."""
+    stem(sp, [(st[0], st[1]), ((st[0] + cx) / 2, st[1] + 1), (round(cx), round(cy - ry))])
+    pts = ell(cx, cy, rx, ry)
+    shaded(sp, "gh_cuke", pts, cx, cy, rx, ry, gloss=0, split=(0.30, -0.25))
+    g = sp.layer("gh_cuke", outline=False, shading=False)
+    gx = round(cx - rx * 0.5 - 0.5)
+    for i in range(2, int(ry * 2) - 1, 3):
+        if (gx, round(cy - ry + i)) in pts:
+            g.px(gx, round(cy - ry + i), HIGHLIGHT)
+            if i + 1 < int(ry * 2) - 1:
+                g.px(gx, round(cy - ry + i + 1), HIGHLIGHT)
+    for i in range(3, int(ry * 2) - 2, 4):
+        p = (round(cx + rx * 0.35), round(cy - ry + i))
+        if p in pts:
+            g.px(p[0], p[1], LIGHT)
+    yb = round(cy + ry) - 1
+    b = sp.layer("gh_petal_yellow", outline=False, shading=False)
+    b.px(round(cx - 0.5), yb, HIGHLIGHT)
+    b.px(round(cx + 0.5), yb, BASE)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
     if stage == 1:
-        for (cx, cy) in ((14, 22), (20, 21)):
-            l = sp.layer(LEAF)
-            l.ellipse(cx, cy, 2.4, 1.3)
+        for (cx, cy, ang) in ((13.5, 22.5, -165), (19.5, 22, -15)):
+            blade(sp, LEAF, 16.5 + (cx - 16.5) * 0.3, 24, ang, 5.0, 2.6, rib=False, power=0.6)
         winding_stem(sp, 16.5, 22, amp=0.0)
         return sp
 
@@ -59,21 +79,14 @@ def draw(stage: int) -> Sprite:
     stake(sp, RX, top)
     for y in bars:
         bar(sp, LX + 2, RX - 1, y)
-    v = sp.layer("stem", outline=False, shading=False)
-    v.curve(VINE[stage], tone=BASE)
+    v = sp.layer("gh_stem", outline=False, shading=False)
+    v.curve(VINE[stage], tone=SHADE)
     for (sx, sy, bx, by, ang, L, W) in LEAVES[stage]:
-        stalk(sp, sx, sy, bx, by, ramp="stem")
+        stem(sp, [(sx, sy), ((sx + bx) / 2, (sy + by) / 2), (bx, by)])
     for (sx, sy, bx, by, ang, L, W) in LEAVES[stage]:
-        heart_leaf(sp.layer(LEAF), bx, by, ang, L, W, notch=True)
+        blade(sp, LEAF, bx, by, ang, L * 1.05, W * 1.0, power=0.55)
     for (st, (cx, cy), rx, ry) in CUKES.get(stage, []):
-        stalk(sp, st[0], st[1], round(cx), round(cy - ry), ramp="stem")
-        f = sp.layer("gh_cuke")
-        f.ellipse(cx, cy, rx, ry)
-        g = sp.layer("gh_cuke", outline=False, shading=False)
-        gx = round(cx - rx * 0.45 - 0.5)
-        g.px(gx, round(cy - ry + 1), HIGHLIGHT)
-        for i in range(3, int(ry * 2) - 1, 2):
-            g.px(gx, round(cy - ry + i), LIGHT)
+        cuke(sp, st, cx, cy, rx, ry)
     for (x, y) in FLOWERS.get(stage, []):
         flower(sp, x, y)
     if stage >= 3:

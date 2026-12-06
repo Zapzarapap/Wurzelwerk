@@ -3,8 +3,7 @@ Stufe 5 dunkellila glänzende Früchte mit graugrünem Kelch."""
 REGION = "gewaechshaus"
 
 from pixel import Sprite
-from parts import heart_leaf, stalk
-from parts_gewaechshaus import greenhouse_ground, eggplant, star_bloom, SOIL_Y
+from parts_gewaechshaus import clump, greenhouse_ground, eggplant, star_bloom, stem, blade, SOIL_Y
 
 LEAF = "gh_eggplant_leaf"
 FRUIT = "gh_aubergine"
@@ -34,23 +33,29 @@ LEAVES = {
 
 # Früchte: (Stiel-Start x,y, Oberkante x,y, Länge, Breite, Biegung)
 FRUITS = {
-    3: [((17, 18), 19, 19, 6, 4, 0.5), ((15, 17), 13, 18, 4, 3, -0.5)],
-    4: [((16, 17), 16, 17, 8, 4, 0), ((21, 13), 22, 14, 9, 4, 0.5)],
-    5: [((16, 17), 16, 17, 7, 4, 0), ((11, 14), 10, 13, 12, 5, -1), ((21, 13), 22, 12, 12, 5, 1)],
+    3: [((17, 18), 19, 19, 7, 5, 0.5), ((15, 17), 13, 18, 5, 4, -0.5)],
+    4: [((16, 17), 16, 17, 9, 5, 0), ((21, 13), 22, 14, 10, 5, 0.5)],
+    5: [((16, 17), 16, 17, 8, 5, 0), ((11, 14), 9, 13, 13, 6, -1), ((21, 13), 23, 12, 13, 6, 1)],
 }
 BLOOMS = {2: [(12, 21), (20, 20)], 3: [(12, 19), (23, 18)], 4: [(10, 20), (26, 17)], 5: [(26, 17)]}
+
+
+CLUMP = {3: (16, 5.5, 4.5), 4: (13, 7.5, 6), 5: (12, 9.5, 7)}  # Blattmasse hinter den Blättern
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
+    if stage >= 3:
+        cy, rx, ry = CLUMP[stage]
+        clump(sp, LEAF, 16, cy, rx, ry, bumps=6 if stage < 5 else 8, seed=stage)
     for (x0, y0, x1, y1) in STEMS[stage]:
-        stalk(sp, x0, y0, x1, y1, ramp="stem")
+        stem(sp, [(x0, y0), (x1, y1)], w=2 if (x0, y0) == (16, 27) else 1)
     for (bx, by, ang, L, W) in LEAVES[stage]:
-        heart_leaf(sp.layer(LEAF), bx, by, ang, L, W, notch=False, midrib=L >= 6)
+        blade(sp, LEAF, bx, by, ang, L * 1.05, W * 1.1, power=0.65, rib=L >= 5)
     for (x, y) in BLOOMS.get(stage, []):
         star_bloom(sp, x, y)
     for (st, x, y, L, W, bend) in FRUITS.get(stage, []):
-        stalk(sp, st[0], st[1], x, y - 1, ramp="stem")
+        stem(sp, [(st[0], st[1]), (x, y - 1)])
         eggplant(sp, FRUIT, x, y, L, W, bend)
     return sp

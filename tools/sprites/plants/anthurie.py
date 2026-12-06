@@ -10,13 +10,13 @@ REGION = "pflanzenhandlung"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem
 
 VARIANTS = {
     "rot": None,
-    "rosa": {"petal_red": "petal_pink"},
-    "weiss": {"petal_red": "petal_white"},
+    "rosa": {"ph_petal_red": "ph_petal_pink"},
+    "weiss": {"ph_petal_red": "ph_petal_white"},
 }
 
 # Blätter: (Stielfuß x, Ansatz x, y, Winkel, Länge, halbe Breite, Biegung, Stielbiegung)
@@ -74,8 +74,8 @@ def flower(sp, bx, by, ang, L, W, sang):
         return LIGHT if 0.12 < c.t < 0.45 and 0.25 < c.vn < 0.7 and c.v * lit > 0 else None
 
     lit = -1 if math.cos(a) >= 0 else 1
-    leaf(sp, "petal_red", bx, by, ang, L, W, "heart", lit=BASE, dark=SHADE,
-         overlays=[("petal_red", gloss)], midrib=None)
+    leaf(sp, "ph_petal_red", bx, by, ang, L, W, "heart", lit=BASE, dark=SHADE,
+         overlays=[("ph_petal_red", gloss)], midrib=None)
     # Kolben: aus der Herzbucht schräg nach oben, 3–4 px, eigene Ebene mit Outline
     k = sp.layer("ph_anth_spadix")
     s = math.radians(sang)
@@ -87,7 +87,7 @@ def flower(sp, bx, by, ang, L, W, sang):
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     plan = STAGES[stage]
     for (sx, bx, by, ang, L, W, bend, sb) in plan["leaves"]:

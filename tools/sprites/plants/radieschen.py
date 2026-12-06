@@ -6,8 +6,7 @@ REGION = "gewaechshaus"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import stalk
-from parts_gewaechshaus import greenhouse_ground, serrated_oval, SOIL_Y
+from parts_gewaechshaus import greenhouse_ground, serrated_oval, stem, shaded, ell, SOIL_Y
 
 VARIANTS = {
     "rot": None,
@@ -16,7 +15,7 @@ VARIANTS = {
     "weiss": {"gh_radish": "gh_radish_white"},
 }
 
-LEAF = "leaf"
+LEAF = "gh_leaf"
 BULB = "gh_radish"
 
 # Blätter: (Stiel-Start x, Blattmitte x,y, rx, ry, Richtung) – hinten nach vorn
@@ -44,7 +43,7 @@ BULBS = {
 
 
 def cotyledons(sp):
-    stalk(sp, 16, SOIL_Y - 1, 16, 23, ramp="stem")
+    stem(sp, [(16, SOIL_Y - 1), (16, 23)])
     for (cx, d) in ((13.5, -1), (18.5, 1)):
         l = sp.layer(LEAF)
         l.ellipse(cx, 22.5, 2.2, 1.6)
@@ -53,22 +52,10 @@ def cotyledons(sp):
 
 
 def bulb(sp, cx, rx, h):
-    """Runde Knolle, die weit aus der Erde ragt: Kreis mit Unterkante auf SOIL_Y,
-    h = sichtbare Höhe (kleiner als 2*rx -> unten leicht in der Erde)."""
+    """Große, glänzende Knolle, die aus der Erde ragt (Unterkante bei SOIL_Y)."""
     cy = SOIL_Y + 1 - h + rx
-    lay = sp.layer(BULB)
-    for y in range(math.floor(cy - rx), SOIL_Y + 1):
-        for x in range(math.floor(cx - rx - 1), math.ceil(cx + rx) + 1):
-            dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / rx
-            if dx * dx + dy * dy <= 1.0:
-                lay.px(x, y)
-    g = sp.layer(BULB, outline=False, shading=False)
-    hx, hy = math.floor(cx - rx * 0.4), math.floor(cy - rx * 0.45)
-    g.px(hx, hy, HIGHLIGHT)
-    if rx >= 2.5:
-        g.px(hx + 1, hy, LIGHT)
-        g.px(hx, hy + 1, LIGHT)
-    return lay
+    pts = {p for p in ell(cx, cy, rx, rx) if p[1] <= SOIL_Y}
+    return shaded(sp, BULB, pts, cx, cy, rx, rx, gloss=3)
 
 
 def draw(stage: int) -> Sprite:
@@ -82,8 +69,7 @@ def draw(stage: int) -> Sprite:
     leaves = LEAVES[stage]
     for (sx, cx, cy, rx, ry, ang) in leaves:
         a = math.radians(ang)
-        stalk(sp, sx, SOIL_Y - 1, cx - math.cos(a) * rx * 0.8, cy - math.sin(a) * rx * 0.8,
-              ramp="stem", tone=BASE)
+        stem(sp, [(sx, SOIL_Y - 1), (cx - math.cos(a) * rx * 0.8, cy - math.sin(a) * rx * 0.8)])
     for (sx, cx, cy, rx, ry, ang) in leaves:
         serrated_oval(sp.layer(LEAF), cx, cy, rx, ry, ang)
     for (cx, rx, h) in BULBS.get(stage, []):

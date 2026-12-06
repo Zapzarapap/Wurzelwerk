@@ -4,7 +4,7 @@ REGION = "pflanzenhandlung"
 import math
 
 from pixel import Sprite, LIGHT, BASE, SHADE, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung, Unterseite sichtbar?, Stielbiegung)
@@ -30,7 +30,7 @@ STAGES = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp, "ph_pot_slate")
     for (sx, bx, by, ang, L, W, bend, flipped, sb) in STAGES[stage]:
         stem(sp, sx, SOIL_Y, bx, by, bend=sb)
@@ -50,10 +50,10 @@ def draw(stage: int) -> Sprite:
                     return None
                 k = round((c.u - 0.16 * L) / gap)
                 uk = 0.16 * L + k * gap
-                if abs(c.u - uk) <= 1.3 and 0.5 <= abs(c.v) <= 1.9 and (c.v > 0) == (k % 2 == 0):
+                if abs(c.u - uk) <= 1.4 and 0.6 <= abs(c.v) <= 2.2 and (c.v > 0) == (k % 2 == 0):
                     return SHADE
                 return None
             overlays.append(("ph_cal_spot", spots))
-        leaf(sp, "ph_cal_lan", bx, by, ang, L, W, "lance", bend=bend,
+        leaf(sp, "ph_cal_lan", bx, by, ang, L, W + 0.5, "lance", bend=bend,
              wave=(0.3 if flipped else 0.5) if L >= 8 else 0.0, wfreq=2.0, midrib=4, overlays=overlays)
     return sp

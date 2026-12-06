@@ -17,7 +17,7 @@ ph_echev_pink (Spitzen) – siehe palette_pflanzenhandlung.py.
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot
+from parts_pflanzenhandlung import pot, PSprite
 
 T = {"a": SHADE, "b": BASE, "c": LIGHT, "l": LIGHT, "f": HIGHLIGHT, "h": HIGHLIGHT}
 PK = {"p": BASE, "q": LIGHT}
@@ -197,7 +197,7 @@ STAGES = {1: stage1, 2: stage2, 3: stage3, 4: stage4, 5: stage5}
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp, "ph_pot_cream")
     for rows, x, y, ramp, dim in STAGES[stage]():
         stamp(sp, rows, x, y, ramp, dim)

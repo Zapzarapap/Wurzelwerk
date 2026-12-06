@@ -2,138 +2,94 @@
 darüber große, kugelige Pompon-Blüten aus schuppig versetzten Röhrenblütenblättern."""
 REGION = "blumenwiese"
 
-import math
-
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import stamp
+from parts_blumenwiese import meadow_ground, thin, stem2, leaf_at, bloom
 
 VARIANTS = {
     "rot": None,
-    "rosa": {"petal_red": "petal_pink"},
-    "orange": {"petal_red": "petal_orange"},
-    "gelb": {"petal_red": "petal_yellow"},
-    "weiss": {"petal_red": "bw_white"},
-    "lila": {"petal_red": "petal_purple"},
+    "rosa": {"bw_red": "bw_pink"},
+    "orange": {"bw_red": "bw_orange"},
+    "gelb": {"bw_red": "bw_yellow"},
+    "weiss": {"bw_red": "bw_white"},
+    "lila": {"bw_red": "bw_purple"},
 }
 
 BY = 29
-LEAF = "bw_dahlialeaf"
-
-# Dahlienblüten von vorn: Kranz aus breiten Zungenblüten mit Kerben am Rand
-# und dunklen Fugen dazwischen, innen ein hellerer zweiter Kranz um die dichte Mitte.
-BLOOM = {
-    "L": ["....hl.lb....",
-          "...hhlslbb...",
-          ".lhshlslbsbs.",
-          "hlhlshhlsbbs.",
-          "lhlhhlhlbsbss",
-          ".sssllsbsooo.",
-          "lblblbbsssbsb",
-          "lblbsbososbs.",
-          ".lbsbsosboss.",
-          "...bsbosss...",
-          "....ss.ss...."],
-    "M": ["..hl.lb..",
-          ".hlslsbb.",
-          "hlhhlbsbs",
-          ".sslsboo.",
-          "lblbssbsb",
-          ".bsosobs.",
-          "..s.s.s.."],
-}
-BUD = [".lb.",
-       "lhbs",
-       "lbbs",
-       ".ss."]
-GREEN_BUD = [".l.",
-             "lbs",
-             ".s."]
+LF = "bw_leaf_dk"
 
 
-def stem(sp, x0, y0, x1, y1, bend=0.0):
-    """Kräftiger, 2 px breiter Dahlienstängel."""
-    stalk(sp, x0 + 1, y0, x1 + 1, y1, bend=bend, ramp=LEAF, tone=SHADE)
-    stalk(sp, x0, y0, x1, y1, bend=bend, ramp=LEAF, tone=BASE)
+def leaf3(sp, x, y, ang, s=1.0):
+    """Dahlienblatt: Mittelblatt mit zwei Seitenfiedern, spitz und gezähnt."""
+    for off, f in ((-58, 0.8), (58, 0.8), (0, 1.0)):
+        leaf_at(sp, LF, x, y, ang + off, 6.0 * s * f, 2.2 * s * f, power=0.85, base_w=0.3, rib=s > 1.0, scallop=2.0)
 
 
-def leaf(sp, x, y, ang, L, W=None):
-    heart_leaf(sp.layer(LEAF), x, y, ang, L, W or L * 0.42, notch=False, midrib=L >= 5, vein=SHADE)
+def head(sp, x, y, r):
+    """Pompon: drei ineinander liegende Kränze aus Röhrenblättern (jeder mit eigener Kontur)."""
+    bloom(sp, "bw_red", x, y, r, 12, rot=0.2, depth=0.16, valley=False, rim=True, shade_t=-0.8)
+    bloom(sp, "bw_red", x + 0.2, y + 0.2, r * 0.66, 9, rot=0.5, depth=0.2, valley=False, rim=True, shade_t=-0.8)
+    if r >= 4.2:
+        bloom(sp, "bw_red", x - 0.2, y - 0.1, r * 0.34, 6, rot=0.1, depth=0.2, valley=False, rim=True, shade_t=-0.8)
 
 
-def frond(sp, x, y, ang, s=1.0):
-    """Gefiedertes Dahlienblatt: großes, spitzes Endblättchen + zwei Seitenblättchen."""
-    a = math.radians(ang)
-    mx, my = x + math.cos(a) * 1.6 * s, y + math.sin(a) * 1.6 * s
-    leaf(sp, mx, my, ang - 60, 3.2 * s)
-    leaf(sp, mx, my, ang + 60, 3.2 * s)
-    leaf(sp, x + math.cos(a) * 2.4 * s, y + math.sin(a) * 2.4 * s, ang, 5.6 * s)
-
-
-def bloom(sp, x, y, size="L"):
-    """Blüte, (x, y) = Mitte des Stempels; darunter grüne Hüllblätter."""
-    h = len(BLOOM[size])
-    stamp(sp, x, y + h / 2 - 0.5, ["lbbs"] if size == "L" else ["lbs"], LEAF)
-    stamp(sp, x, y, BLOOM[size], "petal_red")
-
-
-def bud(sp, x, y, colored=True):
-    if colored:
-        stamp(sp, x + 0.5, y, BUD, "petal_red")
-        stamp(sp, x + 0.5, y + 2.5, ["lbs"], LEAF)
-    else:
-        stamp(sp, x + 0.5, y, GREEN_BUD, LEAF)
+def bud(sp, x, y, r=2.0):
+    b = sp.layer(LF, shading=False)
+    for py in range(int(y - r - 1), int(y + r + 2)):
+        for px in range(int(x - r - 1), int(x + r + 2)):
+            d = ((px + 0.5 - x) ** 2 + (py + 0.5 - y) ** 2) ** 0.5
+            if d <= r:
+                s = (px + 0.5 - x) + (py + 0.5 - y)
+                b.px(px, py, LIGHT if s < -1 else (SHADE if s > 1 else BASE))
+    c = sp.layer("bw_red", outline=False, shading=False)
+    c.px(int(x - 0.5), int(y - r + 0.5), LIGHT)
+    c.px(int(x + 0.5), int(y - r + 1.5), BASE)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp, w=8 if stage >= 3 else 7)
     if stage == 1:
-        stem(sp, 15, BY, 15, 25)
-        leaf(sp, 15, 26, -155, 4.5, 2.0)
-        leaf(sp, 16, 25, -30, 5, 2.1)
-        bud(sp, 15, 22)
+        thin(sp, [(16, BY), (16, 26), (16, 24)], ramp=LF, tone=BASE)
+        leaf3(sp, 16, 27, -90, 0.7)
+        bud(sp, 16, 22, 1.7)
     elif stage == 2:
-        stem(sp, 15, BY, 15, 18, bend=0.4)
-        frond(sp, 15, 27, -168, 0.85)
-        frond(sp, 16, 26, -15, 0.9)
-        frond(sp, 15, 23, -140, 0.7)
-        frond(sp, 16, 22, -45, 0.65)
-        bloom(sp, 15.5, 13.5, "M")
+        stem2(sp, [(16, BY), (16, 22), (16, 18)], ramp=LF)
+        leaf3(sp, 15, 27, -150, 0.9)
+        leaf3(sp, 17, 26, -30, 0.9)
+        leaf3(sp, 16, 22, -90, 0.8)
+        head(sp, 16, 14, 4.0)
     elif stage == 3:
-        stem(sp, 15, BY, 14, 16, bend=-0.8)
-        stem(sp, 16, BY, 21, 21, bend=1)
-        frond(sp, 15, 27, -172, 1.05)
-        frond(sp, 16, 27, -8, 1.0)
-        frond(sp, 14, 23, -150, 0.9)
-        frond(sp, 18, 24, -35, 0.85)
-        bud(sp, 21, 18)
-        bloom(sp, 14.5, 10.5)
+        stem2(sp, [(14, BY), (13, 19), (13, 14)], ramp=LF)
+        stem2(sp, [(18, BY), (20, 24), (21, 20)], ramp=LF)
+        leaf3(sp, 13, 27, -155, 1.0)
+        leaf3(sp, 19, 27, -25, 1.0)
+        leaf3(sp, 15, 23, -110, 0.95)
+        bud(sp, 25, 23, 1.8)
+        thin(sp, [(18, 26), (22, 25), (25, 25)], ramp=LF, tone=BASE)
+        head(sp, 13, 10, 4.8)
+        head(sp, 21, 17, 3.8)
     elif stage == 4:
-        stem(sp, 15, BY, 13, 13, bend=-1.0)
-        stem(sp, 16, BY, 23, 19, bend=1.4)
-        frond(sp, 15, 27, -174, 1.2)
-        frond(sp, 16, 27, -6, 1.15)
-        frond(sp, 14, 23, -150, 1.0)
-        frond(sp, 19, 24, -30, 1.0)
-        frond(sp, 13, 19, -125, 0.8)
-        frond(sp, 16, 24, -84, 0.75)
-        bloom(sp, 24.5, 15.5, "M")
-        bloom(sp, 13.5, 8.5)
+        stem2(sp, [(14, BY), (12, 18), (12, 12)], ramp=LF)
+        stem2(sp, [(18, BY), (21, 22), (22, 18)], ramp=LF)
+        thin(sp, [(16, BY), (9, 25), (8, 22)], ramp=LF, tone=BASE)
+        leaf3(sp, 12, 27, -158, 1.1)
+        leaf3(sp, 20, 27, -22, 1.1)
+        leaf3(sp, 15, 23, -105, 1.0)
+        leaf3(sp, 18, 23, -62, 0.9)
+        bud(sp, 8, 21, 1.8)
+        head(sp, 12, 9, 5.2)
+        head(sp, 22, 14, 4.2)
     else:
-        stem(sp, 15, BY, 11, 12, bend=-1.2)
-        stem(sp, 16, BY, 23, 14, bend=1.6)
-        stem(sp, 15, BY, 7, 20, bend=-1)
-        stem(sp, 16, 26, 18, 17, bend=0.4)
-        frond(sp, 15, 27, -176, 1.25)
-        frond(sp, 16, 27, -4, 1.25)
-        frond(sp, 13, 23, -150, 1.05)
-        frond(sp, 19, 22, -30, 1.05)
-        frond(sp, 15, 20, -95, 0.85)
-        frond(sp, 20, 18, -55, 0.75)
-        frond(sp, 17, 25, -78, 0.8)
-        bud(sp, 18, 15)
-        bloom(sp, 6.5, 18.5, "M")
-        bloom(sp, 24.5, 11.5, "M")
-        bloom(sp, 11.5, 7.5)
+        stem2(sp, [(13, BY), (10, 18), (10, 11)], ramp=LF)
+        stem2(sp, [(17, BY), (17, 18), (17, 8)], ramp=LF)
+        stem2(sp, [(19, BY), (24, 22), (25, 17)], ramp=LF)
+        thin(sp, [(15, BY), (7, 25), (5, 22)], ramp=LF, tone=BASE)
+        leaf3(sp, 12, 27, -160, 1.15)
+        leaf3(sp, 20, 27, -20, 1.15)
+        leaf3(sp, 14, 23, -118, 1.0)
+        leaf3(sp, 19, 23, -62, 1.0)
+        bud(sp, 5, 21, 1.8)
+        head(sp, 10, 8, 5.4)
+        head(sp, 18, 5.5, 4.8)
+        head(sp, 25, 13, 4.2)
     return sp

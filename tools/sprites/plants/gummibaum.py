@@ -9,7 +9,7 @@ schräg nach oben.
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem
 
 TX = 15  # Stamm (2 px breit: TX, TX+1)
@@ -73,7 +73,7 @@ def oval(sp, x, y, ang, L, W, bend):
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     plan = STAGES[stage]
     top = plan["top"]
@@ -87,8 +87,7 @@ def draw(stage: int) -> Sprite:
     knots = sp.layer("ph_ficus_trunk", outline=False, shading=False)
     for (ly, side, *_r) in plan["leaves"]:
         knots.px(TX + (1 if side > 0 else 0), ly + 1, SHADE)
-    s = sp.layer("soil", outline=False, shading=False)
-    s.rect(11, 24, 20, 24, tone=SHADE)
+    soil_strip(sp)
     for (ly, side, ang, L, W, bend) in plan["leaves"]:
         ax = TX + 2 if side > 0 else TX - 1
         # kurzer Blattstiel

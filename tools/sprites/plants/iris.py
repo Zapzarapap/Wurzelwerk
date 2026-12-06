@@ -1,134 +1,83 @@
-"""Schwertlilie (Iris) – Blumenwiese. Fächer aus steifen, schwertförmigen,
-blaugrünen Blättern; hoher, gerader Blütenstiel; Blüte wie eine Fleur-de-lis:
-drei aufrechte Domblätter oben, drei hängende Hängeblätter mit gelbem Bart."""
+"""Schwertlilie (Iris) – Blumenwiese. Fächer aus steifen, schwertförmigen, blaugrünen Blättern;
+hoher Blütenstiel; Blüte: aufrechte Domblätter oben, hängende Hängeblätter mit gelbem Bart."""
 REGION = "blumenwiese"
 
-import math
-
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import heart_leaf, stalk, meadow_ground
-from parts_blumenwiese import stamp
+from parts_blumenwiese import meadow_ground, thin, stem2, leaf_at, petal_blob
 
 VARIANTS = {
     "lila": None,
-    "blau": {"petal_purple": "petal_blue"},
+    "blau": {"bw_purple": "bw_blue"},
     # gelbe Iris: Bart dunkler goldorange
-    "gelb": {"petal_purple": "petal_yellow", "petal_yellow": "petal_orange"},
-    "weiss": {"petal_purple": "bw_white"},
+    "gelb": {"bw_purple": "bw_yellow", "bw_gold": "bw_orange"},
+    "weiss": {"bw_purple": "bw_white"},
 }
 
 BY = 29
-PET = "petal_purple"
-LEAF = "bw_glaucous"
-BEARD = {"y": ("petal_yellow", LIGHT), "z": ("petal_yellow", BASE)}
-
-FLOWER = {
-    "L": [".....h.....",
-          "....lhb....",
-          "...lhhbs...",
-          "...lhbbs...",
-          "....lbs....",
-          ".lh.yzb.bb.",
-          "lhhlyzbbbbs",
-          "lhb.lzs.bss",
-          "lb..lbs..bs",
-          "l...lbs...s",
-          ".....s....."],
-    "M": ["....h....",
-          "...lhb...",
-          "...lhbs..",
-          "....bs...",
-          ".lhyzbbs.",
-          "lhblzsbbs",
-          "lb.lbs.bs",
-          "l..lbs..s",
-          "....s...."],
-}
-BUD = [".h.",
-       "lhb",
-       "lbs",
-       "lbs",
-       ".s."]
-SHEATH = ["lb", "lb", "bs"]
+G = "bw_glaucous"
 
 
-def sword(sp, x, ang, L, bend=0.0):
-    """Schwertblatt: 2 px breit, gerade und steif, oben spitz zulaufend (1 px),
-    Lichtkante links, mittlere Rippe dunkler. bend > 0: Spitze neigt sich nach außen."""
-    lay = sp.layer(LEAF, shading=False)
-    a = math.radians(ang)
-    ca, sa = math.cos(a), math.sin(a)
-    n = int(L * 3)
-    for i in range(n + 1):
-        t = i / n
-        cx = x + 0.5 + ca * L * t + bend * t * t * (1 if ca >= 0 else -1)
-        cy = BY + 0.5 + sa * L * t
-        px, py = math.floor(cx), math.floor(cy)
-        tip = t > 0.82
-        lay.px(px, py, (HIGHLIGHT if t > 0.3 and i % 5 == 0 else LIGHT) if not tip else BASE)
-        if not tip:
-            lay.px(px + 1, py, BASE if t < 0.9 else SHADE)
-            if t < 0.25:
-                lay.px(px + 2, py, SHADE)
-
-
-def stem(sp, x0, x1, y1):
-    stalk(sp, x0 + 1, BY, x1 + 1, y1, ramp=LEAF, tone=SHADE)
-    stalk(sp, x0, BY, x1, y1, ramp=LEAF, tone=LIGHT)
-
-
-def flower(sp, x, y, size="L"):
-    """(x, y) = oberes Ende des Stiels; Blüte sitzt darauf."""
-    art = FLOWER[size]
-    stamp(sp, x + 0.5, y - len(art) / 2 + 3, art, PET, BEARD)
-
-
-def bud(sp, x, y, colored=True):
-    stamp(sp, x + 0.5, y - 1, BUD, PET if colored else LEAF)
-    stamp(sp, x + 0.5, y + 2.5, SHEATH, LEAF)
+def sword(sp, bx, ang, L, W=1.5, bend=0.0):
+    leaf_at(sp, G, bx, BY, ang, L, W, power=0.7, base_w=0.5, bend=bend, rib=False)
 
 
 FAN = {
-    1: [(15, -98, 5.5), (16, -80, 4.5), (14, -114, 3.5)],
-    2: [(14, -100, 9), (16, -82, 8), (13, -118, 6.5), (17, -66, 5.5)],
-    3: [(14, -98, 12), (16, -84, 11), (12, -114, 9), (17, -68, 8.5), (11, -130, 6)],
-    4: [(14, -97, 12.5), (16, -85, 11.5), (12, -112, 10), (18, -70, 9.5), (10, -128, 7.5), (19, -56, 6.5)],
-    5: [(13, -97, 13.5), (16, -86, 12.5), (11, -110, 11.5), (18, -72, 11), (9, -126, 9), (20, -58, 8.5),
-        (8, -142, 6.5), (22, -40, 6)],
+    1: [(15, -88, 6), (17, -72, 5)],
+    2: [(13, -112, 9), (17, -66, 9), (15, -90, 10)],
+    3: [(12, -118, 11), (18, -62, 11), (15, -90, 12), (14, -104, 9)],
+    4: [(11, -124, 12), (19, -56, 12), (15, -90, 14), (13, -106, 11), (17, -74, 11)],
+    5: [(10, -128, 13), (20, -52, 13), (15, -90, 15), (13, -108, 12), (17, -72, 12), (8, -146, 9)],
 }
+
+
+def head(sp, x, y, s=1.0):
+    """Blüte von vorn: oben ein Domblatt, links/rechts Hängeblätter, vorn ein Hängeblatt mit Bart."""
+    petal_blob(sp, "bw_purple", x, y - 2.0 * s, 2.5 * s, 4.0 * s, tip=0.7, light=HIGHLIGHT, dark=LIGHT, hl=False)
+    petal_blob(sp, "bw_purple", x - 3.0 * s, y + 1.4 * s, 2.3 * s, 3.6 * s, tip=0.6, tilt=-3.0, flip=True, hl=False)
+    petal_blob(sp, "bw_purple", x + 3.0 * s, y + 1.4 * s, 2.3 * s, 3.6 * s, tip=0.6, tilt=3.0, flip=True,
+               light=BASE, dark=SHADE, hl=False)
+    petal_blob(sp, "bw_purple", x, y + 2.6 * s, 2.2 * s, 3.4 * s, tip=0.6, flip=True, light=LIGHT, dark=BASE, hl=False)
+    b = sp.layer("bw_gold", outline=False, shading=False)
+    bx, by = int(x - 0.5), int(y + 1.4 * s)
+    b.px(bx, by, HIGHLIGHT)
+    b.px(bx + 1, by, LIGHT)
+    b.px(bx, by + 1, BASE)
+    b.px(bx + 1, by + 1, BASE)
+
+
+def bud(sp, x, y, h=4.0):
+    petal_blob(sp, "bw_purple", x, y, 1.9, h, tip=0.8)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     meadow_ground(sp, w=8 if stage >= 4 else 7)
-    fan = FAN[stage]
-    back, front = fan[1::2], fan[0::2]
-    for (x, a, L) in back:
-        sword(sp, x, a, L, bend=0.6 if L > 9 else 0)
-    if stage == 2:
-        stem(sp, 15, 15, 14)
-    elif stage == 3:
-        stem(sp, 15, 15, 12)
-    elif stage == 4:
-        stem(sp, 15, 15, 8)
-        stem(sp, 18, 22, 15)
-    elif stage == 5:
-        stem(sp, 14, 12, 7)
-        stem(sp, 17, 23, 10)
-        stem(sp, 16, 18, 15)
-    for (x, a, L) in front:
-        sword(sp, x, a, L, bend=0.6 if L > 9 else 0)
     if stage == 1:
-        bud(sp, 15, 20)
+        thin(sp, [(16, BY), (16, 25), (16, 23)], ramp=G, tone=BASE)
     elif stage == 2:
-        flower(sp, 15, 14, "M")
+        thin(sp, [(16, BY), (16, 21), (16, 18)], ramp=G, tone=BASE)
     elif stage == 3:
-        flower(sp, 15, 12)
+        stem2(sp, [(16, BY), (16, 19), (16, 14)], ramp=G)
     elif stage == 4:
-        flower(sp, 15, 8)
-        bud(sp, 22, 13)
-    elif stage == 5:
-        bud(sp, 18, 14, colored=True)
-        flower(sp, 23, 10, "M")
-        flower(sp, 12, 7)
+        stem2(sp, [(15, BY), (15, 18), (15, 12)], ramp=G)
+        thin(sp, [(17, BY), (21, 24), (23, 20)], ramp=G, tone=BASE)
+    else:
+        stem2(sp, [(14, BY), (13, 17), (13, 11)], ramp=G)
+        stem2(sp, [(17, BY), (21, 20), (22, 14)], ramp=G)
+        thin(sp, [(16, BY), (18, 24), (19, 20)], ramp=G, tone=BASE)
+    for (bx, a, L) in FAN[stage]:
+        sword(sp, bx, a, L, 1.5 if L > 9 else 1.3, bend=-0.8 if bx < 15 else 0.8)
+    if stage == 1:
+        bud(sp, 16, 21, 3.0)
+    elif stage == 2:
+        bud(sp, 16, 15, 3.6)
+    elif stage == 3:
+        head(sp, 16, 10, 0.95)
+    elif stage == 4:
+        bud(sp, 23, 17, 3.4)
+        head(sp, 15, 8, 1.05)
+    else:
+        bud(sp, 19, 18, 3.2)
+        head(sp, 22, 11, 0.92)
+        head(sp, 13, 8, 1.05)
     return sp

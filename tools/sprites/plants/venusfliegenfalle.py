@@ -10,7 +10,7 @@ REGION = "pflanzenhandlung"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import stem
 
 CX = 15.5
@@ -69,16 +69,6 @@ def trap(sp, cx, cy, rx, ry, tilt=0.0, openness=1.0):
         if w <= -0.2 and (u / rx) ** 2 + (w / ryf) ** 2 <= 1:
             front.px(x, y)
     teeth = sp.layer("ph_vft", outline=False, shading=False)
-    # Wimpern am oberen Rand: radial nach außen
-    n = max(4, int(rx * 1.6))
-    for i in range(n + 1):
-        ang = math.pi * (0.06 + 0.88 * i / n)
-        eu, ew = -math.cos(ang) * rx, math.sin(ang) * ryb
-        for d in (1.6, 2.5):
-            nu, nw = -math.cos(ang), math.sin(ang)
-            q = screen(eu + nu * d, ew + nw * d)
-            if q not in back.pixels and q not in front.pixels:
-                teeth.px(*q, HIGHLIGHT if d > 2 else LIGHT)
     # Zähnchen der vorderen Lippe ragen ins Maul
     for u in [k + 0.5 for k in range(-int(rx) + 1, int(rx) - 1, 2)]:
         q = screen(u, 0.9)
@@ -120,13 +110,13 @@ STAGES = {
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     if stage == 5:
         # Blütenstiel weit über die Fallen hinaus (schützt Bestäuber) mit weißen Blüten
         stem(sp, 16.5, SOIL_Y, 27, 2.5, bend=2)
         for (fx, fy) in ((27, 2.5), (29, 4.5)):
-            f = sp.layer("petal_white")
+            f = sp.layer("ph_petal_white")
             f.ellipse(fx, fy, 1.3, 1.1)
             c = sp.layer("ph_vft", outline=False, shading=False)
             c.px(int(fx), int(fy), BASE)

@@ -7,7 +7,7 @@ kommen aus der Mitte, Blätter stehen schräg aufrecht und überlappen sich.
 REGION = "pflanzenhandlung"
 
 from pixel import Sprite, LIGHT, BASE, SHADE, HIGHLIGHT
-from parts import pot, SOIL_Y
+from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem, veins, uv_to_xy
 
 # (Stielfuß x, Ansatz x, Ansatz y, Winkel, Länge, halbe Breite, Biegung, Stielbiegung)
@@ -44,7 +44,7 @@ def stripes(L, W, spacing=2.2, slope=0.45):
 
 
 def draw(stage: int) -> Sprite:
-    sp = Sprite()
+    sp = PSprite()
     pot(sp)
     for (sx, bx, by, ang, L, W, bend, sb) in STAGES[stage]:
         stem(sp, sx, SOIL_Y, bx, by, bend=sb)
