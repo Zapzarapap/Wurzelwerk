@@ -3,13 +3,13 @@
 und größere Konsolen."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import forest_ground
 from parts_wald import stump, GROUND
 
 F = "wa_zunder"
-X0, X1, TOP = 11, 20, 10     # Stumpf
+X0, X1, TOP = 12, 19, 14     # Stumpf
 
 
 def bracket(sp, x, y, w, h, side):
@@ -49,43 +49,36 @@ def bracket(sp, x, y, w, h, side):
     for (p, (tone, k, outer, last)) in pts.items():
         lay.px(*p, tone)
     # cremefarbene Wachstumskante: Außenkante + Unterseite der untersten Stufe
-    edge = sp.layer("cream", outline=False, shading=False)
+    edge = sp.layer(F, outline=False, shading=False)
     for (p, (tone, k, outer, last)) in pts.items():
         if k == n - 1 and (outer or last) and p[0] != x:
-            edge.px(*p, LIGHT if (last and not outer) else BASE)
+            edge.px(*p, HIGHLIGHT if (last and not outer) else LIGHT)
     return lay
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
-    forest_ground(sp, w=(12 if stage >= 4 else 10))
-    if stage == 1:      # niedriger, schmaler Stumpf, erste Konsole deutlich sichtbar
-        x0, x1, top = 12, 19, 19
-        stump(sp, x0, x1, top, low=True)
-        bracket(sp, x1, 22, 4, 2, 1)
-        bracket(sp, x0, 25, 2, 1, -1)
+    forest_ground(sp, w=(10 if stage >= 4 else 8))
+    if stage == 1:      # niedriger Stumpf, erste kleine Konsole sichtbar
+        stump(sp, 13, 18, 22, low=True)
+        bracket(sp, 18, 24, 3, 1, 1)
         return sp
     if stage == 2:
-        x0, x1, top = 11, 20, 14
-        stump(sp, x0, x1, top, low=True)
-        bracket(sp, x1, 18, 5, 3, 1)
-        bracket(sp, x0, 23, 4, 2, -1)
-        bracket(sp, 15.5, 27, 2.5, 1, 0)
+        stump(sp, 12, 19, 19, low=True)
+        bracket(sp, 19, 22, 4, 2, 1)
+        bracket(sp, 12, 25, 3, 1, -1)
         return sp
-    stump(sp, X0, X1, TOP, low=True)
+    stump(sp, X0, X1, TOP + 2 if stage == 3 else TOP, low=True)
     if stage == 3:
-        bracket(sp, X1, 16, 5, 3, 1)
-        bracket(sp, X0, 20, 4, 3, -1)
-        bracket(sp, 15.5, 24, 2.5, 1, 0)
+        bracket(sp, X1, 19, 4, 2, 1)
+        bracket(sp, X0, 22, 4, 2, -1)
     elif stage == 4:
-        bracket(sp, X1, 14, 7, 4, 1)
-        bracket(sp, X1, 22, 4, 2, 1)
-        bracket(sp, X0, 17, 6, 4, -1)
-        bracket(sp, 15, 22, 4, 2, 0)
+        bracket(sp, X1, 17, 5, 3, 1)
+        bracket(sp, X0, 21, 4, 2, -1)
+        bracket(sp, 15, 25, 3, 1, 0)
     else:
-        bracket(sp, X1, 12, 9, 6, 1)
-        bracket(sp, X1, 22, 6, 3, 1)
-        bracket(sp, X0, 15, 8, 5, -1)
-        bracket(sp, X0, 24, 4, 2, -1)
-        bracket(sp, 15, 20, 5, 3, 0)
+        bracket(sp, X1, 16, 6, 4, 1)
+        bracket(sp, X0, 19, 5, 3, -1)
+        bracket(sp, X1, 24, 3, 2, 1)
+        bracket(sp, 15, 25, 3, 1, 0)
     return sp

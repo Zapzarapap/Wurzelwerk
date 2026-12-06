@@ -1,69 +1,58 @@
-"""Fliegenpilz – Wald."""
+"""Fliegenpilz – Wald. Kompakte Pilzgruppe (Stil „Cozy Chunky“): kräftig roter, glänzender Hut
+mit weißen Punkten auf cremefarbenem Stiel mit Stielschatten. Stufe 5 höchstens ≈ 17 px hoch,
+dazu 1–2 kleine Geschwister."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts import dome, forest_ground
-
-GROUND = 28  # Fuß der Stiele
+from parts_wald import cap_dome, stem_col, GROUND
 
 
-def mushroom(sp, x, cap_y, rx, ry, stem_w, ring=False, spots=()):
-    # Stiel
-    st = sp.layer("cream")
-    st.rect(round(x - stem_w / 2), cap_y, round(x + stem_w / 2) - 1, GROUND)
+def mushroom(sp, x, cap_bot, rx, ry, stem_w, ring=False, spots=(), bulb=0):
+    """x = Mitte, cap_bot = unterste Hutzeile."""
+    stem_col(sp, "wa_cream", x, cap_bot + 1, GROUND, w=stem_w, bulb=bulb, shadow=1 if ry < 4 else 2)
     if ring:
-        r = sp.layer("cream")
-        mid = (cap_y + GROUND) // 2 - 1
-        r.rect(round(x - stem_w / 2) - 1, mid, round(x + stem_w / 2), mid + 1)
-    # Lamellen (Unterseite)
-    g = sp.layer("cream", outline=True, shading=False)
-    g.rect(round(x - rx) + 1, cap_y, round(x + rx) - 2, cap_y, tone=SHADE)
-    # Hut
-    cap = sp.layer("cap_red")
-    dome(cap, x, cap_y, rx, ry)
-    # Tupfen
-    sp_l = sp.layer("cream", outline=False, shading=False)
+        r = sp.layer("wa_cream", shading=False)
+        y = (cap_bot + GROUND) // 2 + 1
+        x0 = round(x - stem_w / 2)
+        r.rect(x0 - 1, y, x0 + stem_w, y, tone=LIGHT)
+        r.px(x0 - 1, y + 1, SHADE)
+        r.px(x0 + stem_w, y + 1, SHADE)
+    # Lamellen: heller Streifen direkt unter dem Hutrand
+    cap, top = cap_dome(sp, "wa_rot", x, cap_bot, rx, ry)
+    sp_l = sp.layer("wa_cream", outline=False, shading=False)
     for (dx, dy, big) in spots:
-        px, py = round(x + dx), round(cap_y - ry + dy)
+        px, py = round(x + dx), top + dy
         if (px, py) in cap.pixels:
             sp_l.px(px, py, HIGHLIGHT)
-            if big and (px + 1, py) in cap.pixels:
+            if big and (px + 1, py) in cap.pixels and (px + 1, py - 1) in cap.pixels:
                 sp_l.px(px + 1, py, LIGHT)
+    return cap
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
-    forest_ground(sp)
+    forest_ground(sp, w=(9 if stage >= 4 else 7))
     if stage == 1:
-        b = sp.layer("cream")
-        b.ellipse(15.5, 27, 1.6, 1.8)
-        c = sp.layer("cap_red", outline=False, shading=False)
-        c.px(15, 25, BASE)
-        c.px(16, 25, LIGHT)
+        # kleiner weißer Knubbel mit roter Kuppe
+        stem_col(sp, "wa_cream", 15.5, 26, GROUND, w=3, shadow=0)
+        c = sp.layer("wa_rot", shading=False)
+        c.rect(15, 24, 16, 25, tone=BASE)
+        c.px(15, 24, HIGHLIGHT)
+        c.px(16, 25, SHADE)
     elif stage == 2:
-        b = sp.layer("cream")
-        b.ellipse(15.5, 25.5, 2.4, 3.2)
-        cap = sp.layer("cap_red")
-        dome(cap, 15.5, 24.5, 2.6, 2.6)
-        s = sp.layer("cream", outline=False, shading=False)
-        s.px(14, 23, HIGHLIGHT)
-        s.px(16, 22, HIGHLIGHT)
+        mushroom(sp, 15.5, 24, 3.2, 2.9, 2, spots=((-1, 1, False), (1.5, 2, False)))
     elif stage == 3:
-        mushroom(sp, 15.5, 21, 4.5, 4, 3, spots=((-2, 1, False), (1, 0.5, True), (2.5, 2.5, False), (-0.5, 3, False)))
+        mushroom(sp, 14.5, 20, 4.4, 3.7, 3, spots=((-2, 1, True), (1, 1, False), (2.5, 2, False)))
+        mushroom(sp, 22.5, 25, 2.6, 2.4, 2, spots=((-1, 1, False),))
     elif stage == 4:
-        mushroom(sp, 15.5, 17, 6.5, 5, 3, ring=True,
-                 spots=((-3, 1.5, True), (1, 0.5, True), (3.5, 2.5, False), (-1, 3.2, False), (-4.5, 4, False), (2, 4, True)))
-        b = sp.layer("cream")
-        b.ellipse(22.5, 27, 1.4, 1.6)
+        mushroom(sp, 14.5, 18, 5.2, 4.4, 3, ring=False,
+                 spots=((-3, 1, True), (0, 1, False), (3, 2, False), (-1, 3, False)))
+        mushroom(sp, 23.5, 24, 3.0, 2.7, 2, spots=((-1, 1, False), (1.5, 2, False)))
     else:
-        mushroom(sp, 14.5, 14, 9, 4.5, 4, ring=True,
-                 spots=((-5, 2, True), (-1, 0.7, True), (3, 1, False), (6, 2.6, True), (-7, 3.5, False),
-                        (0, 3, False), (3.5, 3.6, True), (-3, 3.8, False)))
-        # kleiner Begleiter
-        b = sp.layer("cream")
-        b.ellipse(25.5, 26, 1.8, 2.5)
-        cap = sp.layer("cap_red")
-        dome(cap, 25.5, 25, 2.4, 2.4)
-        s = sp.layer("cream", outline=False, shading=False)
-        s.px(25, 23, HIGHLIGHT)
+        mushroom(sp, 14.5, 17, 6.2, 5.0, 3, ring=False, bulb=1,
+                 spots=((-4, 1, True), (-1, 1, False), (3, 1, True), (-3, 3, False), (1, 3, True),
+                        (4, 3, False)))
+        mushroom(sp, 24.5, 23, 3.4, 3.0, 2, spots=((-1, 1, False), (1.5, 2, False)))
+        mushroom(sp, 6.5, 25, 2.4, 2.2, 2, spots=((0, 1, False),))
     return sp

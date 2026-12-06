@@ -1,27 +1,40 @@
-"""Zusatzrampen für die Region Wald. Je Rampe: [outline, shade, base, light, highlight]."""
+"""Zusatzrampen für die Region Wald (Stil „Cozy Chunky“, STYLE2.md).
+Je Rampe: [outline, shade, base, light, highlight]. Outline = dunkelste Farbe, leicht
+lila/blau getönt; Schatten kippen ins Kühle, Lichter ins Warme."""
 
 EXTRA = {
-    "wa_stein":   ["#3e2418", "#6a4026", "#9a6238", "#be8650", "#dcac76"],  # Steinpilz-Hut
-    "wa_pfiffer": ["#6a4a10", "#b08014", "#e0a820", "#f2c83c", "#fae680"],  # Pfifferling dottergelb
-    "wa_butter":  ["#4a3010", "#80561c", "#b07c2c", "#d4a448", "#f0d484"],  # Butterpilz gelbbraun
-    "wa_fern":    ["#16301e", "#25502e", "#3a7a3a", "#62a64c", "#9ccc64"],  # Farnwedel
-    "wa_ivy":     ["#10281c", "#1a402a", "#2a5c36", "#3e7a46", "#6aa65c"],  # Efeu dunkelgrün
-    "wa_heidel":  ["#26442a", "#3c6a30", "#5c9238", "#8abc4c", "#bcdc70"],  # Heidelbeerblätter
-    "wa_beere":   ["#161e3a", "#26356a", "#3e56a0", "#6a84c8", "#b4c8f0"],  # Heidelbeeren
-    "wa_glow":    ["#0e4a46", "#1a8078", "#38c8b0", "#7aecd0", "#d4fff0"],  # Glühpilze türkis
-    "wa_holz":    ["#5e3c26", "#a07a52", "#c8a070", "#e0c290", "#f0dcb0"],  # helles Schnittholz (Stumpf-Oberseite)
-    "wa_hexe":    ["#3e2a50", "#7a5a96", "#a888c4", "#ccb4e0", "#efe2f8"],  # Hexenring-Pilze lila (Violetter Rötelritterling)
-    "wa_spore":   ["#4a3a6a", "#8a74b8", "#c0b0f0", "#e0d8ff", "#fbf8ff"],  # leuchtende Sporen
-    "wa_erdbeer": ["#4a1018", "#8e1c24", "#cc2f2c", "#ec5a40", "#f8a080"],  # Walderdbeere rot
-    "wa_baer":    ["#1c3a1e", "#2e6a2a", "#4c9a38", "#7cc44a", "#b8e070"],  # Bärlauch frisch hellgrün
-    "wa_zunder":  ["#2a2420", "#4a3f36", "#6c6054", "#8e8274", "#b8ae9e"],  # Zunderschwamm grau-braun
-    "wa_moos":    ["#17332a", "#25523a", "#3c7c4a", "#62a85a", "#9ad06c"],  # Moospolster
-    "wa_tanne":   ["#0c2420", "#163e30", "#225a3e", "#36784a", "#62a05c"],  # Tannennadeln dunkel blaugrün
-    "wa_zapfen":  ["#2e1a24", "#583040", "#7e4a52", "#a26a64", "#c89a86"],  # junge Tannenzapfen rötlich-violettbraun
-    "wa_meister": ["#183a20", "#285e2e", "#3e8a3c", "#66b04e", "#a2d470"],  # Waldmeister sattgrün
-    "wa_parasol": ["#3a2414", "#664226", "#94683e", "#c09a6e", "#e2cca6"],  # Parasol-Schuppen braun
-    "wa_parhut":  ["#6a5a46", "#b4a283", "#d8caae", "#ece2cc", "#f8f2e4"],  # Parasol-Hut hell beige
-    "wa_preisel": ["#0c2618", "#164026", "#225c32", "#347a3e", "#8ec27a"],  # Preiselbeer-Laub ledrig glänzend
-    "wa_preibee": ["#46080e", "#94101e", "#d8202a", "#f45040", "#ffc4b4"],  # Preiselbeeren scharlachrot
-    "wa_anemone": ["#6a5060", "#c4a6b6", "#e8dce2", "#f8f2f4", "#ffffff"],  # Buschwindröschen weiß, rosa angehaucht
+    # --- Pilze ---------------------------------------------------------------
+    "wa_stein":   ["#4a2430", "#8a4a2e", "#b8703a", "#d99a52", "#f5c984"],  # Steinpilz-Hut
+    "wa_rot":     ["#4a1432", "#a8202e", "#dc3a2c", "#f56a40", "#ffa874"],  # Fliegenpilz-Hut
+    "wa_pfiffer": ["#6a3a10", "#cc8a14", "#f2b020", "#ffd040", "#fff08a"],  # Pfifferling dottergelb
+    "wa_butter":  ["#5a3014", "#94581c", "#c8802c", "#e8a844", "#ffd88a"],  # Butterpilz gelbbraun
+    "wa_cream":   ["#5a4458", "#b09ca4", "#e8d8c2", "#f8eedc", "#fffaf0"],  # Pilzstiele (Schatten lila)
+    "wa_glow":    ["#0e4a56", "#1a90a0", "#38d4bc", "#80f4d8", "#d8fff2"],  # Glühpilze türkis
+    "wa_holz":    ["#5a3030", "#b08050", "#d4a870", "#ecd098", "#fbeac0"],  # helles Schnittholz
+    "wa_hexe":    ["#3c2860", "#7a4cb0", "#a870e0", "#cc9cf4", "#f0d8ff"],  # Hexenring-Pilze lila
+    "wa_spore":   ["#4a3a7a", "#8a74c8", "#c0b0f8", "#e4dcff", "#fbf8ff"],  # leuchtende Sporen
+    "wa_zunder":  ["#3a2430", "#7a5a50", "#a8866a", "#d0ac86", "#ecd2ac"],  # Zunderschwamm,  # Zunderschwamm
+    "wa_parasol": ["#4a2a2a", "#7a4630", "#a46a40", "#cc9460", "#ecc890"],  # Parasol-Schuppen
+    "wa_parhut":  ["#74504e", "#c0a898", "#e6d6bc", "#f6ecd8", "#fffaf0"],  # Parasol-Hut
+    # --- Blattwerk -------------------------------------------------------------
+    "wa_leaf":    ["#1b4a3a", "#2b7a4b", "#3f9e4f", "#62c256", "#9be06a"],  # Laub
+    "wa_stem":    ["#24543a", "#3a8244", "#62ad48", "#8fcf5a", "#c1ec7c"],  # Stängel/Gras
+    "wa_fern":    ["#1b4a3a", "#2b8a4b", "#4cb050", "#7ad45a", "#b4f07a"],  # Farnwedel
+    "wa_fern_dk": ["#173b4a", "#1f6a5a", "#2f8f55", "#4cb060", "#86d68a"],  # Farn hinten (Schatten kühl)
+    "wa_ivy":     ["#173b4a", "#1f6a52", "#2f8f4a", "#58b852", "#96dc6a"],  # Efeu
+    "wa_heidel":  ["#1b4a3a", "#2b7a4b", "#3f9e4f", "#62c256", "#9be06a"],  # Heidelbeerblätter
+    "wa_baer":    ["#1a4a30", "#2e8a3a", "#52b848", "#84dc58", "#c4f47c"],  # Bärlauch
+    "wa_meister": ["#174a3a", "#2a8450", "#3ea05a", "#68c868", "#a4e888"],  # Waldmeister
+    "wa_preisel": ["#17403a", "#1f6a48", "#2f8f4a", "#52b858", "#a8e87c"],  # Preiselbeer-Laub
+    "wa_moos":    ["#1f4a30", "#3a7a3a", "#6aa83e", "#98cc52", "#c4e872"],  # Moos (STYLE2)
+    "wa_tanne":   ["#16384a", "#1f6a6e", "#2f9478", "#56bc86", "#92e0a8"],  # junge Tanne
+    "wa_wood":    ["#3a2430", "#6e3d2e", "#96593a", "#b87a4c", "#d9a066"],  # Stamm
+    # --- Früchte / Blüten --------------------------------------------------------
+    "wa_beere":   ["#1c2a5a", "#2f3f8f", "#4a5cc0", "#7a80e0", "#c4c8fa"],  # Heidelbeeren
+    "wa_erdbeer": ["#4a1030", "#a01c30", "#e0302c", "#fa5c40", "#ffb090"],  # Walderdbeere
+    "wa_preibee": ["#4a0c24", "#a01430", "#e02830", "#fa5a46", "#ffc8b8"],  # Preiselbeeren
+    "wa_zapfen":  ["#3c2230", "#7a3c44", "#a85a4c", "#d08560", "#f0b884"],  # Tannenzapfen
+    "wa_anemone": ["#5a4a70", "#b8a8d0", "#eee4ee", "#fffafc", "#ffffff"],  # Weiß (Blüten)
+    "wa_anemone_rosa": ["#6a2a5a", "#c85a90", "#f088b4", "#ffb4d0", "#ffe4ee"],  # Rosa (Variante)
+    "wa_blume_rosa":   ["#6a2a5a", "#c85a90", "#f088b4", "#ffb4d0", "#ffe4ee"],  # Rosa Blüte (Heidelbeere)
 }

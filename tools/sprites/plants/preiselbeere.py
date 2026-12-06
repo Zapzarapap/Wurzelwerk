@@ -6,22 +6,23 @@ Gegenüber der Heidelbeere: dunkleres, dichteres Laub, braune statt grüne Zweig
 breiter und niedriger, Beeren rot und in Trauben statt einzeln."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import forest_ground, leaf_frame
+from parts import leaf_frame
 
 LEAF = "wa_preisel"
 BERRY = "wa_preibee"
-FLOWER = "petal_pink"
+FLOWER = "wa_anemone_rosa"
 
 VARIANTS = {
     "rosa": None,
-    "weiss": {"petal_pink": "petal_white"},
+    "weiss": {"wa_anemone_rosa": "wa_anemone"},
 }
 
 
 def twig(sp, pts):
-    s = sp.layer("wood", outline=False, shading=False)
+    s = sp.layer("wa_wood", outline=False, shading=False)
     for a, b in zip(pts, pts[1:]):
         s.line(*a, *b, tone=SHADE)
     return s
@@ -74,7 +75,7 @@ def shoot(sp, x0, top_x, top_y, leaves, lean=0):
 def bells(sp, x, y, offs):
     """Nickende Glöckchen in einer kurzen Traube an der Triebspitze (x, y).
     offs: (dx, dy) je Glöckchen. Glocke: 2 px breit, 3 px hoch, unten Mündung."""
-    st = sp.layer("wood", outline=False, shading=False)
+    st = sp.layer("wa_wood", outline=False, shading=False)
     for (dx, dy) in offs:
         st.line(x, y, x + dx, y + dy - 1, tone=BASE)
     for (dx, dy) in offs:
@@ -91,11 +92,11 @@ def bells(sp, x, y, offs):
 def cluster(sp, x, y, spots, ripe=2):
     """Dichte Beerentraube. spots: (dx, dy) – jede Beere 2×2 + Outline = runde Kugel,
     eigene Ebene, damit sich Beeren gegenseitig überlappen; Glanzpunkt oben links."""
-    st = sp.layer("wood", outline=False, shading=False)
+    st = sp.layer("wa_wood", outline=False, shading=False)
     for (dx, dy) in spots:
         st.line(x, y, x + dx, y + dy - 1, tone=SHADE)
     for (dx, dy) in sorted(spots, key=lambda s: s[1]):
-        b = sp.layer({0: "petal_white", 1: "petal_pink", 2: BERRY}[ripe], shading=False)
+        b = sp.layer({0: "wa_anemone", 1: "wa_anemone_rosa", 2: BERRY}[ripe], shading=False)
         bx, by = x + dx, y + dy
         b.px(bx, by, HIGHLIGHT)
         b.px(bx + 1, by, BASE)

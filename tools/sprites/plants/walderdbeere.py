@@ -3,15 +3,16 @@ Stielen; kleine weiße Blüten mit gelber Mitte, Stufe 5 winzige längliche rote
 dazu ein Ausläufer mit Jungpflanze."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import forest_ground, leaf_frame
+from parts import leaf_frame
 from parts_wald import bezier
 
-LEAF = "leaf"
+LEAF = "wa_leaf"
 
 
-def thin(sp, pts, ramp="stem", tone=SHADE):
+def thin(sp, pts, ramp="wa_stem", tone=SHADE):
     s = sp.layer(ramp, outline=False, shading=False)
     path = bezier(pts, 60)
     prev = None
@@ -65,21 +66,21 @@ def leaf_on_stalk(sp, x0, y0, x1, y1, ang, L=3.6, bend=0.0):
 
 def blossom(sp, x, y, open_=True):
     if not open_:
-        b = sp.layer("petal_white")
+        b = sp.layer("wa_anemone")
         b.px(x, y, LIGHT)
-        c = sp.layer("leaf", outline=False, shading=False)
+        c = sp.layer("wa_leaf", outline=False, shading=False)
         c.px(x, y + 1, BASE)
         return
-    f = sp.layer("petal_white", shading=False)
+    f = sp.layer("wa_anemone", shading=False)
     for dx, dy, t in ((0, -1, 4), (-1, 0, 4), (1, 0, 3), (-1, 1, 3), (1, 1, 2)):
         f.px(x + dx, y + dy, t)
     f.px(x, y, 3)
-    c = sp.layer("petal_yellow", outline=False, shading=False)
+    c = sp.layer("wa_pfiffer", outline=False, shading=False)
     c.px(x, y, 3)
     c.px(x, y + 1, 1)
 
 
-BERRY_RAMP = {0: "petal_white", 1: "wa_erdbeer", 2: "wa_erdbeer"}
+BERRY_RAMP = {0: "wa_anemone", 1: "wa_erdbeer", 2: "wa_erdbeer"}
 
 
 def berry(sp, x, y, ripe=2):
@@ -88,19 +89,17 @@ def berry(sp, x, y, ripe=2):
     ramp = BERRY_RAMP[ripe]
     b = sp.layer(ramp, shading=False)
     d = 1 if ripe < 2 else 0      # unreif/halbreif: eine Stufe heller
-    b.px(x, y + 1, LIGHT + d)
-    b.px(x + 1, y + 1, BASE + d)
-    b.px(x, y + 2, BASE + d)
-    b.px(x + 1, y + 2, SHADE + d)
-    b.px(x, y + 3, SHADE + d)
+    for dx, dy, t in ((0, 1, LIGHT), (1, 1, BASE), (2, 1, BASE), (0, 2, BASE), (1, 2, BASE), (2, 2, SHADE),
+                      (1, 3, SHADE)):
+        b.px(x + dx, y + dy, min(4, t + d))
     s = sp.layer(ramp, outline=False, shading=False)
     s.px(x, y + 1, HIGHLIGHT)           # Glanz
+    s.px(x + 1, y + 1, LIGHT)
     if ripe == 2:
         s.px(x + 1, y + 2, LIGHT)       # Nüsschen
-    k = sp.layer("leaf", outline=False, shading=False)
-    k.px(x, y, LIGHT)
-    k.px(x + 1, y, BASE)
-    k.px(x - 1, y, BASE)
+    k = sp.layer("wa_leaf", outline=False, shading=False)
+    for dx in (0, 1, 2):
+        k.px(x + dx, y, LIGHT if dx == 0 else BASE)
 
 
 def draw(stage: int) -> Sprite:
@@ -146,8 +145,8 @@ def draw(stage: int) -> Sprite:
         thin(sp, [(17, 28), (24, 25), (30, 28)], tone=BASE)
         trileaf(sp, 29, 27, -95, 2.6)
         leaf_on_stalk(sp, 15, 28, 4, 21, -160, L=4.2, bend=1)
-        leaf_on_stalk(sp, 15, 28, 9, 12, -125, L=4.6, bend=2)
-        leaf_on_stalk(sp, 16, 28, 17, 7, -85, L=4.6, bend=-2)
+        leaf_on_stalk(sp, 15, 28, 9, 13, -125, L=4.6, bend=2)
+        leaf_on_stalk(sp, 16, 28, 17, 10, -85, L=4.6, bend=-2)
         leaf_on_stalk(sp, 16, 28, 25, 13, -40, L=4.4, bend=-1)
         leaf_on_stalk(sp, 16, 28, 13, 21, -105, L=3.6)
         leaf_on_stalk(sp, 16, 28, 21, 22, -60, L=3.4)

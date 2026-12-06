@@ -4,15 +4,15 @@ mehrere Etagen übereinander. Stufe 4 weiße Knospen, Stufe 5 lockere Trugdolden
 winziger weißer, vierzähliger Sternblüten."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import forest_ground
 
 L_RAMP = "wa_meister"
 
 
 def stem(sp, x0, y0, x1, y1):
-    s = sp.layer("stem", outline=False, shading=False)
+    s = sp.layer("wa_stem", outline=False, shading=False)
     s.line(x0, y0, x1, y1, tone=BASE)
     return s
 
@@ -57,7 +57,7 @@ def whorl(sp, x, y, L=4.0, n=7, rot=0.0, squash=0.34):
 
 
 def bud(sp, x, y):
-    b = sp.layer("petal_white", shading=False)
+    b = sp.layer("wa_anemone", shading=False)
     b.px(x, y, LIGHT)
     b.px(x + 1, y + 1, BASE)
 
@@ -66,7 +66,7 @@ def cyme(sp, x, y, spots, buds=False):
     """Lockere Trugdolde: kleines grünes Polster aus Blütenstielchen (mit Outline),
     darauf winzige weiße Blütchen ohne Outline -> zartes weißes Wölkchen.
     spots: (dx, dy, big) relativ zur Stängelspitze; big = Blütchen als kleines Kreuz."""
-    st = sp.layer("stem", outline=False, shading=False)
+    st = sp.layer("wa_stem", outline=False, shading=False)
     pad = sp.layer(L_RAMP, outline=False, shading=False)
     for (dx, dy, big) in spots:
         st.line(x, y, x + dx, y + dy + 1, tone=BASE)
@@ -74,19 +74,22 @@ def cyme(sp, x, y, spots, buds=False):
             q = (x + dx + ex, y + dy + ey)
             if q not in pad.pixels:
                 pad.px(*q, OUTLINE if ey > 0 or ex > 0 else SHADE)
-    f = sp.layer("petal_white", outline=False, shading=False)
+    f = sp.layer("wa_anemone", outline=True, shading=False)
     for (dx, dy, big) in spots:
         if buds:
             f.px(x + dx, y + dy, HIGHLIGHT)
             f.px(x + dx - 1, y + dy, BASE)
             continue
         f.px(x + dx, y + dy, HIGHLIGHT)
-        if big:
-            f.px(x + dx - 1, y + dy, LIGHT)
-            f.px(x + dx + 1, y + dy, BASE)
-            f.px(x + dx, y + dy - 1, HIGHLIGHT)
-            f.px(x + dx, y + dy + 1, BASE)
-    c = sp.layer("petal_yellow", outline=False, shading=False)
+        f.px(x + dx - 1, y + dy, LIGHT)
+        f.px(x + dx + 1, y + dy, BASE)
+        f.px(x + dx, y + dy - 1, HIGHLIGHT)
+        f.px(x + dx, y + dy + 1, BASE)
+        f.px(x + dx - 1, y + dy - 1, LIGHT)
+        f.px(x + dx + 1, y + dy - 1, LIGHT)
+        f.px(x + dx - 1, y + dy + 1, BASE)
+        f.px(x + dx + 1, y + dy + 1, SHADE)
+    c = sp.layer("wa_pfiffer", outline=False, shading=False)
     for (dx, dy, big) in spots:
         if big and not buds:
             c.px(x + dx, y + dy, HIGHLIGHT)
@@ -131,9 +134,9 @@ def draw(stage: int) -> Sprite:
               flower=[(-1, -2, 1), (2, -2, 1), (0, -4, 1)])
         plant(sp, 5, 4, 15, [(0.38, 4.2, 10), (0.78, 3.2, 40)],
               flower=[(-2, -2, 1), (1, -2, 1), (-1, -4, 1)])
-        plant(sp, 12, 11, 7, [(0.26, 5.0, 20), (0.56, 4.4, 0), (0.84, 3.2, 30)],
+        plant(sp, 12, 11, 9, [(0.26, 5.0, 20), (0.56, 4.4, 0), (0.84, 3.2, 30)],
               flower=[(-3, -2, 1), (0, -2, 1), (3, -2, 1), (-1, -5, 1), (2, -5, 1)])
-        plant(sp, 20, 20, 10, [(0.3, 4.8, 5), (0.66, 3.8, 35)],
+        plant(sp, 20, 20, 12, [(0.3, 4.8, 5), (0.66, 3.8, 35)],
               flower=[(-2, -2, 1), (1, -2, 1), (3, -3, 1), (0, -5, 1)])
         plant(sp, 16, 16, 25, [(1.0, 3.6, 10)])
     return sp

@@ -4,21 +4,22 @@ je eine einzelne Blüte mit 6 weißen, außen zart rosa angehauchten Blütenblä
 gelber Mitte. Junge Triebe kommen hakenförmig gebogen mit nickender Knospe aus dem Boden."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import forest_ground, leaf_frame
+from parts import leaf_frame
 from parts_wald import bezier
 
 PET = "wa_anemone"
-LEAF = "leaf"
+LEAF = "wa_leaf"
 
 VARIANTS = {
     "weiss": None,
-    "rosa": {"wa_anemone": "petal_pink"},
+    "rosa": {"wa_anemone": "wa_anemone_rosa"},
 }
 
 
-def thin(sp, pts, tone=SHADE, ramp="stem"):
+def thin(sp, pts, tone=SHADE, ramp="wa_stem"):
     s = sp.layer(ramp, outline=False, shading=False)
     prev = None
     for (x, y) in bezier(pts, 60):
@@ -104,7 +105,7 @@ def flower(sp, x, y, r=2.6, tilt=0.8, rot=0.0):
         p = (math.floor(cx + math.cos(a) * r * 0.95), math.floor(cy + math.sin(a) * r * 0.95 * tilt))
         if p in f.pixels and r >= 2.4:
             f.px(*p, SHADE if math.sin(a) > -0.3 else BASE)
-    c = sp.layer("petal_yellow", outline=False, shading=False)
+    c = sp.layer("wa_pfiffer", outline=False, shading=False)
     c.px(x, y, LIGHT)
     if r >= 2.4:
         c.px(x + 1, y, BASE)
@@ -120,7 +121,7 @@ def side_flower(sp, x, y):
         f.px(x + dx, y, t)
     for dx, t in ((-1, BASE), (0, BASE), (1, SHADE)):
         f.px(x + dx, y + 1, t)
-    c = sp.layer("petal_yellow", outline=False, shading=False)
+    c = sp.layer("wa_pfiffer", outline=False, shading=False)
     c.px(x - 1, y, LIGHT)
     c.px(x, y, BASE)
 
@@ -178,10 +179,10 @@ def draw(stage: int) -> Sprite:
         plant(sp, 14, 13, 8, whorl_t=0.62, L=4.6, rot=-10, bend=-1, kind="open", r=3.0)
         plant(sp, 18, 18, 19, whorl_t=0.6, L=3.4, rot=40, kind="bud")
     else:
-        plant(sp, 26, 28, 15, whorl_t=0.6, L=3.8, rot=30, bend=1, kind="side")
-        plant(sp, 6, 4, 14, whorl_t=0.58, L=4.0, rot=0, bend=-1, kind="open", r=2.6)
-        plant(sp, 20, 21, 9, whorl_t=0.62, L=4.6, rot=20, bend=1, kind="open", r=3.0)
-        plant(sp, 12, 11, 5, whorl_t=0.66, L=4.8, rot=-10, bend=-1, kind="open", r=3.2)
+        plant(sp, 26, 28, 16, whorl_t=0.6, L=3.8, rot=30, bend=1, kind="side")
+        plant(sp, 6, 4, 15, whorl_t=0.58, L=4.0, rot=0, bend=-1, kind="open", r=2.6)
+        plant(sp, 20, 21, 11, whorl_t=0.62, L=4.6, rot=20, bend=1, kind="open", r=3.0)
+        plant(sp, 12, 11, 8, whorl_t=0.66, L=4.8, rot=-10, bend=-1, kind="open", r=3.2)
         plant(sp, 16, 16, 18, whorl_t=0.6, L=3.6, rot=50, kind="open", r=2.6, tilt=0.7)
         plant(sp, 9, 9, 21, whorl_t=0.55, L=3.0, rot=20, kind="bud")
     return sp

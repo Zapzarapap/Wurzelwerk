@@ -3,6 +3,7 @@ gesehen. Stufe 1 nur ein paar Pilze, Stufe 5 geschlossener Ring mit leuchtenden 
 (glow-Ebenen) und leicht leuchtenden Hutlichtern."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 import random
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
@@ -10,22 +11,22 @@ from parts import dome
 
 CX = 15.5
 # Ringgröße je Stufe: (rx, ry, cy)
-RING = {1: (6.5, 3.0, 25.5), 2: (8.5, 4.0, 24.8), 3: (10.0, 5.2, 23.6), 4: (11.0, 6.2, 22.6), 5: (11.6, 7.0, 21.8)}
+RING = {1: (5.0, 2.4, 26.5), 2: (6.6, 3.1, 26.0), 3: (8.0, 3.7, 25.5), 4: (9.4, 4.3, 25.0), 5: (10.4, 4.9, 24.6)}
 
 # Reihenfolge, in der die Pilze erscheinen (Winkel in Grad, 90 = vorn)
 ANGLES = {
-    1: [130, 55, 205],
-    2: [130, 60, 95, 200, 10],
-    3: [135, 90, 45, 0, 180, 230, 310],
-    4: [105, 75, 135, 45, 165, 15, 195, 345, 250, 290],
-    5: [105, 75, 135, 45, 165, 15, 195, 345, 225, 315, 255, 285],
+    1: [120, 60, 200],
+    2: [125, 65, 190, 10],
+    3: [110, 70, 150, 30, 200],
+    4: [100, 60, 140, 20, 180, 235, 305],
+    5: [105, 70, 140, 35, 175, 0, 215, 320, 255],
 }
 
 
 def moss_patch(sp, stage):
     RX, RY, CY = RING[stage]
     m = sp.layer("wa_moos")
-    rx, ry = RX + 3.0, RY + 2.0
+    rx, ry = RX + 2.6, RY + 1.8
     m.ellipse(CX, CY + 0.8, rx, ry)
     t = sp.layer("wa_moos", outline=False, shading=False)
     r = random.Random(7)
@@ -34,16 +35,16 @@ def moss_patch(sp, stage):
         d = math.hypot(dx, dy)
         if abs(d - 1) < 0.22 and stage >= 2:
             t.px(x, y, SHADE)                      # dunkler, sattgrüner Ringstreifen
-        elif r.random() < 0.18 and (x, y - 1) in m.pixels:
-            t.px(x, y, LIGHT if r.random() < 0.6 else SHADE)
+        elif r.random() < 0.07 and (x, y - 1) in m.pixels:
+            t.px(x, y, LIGHT)
     return m
 
 
 def shroom(sp, x, y, s, glow=False):
     """Kleiner Pilz mit Fußpunkt (x,y); s = 0 klein … 2 groß."""
-    h = (2, 3, 5)[s]
-    rx = (1.2, 1.7, 2.3)[s]
-    st = sp.layer("cream", outline=(s >= 1), shading=False)
+    h = (2, 3, 4)[s]
+    rx = (1.3, 1.7, 2.1)[s]
+    st = sp.layer("wa_cream", outline=(s >= 1), shading=False)
     for yy in range(y - h + 1, y + 1):
         st.px(x, yy, LIGHT)
     cap = sp.layer("wa_hexe")
@@ -83,9 +84,9 @@ def draw(stage: int) -> Sprite:
         shroom(sp, x, y, s, glow=(stage >= 4 and k % 3 == 0))
     # Sporen schweben über dem Ring
     if stage >= 3:
-        sp_pts = {3: [(13, 15), (19, 13)],
-                  4: [(10, 14), (17, 11), (22, 15), (14, 8)],
-                  5: [(9, 12), (15, 9), (21, 11), (12, 4), (19, 3), (25, 7), (6, 16), (16, 15), (27, 15)]}[stage]
+        sp_pts = {3: [(13, 19), (19, 18)],
+                  4: [(10, 18), (17, 15), (22, 18), (14, 13)],
+                  5: [(9, 16), (15, 13), (21, 15), (12, 10), (19, 9), (24, 12), (6, 19), (16, 19)]}[stage]
         for i, (x, y) in enumerate(sp_pts):
             spore(sp, x, y, HIGHLIGHT if i % 2 == 0 else LIGHT, big=(stage == 5 and i in (1, 4)))
     return sp

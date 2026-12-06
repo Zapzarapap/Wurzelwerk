@@ -7,6 +7,18 @@ from parts import dome, leaf_frame
 GROUND = 28
 
 
+def forest_ground(sp, w=8):
+    """Flaches, ruhiges Moospolster als Fuß (footBlend der App kaschiert ihn).
+    Neuer Moos-Farbton, kaum Textur: nur ein paar helle Halmspitzen."""
+    g = sp.layer("wa_moos")
+    g.ellipse(15.5, 30.2, w, 1.5)
+    t = sp.layer("wa_moos", outline=False, shading=False)
+    for dx in (-w + 3, -1, w - 4):
+        if (round(15.5 + dx), 29) in g.pixels:
+            t.px(round(15.5 + dx), 29, HIGHLIGHT)
+    return g
+
+
 def bulb_stem(sp, ramp, cx, y0, y1, hw_top, hw_max, hw_foot, t_max=0.7, lean=0.0):
     """Bauchiger Stiel (Steinpilz): oben schmaler, unten dick, am Fuß wieder etwas schmaler."""
     lay = sp.layer(ramp)
@@ -272,7 +284,8 @@ def pinnate_frond(sp, ramp, ctrl, W, depth=0, curl_r=0.0, direction=1, bare=0.16
     return lay
 
 
-def blade_leaf(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip=1.0, lit_side=None):
+def blade_leaf(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip=1.0, lit_side=None,
+               tip_light=True, scallop=0.0):
     """Breites, längliches Blatt entlang einer Bezierkurve (Maiglöckchen, Bärlauch).
     W: halbe Breite an der breitesten Stelle; base_w: relative Breite am Grund (Blattscheide);
     veins: Anzahl paralleler heller Längsnerven je Seite; tip: <1 kürzt die Spitze ab.
@@ -313,11 +326,15 @@ def blade_leaf(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip
             if bi == 0 and along < -0.3:
                 continue
             w = width(t)
+            if scallop and w > 1.2:
+                w *= 1.0 if int(seg[bi] / scallop) % 2 == 0 else 0.72
             if abs(side) > w + 0.05:
                 continue
             nx, ny = -ty, tx
             lit = (side * (nx + ny)) < 0 if lit_side is None else (side * lit_side > 0)
             tone = ("a", LIGHT if lit else BASE)
+            if tip_light and lit and t > 0.8:
+                tone = HIGHLIGHT          # helle Blattspitze (Licht oben links)
             if veins and w >= 2.0 and 0.12 < t < 0.92:
                 for vk in range(1, veins + 1):
                     if abs(abs(side) - w * vk / (veins + 1)) < 0.35:
@@ -332,15 +349,22 @@ def blade_leaf(sp, ramp, ctrl, W, base_w=0.25, power=0.8, rib=True, veins=0, tip
 
 
 def stump(sp, x0, x1, top, low=False):
-    """Stamm (x0..x1) mit Wurzelanlauf. low=True: niedriger Stumpf mit sichtbarer
-    Schnittfläche (Jahresringe); sonst abgebrochener Stamm mit gezackter Bruchkante."""
-    b = sp.layer("wood")
+    """Stamm (x0..x1) mit Wurzelanlauf in drei Tönen (links Licht, rechts Schatten) und
+    wenigen Rindenlinien. low=True: Stumpf mit heller Schnittfläche samt Jahresring;
+    sonst abgebrochener Stamm mit gezackter Bruchkante."""
+    b = sp.layer("wa_wood", shading=False)
+    w = x1 - x0 + 1
     for y in range(top, GROUND + 1):
         flare = 2 if y >= GROUND - 1 else (1 if y >= GROUND - 3 else 0)
-        b.rect(x0 - flare, y, x1 + flare, y)
-    w = x1 - x0 + 1
+        for x in range(x0 - flare, x1 + flare + 1):
+            if x <= x0 + 1 and x < x0 + w / 2:
+                tone = LIGHT if x <= x0 else BASE
+            elif x >= x1:
+                tone = SHADE
+            else:
+                tone = BASE
+            b.px(x, y, tone)
     if not low:
-        # Bruchkante: Zacken, links höher
         prof = [-3, -4, -2, -1, 0, -1, 1, 2, 1, 2]
         for k in range(w):
             c = prof[min(k, len(prof) - 1)]
@@ -349,28 +373,72 @@ def stump(sp, x0, x1, top, low=False):
                     b.erase(x0 + k, y)
             else:
                 for y in range(top + c, top):
-                    b.px(x0 + k, y)
-    r = sp.layer("wood", outline=False, shading=False)
-    # Rindenfurchen: senkrechte, unterbrochene dunkle Linien
-    for k, x in enumerate(range(x0 + 1, x1 + 1, 2)):
-        y = top + 2 + (k * 3) % 4
-        while y < GROUND - 1:
-            seg = 3 + (k + y) % 3
-            for yy in range(y, min(y + seg, GROUND - 1)):
+                    b.px(x0 + k, y, LIGHT if k < w / 2 else BASE)
+    r = sp.layer("wa_wood", outline=False, shading=False)
+    for k, x in enumerate(range(x0 + 2, x1, 2)):
+        y = top + 3 + (k * 2) % 3
+        while y < GROUND - 2:
+            seg = 3 + (k + y) % 2
+            for yy in range(y, min(y + seg, GROUND - 2)):
                 if (x, yy) in b.pixels:
-                    r.px(x, yy, SHADE if yy % 3 else 0)
-                    if (x - 1, yy) in b.pixels and x - 1 > x0 and (yy + k) % 2 == 0:
-                        r.px(x - 1, yy, LIGHT)
-            y += seg + 2
-    # Lichtkante links
-    for y in range(top + 1, GROUND - 1):
-        if (x0, y) in b.pixels and y % 4 != 0:
-            r.px(x0, y, LIGHT)
+                    r.px(x, yy, SHADE)
+            y += seg + 3
     if low:
         top_face = sp.layer("wa_holz")
-        top_face.ellipse((x0 + x1) / 2 + 0.5, top - 0.3, w / 2 - 0.3, 1.2)
-        rings = sp.layer("wa_holz", outline=False, shading=False)
         cx = (x0 + x1) / 2 + 0.5
+        top_face.ellipse(cx, top - 0.3, w / 2 - 0.2, 1.5)
+        rings = sp.layer("wa_holz", outline=False, shading=False)
         for dx in range(-1, 1):
-            rings.px(round(cx + dx), top, SHADE)
+            rings.px(round(cx + dx - 0.5), top, SHADE)
+        rings.px(round(cx - 2), top - 1, HIGHLIGHT)
     return b
+
+
+# --- Cozy-Chunky-Pilzbauteile (explizit schattiert, Cell-Shading) ---------------
+
+def cap_dome(sp, ramp, cx, base_y, rx, ry, flat=0.0, hl=True, rim_shade=True):
+    """Pilzhut als obere Ellipsenhälfte mit festen Tönen (Licht oben links).
+    base_y = unterste Hutzeile (inklusive). Gibt (Ebene, oberste Zeile) zurück."""
+    lay = sp.layer(ramp, shading=False)
+    ys = []
+    for y in range(math.floor(base_y - ry), base_y + 1):
+        for x in range(math.floor(cx - rx), math.ceil(cx + rx) + 1):
+            u = (x + 0.5 - cx) / rx
+            v = (base_y + 1 - (y + 0.5)) / ry
+            if u * u + v * v <= 1.0 + 0.001 and v >= 0:
+                l = -0.55 * u + 0.45 * v
+                tone = LIGHT if l > 0.5 else (BASE if l > -0.05 else SHADE)
+                if rim_shade and y == base_y and u > -0.2:
+                    tone = SHADE
+                lay.px(x, y, tone)
+                ys.append(y)
+    top = min(ys) if ys else base_y
+    if hl and rx >= 2.4:
+        hx = math.floor(cx - rx * 0.45)
+        for (px, py) in ((hx, top + 1), (hx + 1, top)):
+            if (px, py) in lay.pixels:
+                lay.px(px, py, HIGHLIGHT)
+        if rx >= 4.2 and (hx - 1, top + 2) in lay.pixels:
+            lay.px(hx - 1, top + 2, HIGHLIGHT)
+    return lay, top
+
+
+def stem_col(sp, ramp, cx, y0, y1, w=2, bulb=0, shadow=1, ground_flare=True):
+    """Pilzstiel (Breite w) von y0 bis y1; links hell, rechts Schatten, direkt unter
+    dem Hut ein Schattenstreifen (Stielschatten). bulb: Knolle unten (+px je Seite)."""
+    lay = sp.layer(ramp, shading=False)
+    x0 = math.floor(cx - w / 2 + 0.5)
+    for y in range(y0, y1 + 1):
+        extra = bulb if (y >= y1 - max(1, bulb) and bulb) else 0
+        a, b = x0 - (extra if w >= 2 else 0), x0 + w - 1 + extra
+        for x in range(a, b + 1):
+            if y < y0 + shadow:
+                tone = SHADE
+            elif x == a:
+                tone = LIGHT
+            elif x == b and b > a:
+                tone = SHADE
+            else:
+                tone = BASE
+            lay.px(x, y, tone)
+    return lay

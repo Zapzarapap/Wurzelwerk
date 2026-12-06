@@ -46,7 +46,7 @@ const GOLDEN = {
   'pflanzenhandlung:0': '269x364:22a76edf:beb21628', 'pflanzenhandlung:60': '429x624:300ac08f:d77edcd', 'pflanzenhandlung:300': '909x1404:7fb937cb:5ec5cb1b',
   'gewaechshaus:0': '237x374:b5298499:57bedd', 'gewaechshaus:60': '381x666:2c61577c:cedfaeff', 'gewaechshaus:300': '813x1394:208b0bd2:8eadc215',
   'blumenwiese:0': '309x257:17dc515d:18b37866', 'blumenwiese:60': '437x549:66e35cbb:873c898e', 'blumenwiese:300': '693x1131:5d1e1e5e:77078d66',
-  'wald:0': '209x343:3ae4923c:f5d7294c', 'wald:60': '465x614:e7b0336e:3eaea32f', 'wald:300': '849x1154:5a6fed89:7151e083',
+  'wald:0': '257x419:bf6768ba:811c9dc5', 'wald:60': '409x741:f9316900:811c9dc5', 'wald:300': '865x1386:f2fa9fae:811c9dc5',
 };
 
 test('Hintergründe pixelgleich zu v0.5.1 (Wald: Kachel-Cache über wechselnde Versätze)', () => {

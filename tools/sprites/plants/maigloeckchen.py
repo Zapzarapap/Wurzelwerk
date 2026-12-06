@@ -2,25 +2,25 @@
 bogig überhängender Stiel mit nickenden weißen Glöckchen (selten rosa)."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE
-from parts import forest_ground
 from parts_wald import blade_leaf, bezier, _arc, _at
 
 VARIANTS = {
     "weiss": None,
-    "rosa": {"petal_white": "petal_pink"},
+    "rosa": {"wa_anemone": "wa_anemone_rosa"},
 }
 
-LEAF = "leaf"
-BELL = "petal_white"
+LEAF = "wa_leaf"
+BELL = "wa_anemone"
 
 
 def raceme(sp, ctrl, bells):
     """Blütenstiel (1 px) + Glöckchen. bells: Liste (bx, size) mit bx = x-Position am oberen Stielbogen, size 0 = grüne Knospe, 1 = kleine Glocke, 2 = große Glocke."""
     path = bezier(ctrl, 200)
     seg = _arc(path)
-    st = sp.layer("stem", outline=False, shading=False)
+    st = sp.layer("wa_stem", outline=False, shading=False)
     prev = None
     for (x, y) in path:
         p = (round(x), round(y))
@@ -33,14 +33,14 @@ def raceme(sp, ctrl, bells):
         x, y = min(path[i0:], key=lambda q: abs(q[0] - bx))
         x, y = round(x), round(y)
         # kurzes Blütenstielchen nach unten
-        ped = sp.layer("stem", outline=False, shading=False)
+        ped = sp.layer("wa_stem", outline=False, shading=False)
         ped.px(x, y + 1, SHADE)
         by = y + 2
         if size == 2:
             ped.px(x, y + 2, SHADE)
             by = y + 3
         if size == 0:
-            b = sp.layer("stem")
+            b = sp.layer("wa_stem")
             b.px(x, by, LIGHT)
             continue
         b = sp.layer(BELL, shading=False)
@@ -59,7 +59,7 @@ def raceme(sp, ctrl, bells):
 
 def sheath(sp, cx, cy, rx):
     """Helle, rosa-cremefarbene Blattscheide am Grund (typisch für Maiglöckchen)."""
-    s = sp.layer("cream")
+    s = sp.layer("wa_cream")
     s.ellipse(cx, cy + 0.3, rx, 1.0)
 
 
@@ -85,8 +85,8 @@ def draw(stage: int) -> Sprite:
                [(20, 2), (25, 1), (28, 0)])
         blade_leaf(sp, LEAF, [(15, 28), (11, 22), (6, 18), (3, 16)], 3.2, base_w=0.4, veins=1)
     else:
-        blade_leaf(sp, LEAF, [(16, 28), (17, 18), (15, 9), (12, 3)], 3.6, base_w=0.4, veins=1)
-        raceme(sp, [(16, 27), (17, 6), (25, 3), (30, 13)],
+        blade_leaf(sp, LEAF, [(16, 28), (17, 19), (15, 11), (12, 6)], 3.6, base_w=0.4, veins=1)
+        raceme(sp, [(16, 27), (17, 9), (25, 6), (30, 15)],
                [(19, 2), (24, 2), (28, 1), (30, 0)])
         blade_leaf(sp, LEAF, [(15, 28), (10, 22), (5, 17), (2, 15)], 3.5, base_w=0.4, veins=1)
         # kleines drittes Blatt vorn rechts

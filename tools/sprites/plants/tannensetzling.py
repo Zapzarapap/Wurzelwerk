@@ -3,15 +3,15 @@ dann ein schlankes, kegelförmiges Bäumchen aus übereinanderliegenden Astetage
 Etagen überdecken die unteren), Stufe 5 mit zwei aufrechten jungen Zapfen."""
 REGION = "wald"
 
+from parts_wald import forest_ground
 import math
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT, OUTLINE, rng
-from parts import forest_ground
 
 N = "wa_tanne"
 
 
 def trunk(sp, x, y0, y1, w=2):
-    t = sp.layer("wood")
+    t = sp.layer("wa_wood")
     t.rect(x, y0, x + w - 1, y1)
     return t
 
@@ -89,7 +89,7 @@ def draw(stage: int) -> Sprite:
     sp = Sprite()
     forest_ground(sp, w=(10 if stage >= 4 else 8))
     if stage == 1:
-        st = sp.layer("stem", outline=False, shading=False)
+        st = sp.layer("wa_stem", outline=False, shading=False)
         st.line(15, 27, 15, 24, tone=SHADE)
         needle_star(sp, 15, 23, L=3)
         b = sp.layer(N)
