@@ -130,14 +130,6 @@ export default {
       if (rr() < 0.75) out.push({ kind: 'ivy', v: Math.floor(rr() * 3), x: x0 + 1, y: t.y + 2, z: 0, flip: false });
       if (rr() < 0.5) out.push({ kind: 'ivy', v: Math.floor(rr() * 3), x: x1 - 2, y: t.y + 2, z: 0, flip: true });
     }
-    // Zweige und Blätter ragen vom Weltrand ins Bild (nur Plätze, an denen nie eine Pflanze steht)
-    const rf = rng(`ph:fg:${scene.W}`);
-    const { x0, x1 } = houseSpan(scene);
-    for (const sl of fgSlots(scene, rf, { sides: ['left', 'right', 'top'], n: 6, w: 22, h: 26, gap: 50, depth: 0.8 })) {
-      if (sl.x > x0 - 6 && sl.x < x1 + 6 && sl.side === 'top') continue;
-      if (sl.side === 'top' && (sl.x > x0 - 20 && sl.x < x1 + 20)) continue;
-      out.push({ kind: 'branch', v: Math.floor(rf() * 3) + (sl.side === 'top' ? 10 : 0), x: sl.x, y: sl.y, z: 1, flip: sl.side === 'right' });
-    }
     return out;
   },
 

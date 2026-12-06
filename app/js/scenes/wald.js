@@ -916,25 +916,7 @@ function paintForest(scene) {
     }
   }
 
-  // Strahlen: weiche Lichtkegel von links oben (Sonne tags, Mond nachts), Staub darin
   const motes = [];
-  for (let r = r0; r <= r1; r++)
-    for (let c = c0; c <= c1; c++) {
-      const t = cellType(c, r);
-      const rr = rng(`wald:beam:${c}:${r}`);
-      const [x, y] = W2(c * CW, r * CH);
-      if (t === 'lichtung' || t === 'huette' || rr() < 0.25) {
-        const big = t === 'lichtung' || t === 'huette';
-        const bx = x + (t === 'lichtung' ? 40 : t === 'huette' ? 56 : int(rr, 20, 90)), w = big ? 14 : 7 + int(rr, 0, 5);
-        const top = y - 30, len = (t === 'lichtung' ? 110 : 90), lean = Math.round(len * 0.3);
-        beams.push(coneBeam({ x: bx, y: top, len, w0: w, w1: w + 5, lean, rgb: [255, 232, 160], a: big ? 0.24 : 0.13, when: 'day', soft: 3 }));
-        beams.push(coneBeam({ x: bx + 4, y: top, len, w0: w - 4, w1: w + 2, lean, rgb: [160, 186, 255], a: big ? 0.17 : 0.1, when: 'night', soft: 3 }));
-        if (big) for (let k = 0; k < 7; k++) {
-          const u = 0.15 + rr() * 0.75;
-          motes.push({ x: Math.round(bx + w / 2 + lean * u + (rr() - 0.5) * w), y: Math.round(top + len * u), p: rr() * 6.28 });
-        }
-      }
-    }
   // Nebel/Dunst: bodennah über dem Bach und zwischen den Stämmen (nachts dichter)
   const mist = [];
   for (let k = streamK(-ox); k <= streamK(W - ox); k++)
@@ -964,9 +946,6 @@ function paintForest(scene) {
       const [x, y] = W2(sx + int(rr, -hw + 2, hw - 2), cy);
       if (x > 0 && x < W) glints.push({ x, y, p: rr() * 6.28 });
     }
-  const rl = rng(`wald:leaves:${W}:${H}`);
-  for (let k = 0; k < Math.min(10, Math.max(4, Math.round((W * H) / 9000))); k++)
-    leaves.push({ x: int(rl, 6, W - 6), y: int(rl, 0, Math.max(1, H - 40)), p: rl() * 6.28, h: 28 + int(rl, 0, 20), fall: 24 + int(rl, 0, 14), rgb: pick(rl, LEAF_COLS) });
   for (const sec of scene.sections) {
     const d = cellData(sec.c, sec.r);
     for (const o of d.objs) {

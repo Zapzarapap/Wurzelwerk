@@ -381,7 +381,7 @@ function paintAll(scene) {
   for (const s of scene.sections) {
     if (scene.sections.length > 1 && s.r > 0 && s.r % 2 === 0) continue;
     const rc = rng(`gh:crit:${s.index}`);
-    if (rc() < 0.5 && critters.length < 6) {
+    if (false && rc() < 0.5 && critters.length < 6) {
       const f = floorRect(s);
       const wcol = pick(rc, [[[250, 250, 244], [230, 226, 210]], [[250, 214, 90], [236, 180, 60]], [[170, 200, 250], [120, 160, 230]]]);
       critters.push({ x: f.x + 24 + Math.floor(rc() * (CW - 48)), y: f.y + 10 + Math.floor(rc() * 50), p: rc() * 6.28, bee: rc() < 0.45, rgb: wcol[0], rgb2: wcol[1] });
