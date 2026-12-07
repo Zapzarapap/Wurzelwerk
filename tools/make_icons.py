@@ -81,40 +81,11 @@ def leaf(img, cx, cy, rx, ry, rib):
 
 
 def icon32(background=True):
-    img = Image.new("RGBA", (32, 32), rgba(BG) if background else (0, 0, 0, 0))
-    if background:
-        for y in range(26, 32):
-            for x in range(32):
-                img.putpixel((x, y), rgba(BG2))
-    # Stiele (vom Topf zu den Blättern)
-    for (x, y) in [(16, 20), (16, 19), (16, 18), (16, 17), (16, 16), (16, 15), (16, 14),
-                   (15, 19), (14, 18), (13, 17), (12, 16),
-                   (17, 18), (18, 17), (19, 16), (20, 15)]:
-        img.putpixel((x, y), rgba(STEM))
-    # Blätter: groß, leicht asymmetrisch
-    leaf(img, 9.0, 13.5, 6.6, 4.2, [(x, 14) for x in range(5, 13)])
-    leaf(img, 23.0, 11.5, 6.6, 4.4, [(x, 12) for x in range(19, 28)])
-    leaf(img, 15.5, 7.0, 4.2, 5.6, [(15, y) for y in range(4, 12)])
-    for (x, y) in ((5, 11), (6, 11), (7, 10), (19, 9), (20, 8), (21, 8), (13, 3), (13, 4)):
-        img.putpixel((x, y), rgba(LEAF[4]))
-    # Topf: breit und flach (Rand 2 Zeilen, Körper 5 Zeilen)
-    pot = set()
-    for x in range(8, 24):
-        for y in (20, 21):
-            pot.add((x, y))
-    for y in range(22, 27):
-        inset = 1 + (y - 22) // 2
-        for x in range(8 + inset, 24 - inset):
-            pot.add((x, y))
-    draw_shape(img, pot, TERRA)
-    for x in range(9, 23):
-        img.putpixel((x, 20), rgba(SOIL[1]))
-    for x in (11, 14, 18, 21):
-        img.putpixel((x, 20), rgba(SOIL[2]))
-    img.putpixel((16, 20), rgba(STEM))
-    for x in range(9, 23):
-        img.putpixel((x, 22), rgba(TERRA[1]))
-    return img
+    """Logo: Alocasia im Topf (siehe tools/icon_art.py)."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import icon_art
+    return icon_art.alocasia32(background)
 
 
 def place(size, scale, background=True):
