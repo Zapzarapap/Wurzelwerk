@@ -100,7 +100,7 @@ EXTRA = {
     "ph_ficus":        ["#2a6e5a", "#3a8c60", "#52a866", "#78c47a", "#a6e0a0"],
     "ph_ficus_rib":    ["#88a850", "#b0cc5e", "#d0e478", "#e8f698", "#f8ffc4"],
     "ph_ficus_sheath": ["#8a3050", "#c04858", "#e06a68", "#f4948a", "#ffbca8"],
-    "ph_ficus_trunk":  ["#6a4a48", "#8c6a58", "#b08a68", "#d0aa80", "#ecca9c"],
+    "ph_ficus_trunk":  ["#4a6a48", "#6a8a52", "#8aa864", "#aac47c", "#cce29a"],
 
     # Bogenhanf: blaugrün mit hellen Querbändern, gelber Rand
     "ph_sans":         ["#2a6e60", "#3a8c68", "#52a874", "#74c48a", "#9ee0a6"],

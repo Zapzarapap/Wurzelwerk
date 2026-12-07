@@ -18,10 +18,12 @@ L_ = "bw_leaf"
 
 
 def rosette(sp, n, L):
-    spec = [(-3, -132, 1.15), (3, -48, 1.15), (0, -96, 1.0)] + ([(-1, -114, 0.8)] if n >= 5 else [])
-    for (dx, a, f) in spec:
-        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f, 2.4, power=0.8, base_w=0.3, rib=True, lift=1.0, bend=-1.5 if a < -90 else 1.5)
-
+    """Wenige, lange, steil aufragende Blätter mit Mittelrippe, außen leicht auswärts gebogen."""
+    spec = [(-3, -122, 1.0, -1.6), (3, -58, 1.0, 1.6), (0, -92, 1.18, 0.5)] + \
+           ([(-1.5, -106, 0.85, -1.0)] if n >= 5 else []) + ([(1.5, -76, 0.85, 1.0)] if n >= 7 else [])
+    for (dx, a, f, bend) in spec:
+        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f * 1.15, 2.0, power=0.85, base_w=0.25, rib=True, lift=1.0,
+                bend=bend, tip_light=True)
 
 
 def head(sp, x, y, R):

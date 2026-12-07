@@ -1,13 +1,14 @@
-"""Erbsen – Gewächshaus. Zwei Ranken klettern an Reisigzweigen hoch: kleine runde,
-bläulich-grüne Fiederblättchen, Ranken-Locken, weiße Schmetterlingsblüten; ab Stufe 4
-erste, in Stufe 5 viele hängende grüne Schoten."""
+"""Erbsen – Gewächshaus. Ein Rankstab in der Mitte, daran windet sich eine klare Ranke; an
+wechselnden Knoten wenige große, ovale Fiederblätter (ein großes, ein kleines Blättchen) mit
+Mittelrippe, Ranken-Locken, weiße Schmetterlingsblüten und ab Stufe 4 gut sichtbare, hängende
+Schoten mit Erbsen."""
 REGION = "gewaechshaus"
 
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_gewaechshaus import (stem, blob_leaf, greenhouse_ground, brushwood, winding_stem, pea_bloom, pea_pod,
-                                tendril, eleaf, thin_stem, SOIL_Y)
+from parts_gewaechshaus import (stem, greenhouse_ground, stake, winding_stem, pea_bloom, pea_pod,
+                                tendril, bleaf, thin_stem, SOIL_Y)
 
 VARIANTS = {
     "weiss": None,
@@ -15,83 +16,74 @@ VARIANTS = {
 }
 
 LEAF = "gh_pea"
+SX = 15   # Stab (x, x+1)
 
-# Reisig: (x unten, x oben, y oben, Seitenzweige)
-TWIGS = {
-    2: [(12, 10, 13, [(0.5, -2, -2)]), (20, 22, 14, [(0.45, 2, -2)])],
-    3: [(12, 9, 7, [(0.4, -3, -2), (0.75, 2, -3)]),
-        (20, 23, 8, [(0.35, 3, -2), (0.7, -2, -3)])],
-    4: [(12, 8, 3, [(0.35, -3, -2), (0.65, 3, -3), (0.85, -2, -2)]),
-        (20, 24, 3, [(0.3, 3, -2), (0.6, -3, -3), (0.85, 2, -2)])],
-    5: [(12, 8, 1, [(0.3, -3, -2), (0.6, 3, -3), (0.9, -3, -2)]),
-        (20, 24, 1, [(0.3, 3, -2), (0.55, -3, -3), (0.9, 3, -2)])],
+# Stab-Spitze, Ranken-Spitze
+TOPS = {2: (13, 11), 3: (8, 6), 4: (4, 2), 5: (2, 0)}
+
+# Blätter: (Knoten-y, Seite, Länge) – wechselseitig, viel Luft dazwischen
+NODES = {
+    2: [(22, -1, 7.0), (16, 1, 6.5)],
+    3: [(23, 1, 8.0), (17, -1, 8.5), (11, 1, 8.0)],
+    4: [(23, -1, 8.5), (17, 1, 9.0), (11, -1, 8.5), (6, 1, 6.5)],
+    5: [(24, 1, 9.0), (18, -1, 9.5), (12, 1, 9.0), (7, -1, 8.0), (3, 1, 5.5)],
 }
 
-# Ranken: (x Mitte, y oben, Phase)
-VINES = {
-    1: [(15.5, 22, 0.0)],
-    2: [(11.5, 13, 0.0), (20.5, 14, 2.0)],
-    3: [(10.5, 8, 0.0), (21.5, 9, 2.0)],
-    4: [(10.0, 5, 0.0), (22.0, 6, 2.0)],
-    5: [(10.0, 4, 0.0), (22.0, 5, 2.0)],
-}
-
+# Blüten: (Knoten-y, Seite) – sitzt in der Blattachsel, Gegenseite des Blatts
 FLOWERS = {
-    2: [(8, 16), (24, 18)],
-    3: [(7, 11), (25, 13), (14, 17)],
-    4: [(6, 8), (26, 10), (14, 17)],
-    5: [(6, 6), (26, 9), (11, 21), (17, 16)],
+    2: [(16, -1)],
+    3: [(17, 1), (11, -1)],
+    4: [(11, 1), (6, -1)],
+    5: [(3, -1)],
 }
 
-# Schoten: (x, y, Länge, Schwung)
+# Schoten: (Knoten-y, Seite, Länge) – hängen an kurzem Stiel auf der Gegenseite des Blatts
 PODS = {
-    2: [(13, 18, 3, 0)],
-    3: [(12, 18, 4, 0), (21, 14, 4, 0)],
-    4: [(5, 13, 5, -1), (13, 14, 5, -1), (25, 15, 5, 1), (18, 9, 4, 1)],
-    5: [(5, 12, 6, -1), (13, 13, 6, -1), (18, 8, 5, 1), (25, 15, 6, 1), (16, 19, 5, 0)],
+    4: [(17, -1, 5), (6, -1, 4)],
+    5: [(18, 1, 6), (12, -1, 6), (7, 1, 5)],
 }
 
 
-def leaflet_pair(sp, x, y, r, side):
-    """Ein Blatt an einem Knoten: ein größeres, ovales Fiederblatt nach außen/oben und ein
-    kleineres darunter (jeweils mit Mittelrippe)."""
-    k = r / 1.5
-    eleaf(sp, LEAF, x, y, x + side * 6.0 * k, y - 3.0 * k, 1.9 * k, 0.8, prof=0.8)
+def pea_leaf(sp, x, y, side, L):
+    """Erbsenblatt: kurzer Blattstiel, dann ein großes ovales Blatt mit Mittelrippe, das nach
+    außen/oben ragt."""
+    sd = side
+    bleaf(sp, LEAF, [(x + sd * 2, y), (x + sd * L * 0.6, y - L * 0.12), (x + sd * L * 0.98, y - L * 0.38)],
+          L * 0.27, prof=0.8)
+    thin_stem(sp, [(x, y), (x + sd * 2, y)], ramp="gh_stem")
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
-    for (xb, xt, yt, tw) in TWIGS.get(stage, []):
-        brushwood(sp, xb, SOIL_Y + 1, xt, yt, tw)
     if stage == 1:
-        # Keimling: kurzer Stängel, zwei große runde Erbsenblätter, Ranken-Locke
-        stem(sp, [(15, SOIL_Y), (15, 21), (16, 18)], tone=2)
-        eleaf(sp, LEAF, 15, 22, 8, 19, 2.3, 1.0, prof=0.8)
-        eleaf(sp, LEAF, 15, 21, 23, 17, 2.4, 1.0, prof=0.8)
-        tendril(sp, [(16, 18), (17, 15), (19, 15), (19, 17)])
+        # Keimling: kurzer Stängel, zwei große runde Erbsenblätter, kleine Ranken-Locke
+        stem(sp, [(16, SOIL_Y), (16, 22), (16, 19)], tone=2)
+        bleaf(sp, LEAF, [(16, 22), (12, 21), (8, 17)], 2.4, prof=0.75)
+        bleaf(sp, LEAF, [(16, 21), (20, 20), (24, 16)], 2.6, prof=0.75)
+        tendril(sp, [(16, 19), (17, 16), (19, 16), (19, 18)])
         return sp
-    for vi, (vx, vtop, ph) in enumerate(VINES[stage]):
-        _, pts = winding_stem(sp, vx, vtop, amp=1.0 if stage > 1 else 0, freq=0.6, phase=ph, ramp="gh_stem")
-        r = 1.7 if stage <= 2 else 1.5
-        step = 8
-        for k, (x, y) in enumerate(pts[4::step]):
-            side = 1 if (k + vi) % 2 == 0 else -1
-            if stage == 1:
-                side = 1 if k % 2 == 0 else -1
-            leaflet_pair(sp, x, y, r if k < len(pts) // step - 1 else r * 0.8, side)
-        # Ranken-Locke an der Spitze
-        x, y = pts[-1]
-        if stage >= 2:
-            d = -1 if vi == 0 else 1
-            tendril(sp, [(x, y), (x + d * 2, y - 2), (x + d * 3, y)])
-    if stage >= 3:
-        for (vx, vtop, ph) in VINES[stage]:
-            for yy in range(vtop + 5, SOIL_Y - 4, 6):
-                d = -1 if vx < 16 else 1
-                tendril(sp, [(vx + d, yy), (vx + d * 3, yy - 1), (vx + d * 3, yy + 1)])
-    for (x, y, L, b) in PODS.get(stage, []):
-        pea_pod(sp, "gh_pea_pod", x, y, L, b)
-    for (x, y) in FLOWERS.get(stage, []):
-        pea_bloom(sp, x, y)
+    s_top, v_top = TOPS[stage]
+    stake(sp, SX, s_top, 28)
+    _, pts = winding_stem(sp, SX + 0.5, v_top, amp=1.6, freq=0.65, ramp="gh_stem")
+    ptd = {y: x for (x, y) in pts}
+    for (ny, side, L) in NODES[stage]:
+        x = ptd.get(ny, SX)
+        pea_leaf(sp, x, ny, side, L)
+    # Ranken-Locken an der Spitze und an Knoten
+    x, y = pts[-1]
+    tendril(sp, [(x, y), (x + 2, y - 2), (x + 4, y - 1), (x + 3, y + 1)])
+    for (ny, side, L) in NODES[stage][1::2]:
+        x = ptd.get(ny, SX)
+        tendril(sp, [(x - side, ny - 1), (x - side * 3, ny - 3), (x - side * 5, ny - 2), (x - side * 4, ny)])
+    for (ny, side, L) in PODS.get(stage, []):
+        x = ptd.get(ny, SX)
+        px = x + side * 4 - (1 if side < 0 else 0)
+        thin_stem(sp, [(x, ny), (x + side * 2, ny - 1), (px + 1, ny)], ramp="gh_stem")
+        pea_pod(sp, "gh_pea_pod", px, ny + 1, L, 0)
+    for (ny, side) in FLOWERS.get(stage, []):
+        x = ptd.get(ny, SX)
+        fy = max(ny - 2, 3)
+        thin_stem(sp, [(x, ny), (x + side * 2, ny - 1), (x + side * 3, fy + 1)], ramp="gh_stem")
+        pea_bloom(sp, x + side * 4, fy)
     return sp

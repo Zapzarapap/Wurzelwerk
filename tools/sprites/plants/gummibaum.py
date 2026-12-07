@@ -77,17 +77,17 @@ def draw(stage: int) -> Sprite:
     top = plan["top"]
     # Stamm
     trunk = sp.layer("ph_ficus_trunk")
-    trunk.rect(TX, top, TX + 1, SOIL_Y)
+    trunk.rect(TX, top, TX, SOIL_Y)
+    trunk.rect(TX, SOIL_Y - 3, TX + 1, SOIL_Y)   # Stammfuß 2 px
     if stage >= 4:
         trunk.px(TX - 1, SOIL_Y)  # Stammfuß etwas breiter
-        trunk.px(TX + 2, SOIL_Y)
     # Blattnarben am Stamm (ringförmige Knoten)
     knots = sp.layer("ph_ficus_trunk", outline=False, shading=False)
     for (ly, side, *_r) in plan["leaves"]:
-        knots.px(TX + (1 if side > 0 else 0), ly + 1, SHADE)
+        knots.px(TX, ly + 1, SHADE)
     soil_strip(sp)
     for (ly, side, ang, L, W, bend) in plan["leaves"]:
-        ax = TX + 2 if side > 0 else TX - 1
+        ax = TX + 1 if side > 0 else TX - 1
         # kurzer Blattstiel
         p = sp.layer("ph_ficus_trunk", outline=False, shading=False)
         p.px(ax, ly, LIGHT)
@@ -100,7 +100,6 @@ def draw(stage: int) -> Sprite:
     sh = sp.layer("ph_ficus_sheath")
     n = plan["sheath"]
     sh.px(TX, top - 1)
-    sh.px(TX + 1, top - 1)
     for i in range(1, n):
         sh.px(TX, top - 1 - i)
     hl = sp.layer("ph_ficus_sheath", outline=False, shading=False)

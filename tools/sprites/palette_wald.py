@@ -19,8 +19,8 @@ EXTRA = {
     # --- Blattwerk -------------------------------------------------------------
     "wa_leaf":    ["#2c6046", "#3f9068", "#6cba50", "#a8de5c", "#e0f68e"],  # Laub
     "wa_stem":    ["#32683f", "#4f9a4a", "#88c450", "#b8e462", "#e4fa9c"],  # Stängel/Gras
-    "wa_fern":    ["#2a6048", "#3e9468", "#68bc58", "#9ee064", "#d4f68c"],  # Farnwedel
-    "wa_fern_dk": ["#2a5a50", "#3a8a6a", "#58b068", "#80d078", "#b4ec9c"],  # Farn hinten (Schatten kühl)
+    "wa_fern":    ["#1c4638", "#28704f", "#4ea44c", "#a4e668", "#e0fa98"],  # Farnwedel
+    "wa_fern_dk": ["#1c4044", "#276058", "#3a8a5c", "#62b472", "#98d890"],  # Farn hinten (Schatten kühl)
     "wa_ivy":     ["#2a5a4c", "#3a8a66", "#5cb458", "#92d868", "#cef292"],  # Efeu
     "wa_heidel":  ["#2c6048", "#3e9068", "#68b84e", "#a0dc5a", "#d8f48c"],  # Heidelbeerblätter
     "wa_baer":    ["#2a6240", "#3c9654", "#66c050", "#a2e45e", "#e0fa96"],  # Bärlauch

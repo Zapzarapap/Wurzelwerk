@@ -25,16 +25,18 @@ STEMS = {
     5: [(16, 27), (17, 18), (16, 6)],
 }
 
-# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – wenige große, elegante Blätter
+# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – breit-eiförmig, vorn spitz, schräg nach
+# oben/außen gehalten (Paprika: kurze, breite, glänzende Blätter, im Gegensatz zu den langen,
+# schlanken Chili-Blättern und den großen, welligen Aubergine-Blättern)
 LEAVES = {
-    1: [(16, 25, 11, 21, 1.6, 1.0), (16, 25, 21, 21, 1.6, 1.0)],
-    2: [(16, 22, 7, 17, 2.4, 1.5), (17, 19, 26, 14, 2.4, 1.5), (16, 14, 15, 7, 2.0, 0.8)],
-    3: [(16, 23, 5, 19, 2.8, 2.0), (17, 20, 28, 15, 2.8, 2.0), (16, 15, 6, 8, 2.6, 1.5),
-        (16, 12, 24, 5, 2.4, 1.2)],
-    4: [(16, 23, 4, 19, 3.0, 2.0), (17, 20, 29, 15, 3.0, 2.0), (16, 14, 5, 7, 2.8, 1.5),
-        (16, 11, 27, 4, 2.8, 1.5), (16, 9, 15, 1, 2.0, 0.8)],
-    5: [(16, 23, 3, 19, 3.2, 2.0), (17, 20, 29, 15, 3.2, 2.0), (16, 14, 4, 6, 3.0, 1.5),
-        (16, 11, 28, 4, 3.0, 1.5), (16, 9, 14, 1, 2.2, 0.8)],
+    1: [(16, 25, 11, 21, 1.7, 1.0), (16, 25, 21, 21, 1.7, 1.0)],
+    2: [(16, 22, 8, 17, 2.7, 1.2), (17, 19, 25, 14, 2.7, 1.2), (16, 14, 15, 7, 2.2, 0.6)],
+    3: [(16, 23, 6, 19, 3.3, 1.5), (17, 20, 27, 15, 3.3, 1.5), (16, 15, 8, 9, 3.1, 1.2),
+        (16, 12, 24, 6, 3.0, 1.0)],
+    4: [(16, 23, 5, 19, 3.7, 1.8), (17, 20, 28, 15, 3.7, 1.8), (16, 14, 7, 8, 3.4, 1.4),
+        (16, 11, 26, 5, 3.4, 1.2), (16, 9, 15, 1, 2.5, 0.5)],
+    5: [(16, 23, 4, 19, 4.0, 2.0), (17, 20, 29, 15, 4.0, 2.0), (16, 14, 6, 7, 3.6, 1.5),
+        (16, 11, 27, 5, 3.6, 1.3), (16, 9, 15, 1, 2.6, 0.5)],
 }
 
 # Früchte: (Stiel-Start x,y, Körper-Ecke x,y, Schablone, Stiel-Neigung, reif/farbig?)
@@ -56,7 +58,7 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     thin_stem(sp, STEMS[stage])
     for (bx, by, ex, ey, W, bend) in LEAVES[stage]:
-        eleaf(sp, LEAF, bx, by, ex, ey, W, bend, prof=0.75)
+        eleaf(sp, LEAF, bx, by, ex, ey, W, bend, prof=0.55)
     for (st, (x, y), tpl, lean, ripe) in FRUITS.get(stage, []):
         W = len(tpl[0])
         stem(sp, [(st[0], st[1]), (x + (W - 1) // 2 + lean, y - 2)], tone=2)

@@ -2,8 +2,10 @@
 dunkler Mitte, schmale blaugrüne Blätter, Knospen mit Blauschimmer."""
 REGION = "blumenwiese"
 
+import math
+
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_blumenwiese import meadow_ground, thin, leaf_at, bloom, stamp
+from parts_blumenwiese import meadow_ground, thin, leaf_at, two_ring_flower, stamp
 
 VARIANTS = {
     "blau": None,
@@ -26,11 +28,9 @@ BLUEBUD = [".h.",
 
 
 def head(sp, x, y, R):
-    n = 8
-    bloom(sp, "bw_blue", x, y, R + 0.4, n, rot=0.4, depth=0.55, ctr=("bw_dark", 1.2), rc=1.2, valley=False, rim=False,
-          ctr_outline=False)
-    c = sp.layer("bw_purple", outline=False, shading=False)
-    c.px(int(x - 1.5), int(y - 1.5), LIGHT)
+    """Klare Sternblüte: sechs gerundet-spitze Randblüten, hellerer Innenkranz, dunkle Mitte."""
+    two_ring_flower(sp, "bw_blue", x, y, R + 0.3, 6, 4, depth=0.3, inner=0.45, rot=-math.pi / 2,
+                    ctr="bw_dark", ctr_r=1.5 if R > 4.2 else 1.2)
 
 
 def bud(sp, x, y, blue=False):
@@ -58,12 +58,12 @@ def draw(stage: int) -> Sprite:
         head(sp, 16, 15, 4.2)
     elif stage == 3:
         thin(sp, [(15, BY), (13, 20), (13, 15)])
-        thin(sp, [(16, BY), (20, 24), (21, 20)])
+        thin(sp, [(16, BY), (21, 25), (22, 21)])
         thin(sp, [(17, BY), (23, 28), (25, 26)])
         blades(sp, 5, 9)
         bud(sp, 25, 25, True)
         head(sp, 13, 11, 4.6)
-        head(sp, 21, 17, 4.2)
+        head(sp, 22, 18, 4.2)
     elif stage == 4:
         thin(sp, [(15, BY), (12, 18), (12, 12)])
         thin(sp, [(16, BY), (21, 22), (22, 17)])
@@ -78,11 +78,11 @@ def draw(stage: int) -> Sprite:
         thin(sp, [(15, BY), (11, 16), (11, 9)])
         thin(sp, [(16, BY), (22, 19), (22, 13)])
         thin(sp, [(15, BY), (8, 24), (7, 20)])
-        thin(sp, [(16, BY), (25, 25), (26, 22)])
+        thin(sp, [(16, BY), (25, 26), (26, 24)])
         thin(sp, [(16, BY), (17, 22), (17, 19)])
         blades(sp, 5, 10)
         bud(sp, 17, 18, True)
-        head(sp, 26, 19, 4.0)
+        head(sp, 26, 21, 3.9)
         head(sp, 7, 16, 4.2)
         head(sp, 22, 10, 4.8)
         head(sp, 11, 6, 5.2)

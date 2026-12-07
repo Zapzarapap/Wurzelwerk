@@ -3,7 +3,7 @@ blaugrüne Blätter an knotigen Stielen."""
 REGION = "blumenwiese"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_blumenwiese import meadow_ground, thin, leaf_at, bloom, stamp
+from parts_blumenwiese import meadow_ground, thin, leaf_at, two_ring_flower, stamp
 
 VARIANTS = {
     "rot": None,
@@ -20,14 +20,13 @@ CALYX = ["lbb",
 
 
 def head(sp, x, y, R):
-    """Gefüllte, gefranste Blüte: äußerer Kranz mit gezackter Kante, innen ein zweiter Kranz,
+    """Gefüllte Nelkenblüte: runder, leicht gewellter äußerer Kranz, heller innerer Kranz,
     darunter der grüne Kelch."""
-    bloom(sp, "bw_red", x, y, R, 9, rot=0.2, depth=0.36, ysc=0.92, valley=True, rim=True, shade_t=-0.9)
-    bloom(sp, "bw_red", x - 0.3, y - 0.3, R * 0.55, 6, rot=0.6, depth=0.3, ysc=0.92, valley=False, rim=True, shade_t=-0.9, outline=False)
     c = sp.layer(SAGE, shading=False)
-    yy = int(y + R * 0.9)
+    yy = int(y + R * 0.95)
     for (dx, dy, t) in ((-1, 0, LIGHT), (0, 0, BASE), (1, 0, SHADE), (0, 1, SHADE)):
         c.px(int(x) + dx, yy + dy, t)
+    two_ring_flower(sp, "bw_red", x, y, R, 9, 6, depth=0.1)
 
 
 def bud(sp, x, y):
@@ -83,8 +82,8 @@ def draw(stage: int) -> Sprite:
         head(sp, 22, 14, 4.3)
         head(sp, 12, 8, 4.7)
     else:
-        thin(sp, [(15, BY), (11, 16), (11, 9)], ramp=SAGE, tone=BASE)
-        thin(sp, [(16, BY), (22, 19), (22, 13)], ramp=SAGE, tone=BASE)
+        thin(sp, [(15, BY), (11, 17), (11, 11)], ramp=SAGE, tone=BASE)
+        thin(sp, [(16, BY), (23, 20), (23, 14)], ramp=SAGE, tone=BASE)
         thin(sp, [(15, BY), (8, 24), (7, 20)], ramp=SAGE, tone=BASE)
         thin(sp, [(16, BY), (25, 25), (26, 22)], ramp=SAGE, tone=BASE)
         thin(sp, [(16, BY), (17, 22), (17, 19)], ramp=SAGE, tone=BASE)
@@ -92,6 +91,6 @@ def draw(stage: int) -> Sprite:
         bud(sp, 17, 19)
         head(sp, 26, 19, 3.7)
         head(sp, 7, 16, 3.9)
-        head(sp, 22, 10, 4.5)
-        head(sp, 11, 5, 5.0)
+        head(sp, 23, 11, 4.5)
+        head(sp, 11, 6.5, 5.0)
     return sp

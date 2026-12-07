@@ -1024,3 +1024,57 @@ def thin_stem(sp, pts, ramp="gh_stem", tone=BASE):
     s = sp.layer(ramp, outline=False, shading=False)
     s.curve(pts, tone=tone)
     return s
+
+
+# --- STYLE3, Erweiterung: Blätter entlang beliebiger Bezier-Achsen --------------------------
+
+def bez_pt(ctrl, t):
+    """Punkt einer Bezier-Kurve beliebigen Grades (de Casteljau)."""
+    p = list(ctrl)
+    while len(p) > 1:
+        p = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(p, p[1:])]
+    return p[0]
+
+
+def bleaf(sp, ramp, ctrl, W, prof=0.8, rib=True, split=True, shade_edge=True, outline=True,
+          tipw=0.0, wave=None, into=None, rib_tone=HIGHLIGHT, minw=0.45):
+    """Blatt entlang einer Bezier-Achse (Kontrollpunkte `ctrl`, Ansatz -> Spitze), z. B. ein
+    bogig überhängendes Maisblatt. W = halbe Breite, prof < 1: Bauch nahe am Ansatz.
+    wave=(Amplitude, Frequenz): gewellter Rand (Aubergine). Zwei Tonhälften: oben links LIGHT,
+    unten rechts BASE (+ dunkler Randsaum), Mittelrippe als dünne Linie."""
+    n = 64
+    samples = []
+    for i in range(n + 1):
+        t = i / n
+        ax, ay = bez_pt(ctrl, t)
+        a2 = bez_pt(ctrl, min(1.0, t + 0.015))
+        a1 = bez_pt(ctrl, max(0.0, t - 0.015))
+        tx, ty = a2[0] - a1[0], a2[1] - a1[1]
+        tl = math.hypot(tx, ty) or 1.0
+        samples.append((t, ax, ay, -ty / tl, tx / tl))
+    mean = sum(-nx - ny for (_, _, _, nx, ny) in samples) / len(samples)
+    lit = 1 if mean >= 0 else -1
+    pts = {}
+    for (t, ax, ay, nx, ny) in samples:
+        w = W * math.sin(math.pi * (t ** prof)) ** 0.85
+        if wave:
+            w *= 1 + wave[0] * math.sin(2 * math.pi * wave[1] * t)
+        w = max(w, minw if t < 0.97 else tipw)
+        k = int(w / 0.3) + 1
+        for j in range(-k, k + 1):
+            v = w * j / k
+            p = (math.floor(ax + nx * v + 0.5), math.floor(ay + ny * v + 0.5))
+            if p not in pts or abs(v) < abs(pts[p][1]):
+                pts[p] = (t, v, w)
+    lay = into if into is not None else sp.layer(ramp, shading=False, outline=outline)
+    for p, (t, v, w) in pts.items():
+        tone = LIGHT if (v * lit > 0.15 and split) else BASE
+        if v * lit < -0.15 and shade_edge and w >= 1.6 and abs(v) > w - 0.9:
+            tone = SHADE
+        lay.px(p[0], p[1], tone)
+    if rib and W >= 1.5:
+        for (t, ax, ay, nx, ny) in samples:
+            p = (math.floor(ax + 0.5), math.floor(ay + 0.5))
+            if 0.08 < t < 0.92 and p in pts:
+                lay.px(p[0], p[1], rib_tone)
+    return lay

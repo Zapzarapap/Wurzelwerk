@@ -1,7 +1,7 @@
 """Bonsai – Pflanzenhandlung.
 
 Knorriger Baum mit geschwungenem, sich verjüngendem Stamm, sichtbaren Wurzelansätzen
-und wolkenartigen, flachen Laubpolstern. Steht in einer flachen, glasierten
+und weichen Wolkenkronen aus je 3-4 runden Büscheln mit hellen Spitzen. Steht in einer flachen, glasierten
 Bonsai-Schale statt im Standardtopf (Fuß endet wie der Topf bei y = 31).
 """
 REGION = "pflanzenhandlung"
@@ -46,56 +46,52 @@ def limb(lay, pts, r0, r1, steps=60):
 
 
 def pad(sp, cx, cy, rx, ry, seed=0):
-    """Wolkenförmiges Laubpolster: flach, oben gewellt, unten fast gerade."""
-    lay = sp.layer("ph_bonsai_leaf")
-    for y in range(int(cy - ry - 2), int(cy + ry) + 2):
-        for x in range(int(cx - rx - 1), int(cx + rx) + 2):
-            dx = (x + 0.5 - cx) / rx
-            dy = (y + 0.5 - cy) / ry
-            # Wellen an der Oberkante (Teilpolster)
-            bump = 0.35 * math.cos((x + 0.5 - cx) * 1.25 + seed) if dy < 0 else 0
-            if dx * dx + (dy * (1 - bump * 0.6)) ** 2 <= 1.0 and dy <= 0.85:
-                lay.px(x, y)
-    # Lichttupfer an der Oberseite der Bögen
-    ov = sp.layer("ph_bonsai_leaf", outline=False, shading=False)
-    for (x, y) in list(lay.pixels):
-        if (x, y - 1) not in lay.pixels and (x + seed) % 3 != 0:
-            if (x, y + 1) in lay.pixels:
-                ov.px(x, y + 1, LIGHT)
-    for (x, y) in list(lay.pixels):
-        if (x, y - 1) not in lay.pixels and (x + seed) % 4 == 1:
-            ov.px(x, y, HIGHLIGHT)
+    """Weiche Wolkenkrone aus 3-4 runden Büscheln. Jedes Büschel: Licht links oben,
+    Schatten rechts unten, helle Spitzen am oberen Rand. Eine Outline um die ganze Wolke."""
+    lay = sp.layer("ph_bonsai_leaf", shading=False)
+    tufts = [(cx - rx * 0.55, cy + ry * 0.25, rx * 0.5, ry * 0.85),
+             (cx + rx * 0.55, cy + ry * 0.3, rx * 0.5, ry * 0.8),
+             (cx - rx * 0.1, cy - ry * 0.35, rx * 0.55, ry * 0.95)]
+    if rx > 4.4:
+        tufts.insert(1, (cx + rx * 0.05, cy + ry * 0.55, rx * 0.45, ry * 0.6))
+    if seed % 2:
+        tufts = tufts[::-1][:1] + tufts[:-1][::-1] if False else tufts
+    for (tx, ty, trx, try_) in tufts:
+        for y in range(int(ty - try_ - 1), int(ty + try_) + 2):
+            for x in range(int(tx - trx - 1), int(tx + trx) + 2):
+                dx = (x + 0.5 - tx) / trx
+                dy = (y + 0.5 - ty) / try_
+                if dx * dx + dy * dy > 1.0:
+                    continue
+                k = dx * 0.7 + dy
+                tone = HIGHLIGHT if k < -1.05 else LIGHT if k < -0.3 else BASE if k < 0.55 else SHADE
+                lay.px(x, y, tone)
     return lay
 
 
 # Je Stufe: Stamm (Kontrollpunkte, r0, r1), Äste [(Kontrollpunkte, r0, r1)], Polster [(cx, cy, rx, ry)]
 STAGES = {
-    1: dict(trunk=([(15.5, SOIL), (14.5, 23), (16.5, 21)], 1.0, 0.6),
-            branches=[],
-            pads=[(16.5, 20, 3.4, 1.7)], roots=False, moss=[(13, 25.6, 1.6)]),
-    2: dict(trunk=([(14.5, SOIL), (11.5, 21.5), (18.5, 19), (15, 14)], 1.6, 0.75),
-            branches=[([(16.5, 19.5), (19.5, 18.5), (21, 17.5)], 0.7, 0.5),
-                      ([(12.5, 22), (10.5, 21), (9, 20.5)], 0.7, 0.5)],
-            pads=[(21.5, 16.5, 3.6, 1.7), (8.5, 19.5, 3.4, 1.6), (15, 12.5, 3.8, 1.8)], roots=True,
+    1: dict(trunk=([(15.5, SOIL), (13.5, 23.5), (16, 21)], 1.0, 0.6),
+            branches=[], pads=[(16, 19, 4.2, 2.6)], roots=False, moss=[(12, 25.6, 1.6)]),
+    2: dict(trunk=([(14.5, SOIL), (11, 21.5), (18, 18), (15, 14)], 1.3, 0.65),
+            branches=[([(16.5, 18.5), (19.5, 17.5), (21.5, 16.5)], 0.7, 0.5)],
+            pads=[(15, 11.5, 5.0, 3.0), (22, 14.5, 4.4, 2.5)], roots=True,
             moss=[(10.5, 25.6, 2.2), (20, 25.6, 1.6)]),
-    3: dict(trunk=([(14.5, SOIL), (10.5, 21), (19, 17.5), (14.5, 11)], 1.9, 0.8),
-            branches=[([(16.5, 17.5), (20, 16.5), (22, 15)], 0.9, 0.5),
-                      ([(12, 21.5), (9.5, 20), (7.5, 19.5)], 0.9, 0.5)],
-            pads=[(22.5, 14, 4.1, 1.8), (7.5, 18.5, 3.9, 1.7), (14.5, 9.5, 4.4, 2.0)],
+    3: dict(trunk=([(14.5, SOIL), (10.5, 21), (18.5, 17), (14.5, 11)], 1.5, 0.7),
+            branches=[([(17, 17.5), (20, 16.5), (22.5, 15)], 0.8, 0.5),
+                      ([(12, 21), (9.5, 19.5), (7.5, 19)], 0.8, 0.5)],
+            pads=[(14.5, 8.5, 5.4, 3.0), (23, 12.5, 4.6, 2.6), (7.5, 16.5, 4.4, 2.4)],
             roots=True, moss=[(10, 25.6, 2.4), (20.5, 25.6, 2.0)]),
-    4: dict(trunk=([(14, SOIL), (9.5, 20), (20, 16), (14.5, 8.5)], 2.2, 0.9),
-            branches=[([(17, 16.5), (21, 15), (23, 13)], 1.0, 0.5),
-                      ([(11.5, 21), (8.5, 19.5), (6, 18.5)], 1.0, 0.5),
-                      ([(17.5, 13), (19.5, 11), (19, 9.5)], 0.7, 0.4)],
-            pads=[(23, 12.5, 4.6, 2.0), (6.5, 17.5, 4.4, 1.9), (13.5, 7.5, 4.8, 2.2), (20, 9, 3.2, 1.6)],
+    4: dict(trunk=([(14, SOIL), (9.5, 20), (20, 16), (14.5, 8.5)], 1.6, 0.7),
+            branches=[([(17, 16.5), (21, 15), (23.5, 13)], 0.9, 0.5),
+                      ([(11.5, 21), (8.5, 19.5), (6.5, 18.5)], 0.9, 0.5)],
+            pads=[(14, 6.5, 5.8, 3.2), (24, 10.5, 4.8, 2.6), (6.5, 15.5, 4.6, 2.5)],
             roots=True, moss=[(10, 25.6, 2.4), (20.5, 25.6, 2.0)]),
-    5: dict(trunk=([(14, SOIL), (8.5, 19), (21.5, 15), (14, 6.5)], 2.6, 0.9),
-            branches=[([(17.5, 16), (22, 14), (24.5, 12)], 1.1, 0.5),
-                      ([(11, 20.5), (7.5, 19), (5, 17)], 1.1, 0.5),
-                      ([(18.5, 11.5), (21, 9.5), (21.5, 7.5)], 0.8, 0.4),
-                      ([(14.5, 10), (11, 9.5), (8.5, 10)], 0.7, 0.4)],
-            pads=[(24.5, 11.5, 4.8, 2.0), (5.5, 16, 4.6, 2.0), (9, 9.5, 3.6, 1.7),
-                  (14, 5.5, 5.2, 2.3), (21.5, 7, 3.6, 1.7)],
+    5: dict(trunk=([(14, SOIL), (8.5, 19.5), (21.5, 15), (14, 6.5)], 1.8, 0.7),
+            branches=[([(17.5, 16), (22, 14), (25, 12)], 1.0, 0.5),
+                      ([(11, 20.5), (7.5, 19), (5.5, 17)], 1.0, 0.5),
+                      ([(14.5, 10.5), (11, 9), (9, 8)], 0.7, 0.4)],
+            pads=[(15, 4.5, 6.0, 3.3), (25, 9.5, 5.0, 2.8), (6, 13.5, 4.8, 2.6), (9, 6.5, 3.6, 2.0)],
             roots=True, moss=[(10, 25.6, 2.6), (21, 25.6, 2.2)]),
 }
 

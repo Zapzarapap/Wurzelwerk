@@ -33,10 +33,12 @@ def bell(sp, x, y, size="M"):
 
 
 def rosette(sp, n, L):
-    spec = [(-4, -136, 1.15), (4, -44, 1.15), (0, -98, 0.95)] + ([(-2, -116, 0.85)] if n >= 5 else []) + ([(2, -54, 0.85)] if n >= 7 else [])
-    for (dx, a, f) in spec:
-        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f, 2.8, power=0.8, base_w=0.3, rib=True, lift=1.0, bend=-1.5 if a < -90 else 1.5)
-
+    """Wenige große, lanzettliche Blätter, die steil aufragen und außen leicht überhängen."""
+    spec = [(-4, -124, 1.0, -1.8), (4, -56, 1.0, 1.8), (0, -94, 1.1, 0.6)] + \
+           ([(-2, -108, 0.85, -1.0)] if n >= 5 else []) + ([(2, -74, 0.85, 1.0)] if n >= 7 else [])
+    for (dx, a, f, bend) in spec:
+        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f * 1.15, 2.3, power=0.85, base_w=0.25, rib=True, lift=1.0,
+                bend=bend, tip_light=True)
 
 
 def spire(sp, top, bells, buds=(), n=3, L=6):

@@ -16,23 +16,24 @@ SAGE = "bw_sage"
 
 
 def spike(sp, x0, y0, x1, y1, bend=0.0):
-    """Blütenähre: Kette aus kleinen Quirlen (Bündel aus 3 und 2 Pixeln im Wechsel), links hell,
-    rechts Schatten, Spitze mit Lichtpunkt. Stiel (1 px) führt von (x0, y0) bis zur Ähre."""
+    """Schlanke Blütenähre aus einzelnen Blüten: kleine 2x2-Blüten, die links/rechts
+    versetzt gestapelt sind (klare Einzelblüten, Stiel dazwischen sichtbar), links hell,
+    rechts Schatten, oben eine kleine Knospe mit Lichtpunkt."""
     lay = sp.layer("bw_lavender", shading=False)
     n = int(y0 - y1)
-    for i in range(n + 1):
-        y = int(y0 - i)
-        t = i / max(n, 1)
-        cx = x0 + (x1 - x0) * t + bend * 4 * t * (1 - t)
-        wide = (i % 2 == 0) and i < n - 1
-        xs = [round(cx) - 1, round(cx)] + ([round(cx) + 1] if wide else [])
-        for j, x in enumerate(xs):
-            tone = LIGHT if j == 0 else (SHADE if j == len(xs) - 1 else BASE)
-            if i % 4 == 1 and j == 0:
-                tone = BASE
-            lay.px(x, y, tone)
-    top = (round(x1), int(y1))
-    lay.px(top[0], top[1] - 1, HIGHLIGHT)
+    k = 0
+    y = int(y0)
+    top = int(y1)
+    while y > top + 1:
+        cx = round(x1 + (1 if k % 2 else 0))
+        for dy in (0, 1):
+            lay.px(cx - 1, y - dy, LIGHT if dy == 1 else BASE)
+            lay.px(cx, y - dy, BASE if dy == 1 else SHADE)
+        k += 1
+        y -= 2
+    cx = round(x1)
+    lay.px(cx, top + 1, LIGHT)
+    lay.px(cx, top, HIGHLIGHT)
     return lay
 
 
@@ -49,12 +50,11 @@ def bush(sp, n, L):
 
 # Ähren je Stufe: (Fuß x, Spitze x, Basis y der Blüte, Spitze y, Biegung)
 SPIKES = {
-    1: [(16, 16, 25, 22, 0)],
-    2: [(15, 15, 21, 15, 0.5), (18, 20, 23, 18, -0.5)],
-    3: [(14, 12, 20, 11, 0.8), (16, 16, 19, 8, 0), (18, 21, 21, 13, -0.8)],
-    4: [(13, 9, 19, 9, 1), (15, 13, 17, 5, 0.5), (17, 19, 17, 5, -0.5), (19, 24, 19, 9, -1)],
-    5: [(12, 7, 20, 10, 1), (14, 11, 17, 5, 0.8), (16, 16, 16, 3, 0), (18, 21, 17, 5, -0.8), (20, 25, 20, 10, -1),
-        (15, 14, 22, 13, 0)],
+    1: [(16, 16, 25, 21, 0)],
+    2: [(15, 14, 22, 14, 0.5), (18, 20, 24, 17, -0.5)],
+    3: [(14, 11, 21, 10, 0.8), (16, 16, 19, 6, 0), (18, 22, 22, 12, -0.8)],
+    4: [(13, 8, 21, 8, 1), (16, 15, 18, 3, 0.3), (19, 23, 21, 8, -1)],
+    5: [(12, 6, 21, 10, 1), (14, 11, 18, 4, 0.8), (17, 18, 17, 2, 0), (19, 24, 21, 8, -0.8)],
 }
 
 

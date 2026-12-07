@@ -41,13 +41,14 @@ def leaflet(lay, bx, by, ang, L, W, serr=True):
 
 
 def trileaf(sp, x, y, ang, L=3.6, W=1.7):
-    """Dreizähliges Blatt: zwei seitliche Blättchen (zuerst), darüber das größere
-    Mittelblättchen; jedes ein eigenes Oval mit heller Rippe und zwei Tonhälften."""
-    k = L / 3.6
-    for off in (-62, 62):
-        elegant_leaf(sp, LEAF, x, y, ang + off, 4.0 * k, 1.9 * k + 0.3, bend=-off * 0.12, p=0.7, q=0.75,
-                     scallop=0, tail=0.0)
-    elegant_leaf(sp, LEAF, x, y, ang, 5.2 * k, 2.4 * k + 0.2, p=0.7, q=0.75, tail=0.0)
+    """Dreizähliges Blatt: drei klar getrennte Blättchen auf kurzen Stielchen – zwei seitliche
+    (weit gespreizt, zuerst) und das größere Mittelblättchen; je Oval mit heller Rippe und
+    zwei Tonhälften. Gelenkpunkt (x, y) bleibt als kleiner Knoten sichtbar."""
+    k = L / 4.6
+    for off in (-60, 60):
+        elegant_leaf(sp, LEAF, x, y, ang + off, 4.6 * k, 1.5 * k + 0.1, bend=-off * 0.12, p=0.62, q=0.85,
+                     scallop=0, tail=0.3)
+    elegant_leaf(sp, LEAF, x, y, ang, 5.8 * k, 1.8 * k + 0.2, p=0.62, q=0.85, tail=0.25)
 
 
 def leaf_on_stalk(sp, x0, y0, x1, y1, ang, L=3.6, bend=0.0):
@@ -119,36 +120,33 @@ def draw(stage: int) -> Sprite:
         berry(sp, 9, 25, ripe=1)
     elif stage == 4:
         thin(sp, [(17, 28), (23, 26), (28, 28)], tone=BASE)
-        trileaf(sp, 28, 27, -90, 2.4)
-        leaf_on_stalk(sp, 15, 28, 6, 21, -150, L=4.0, bend=1)
-        leaf_on_stalk(sp, 16, 28, 22, 18, -45, L=4.0, bend=-1)
-        leaf_on_stalk(sp, 15, 28, 11, 14, -110, L=4.2, bend=1)
-        thin(sp, [(16, 28), (19, 18), (17, 11)])
-        thin(sp, [(18, 14), (21, 12)])
-        blossom(sp, 17, 10)
-        blossom(sp, 21, 11)
-        thin(sp, [(15, 27), (10, 22), (7, 23)])
-        thin(sp, [(17, 28), (26, 25), (29, 21)])
-        berry(sp, 7, 23, ripe=1)
-        berry(sp, 29, 20, ripe=0)
+        trileaf(sp, 28, 27, -90, 2.6)
+        leaf_on_stalk(sp, 15, 28, 6, 19, -150, L=4.6, bend=1)
+        leaf_on_stalk(sp, 16, 28, 24, 17, -40, L=4.6, bend=-1)
+        leaf_on_stalk(sp, 15, 28, 13, 12, -100, L=4.6, bend=1)
+        thin(sp, [(16, 28), (18, 20), (17, 14)])
+        blossom(sp, 17, 13)
+        thin(sp, [(17, 28), (20, 22), (21, 18)])
+        blossom(sp, 21, 17)
+        thin(sp, [(15, 27), (10, 25), (7, 26)])
+        berry(sp, 7, 26, ripe=1)
+        thin(sp, [(18, 28), (24, 28), (26, 24)])
+        berry(sp, 26, 24, ripe=0)
     else:
         thin(sp, [(17, 28), (24, 25), (30, 28)], tone=BASE)
         trileaf(sp, 29, 27, -95, 2.6)
-        leaf_on_stalk(sp, 15, 28, 7, 21, -150, L=4.0, bend=1)
-        leaf_on_stalk(sp, 15, 28, 9, 13, -125, L=4.6, bend=2)
-        leaf_on_stalk(sp, 16, 28, 17, 10, -85, L=4.6, bend=-2)
-        leaf_on_stalk(sp, 16, 28, 24, 14, -45, L=4.2, bend=-1)
+        leaf_on_stalk(sp, 15, 28, 6, 17, -150, L=4.6, bend=1)
+        leaf_on_stalk(sp, 16, 28, 23, 13, -45, L=4.6, bend=-1)
+        leaf_on_stalk(sp, 15, 28, 14, 8, -95, L=4.8, bend=-1)
         # Fruchtstiele, unter der Last der Beeren nach außen/unten gebogen
-        thin(sp, [(15, 27), (10, 17), (5, 16), (4, 18)])
-        thin(sp, [(8, 16), (9, 19)])
-        berry(sp, 4, 18)
-        berry(sp, 9, 19)
-        thin(sp, [(17, 27), (23, 17), (28, 17), (29, 19)])
-        thin(sp, [(25, 17), (25, 20)])
-        berry(sp, 29, 19)
-        berry(sp, 25, 20)
-        thin(sp, [(16, 27), (19, 18), (21, 15)])
-        blossom(sp, 21, 14)
-        thin(sp, [(15, 28), (12, 26), (11, 25)])
-        berry(sp, 11, 25, ripe=1)
+        thin(sp, [(15, 27), (10, 19), (6, 19), (5, 20)])
+        berry(sp, 4, 20)
+        thin(sp, [(15, 28), (13, 22), (11, 21), (10, 22)])
+        berry(sp, 9, 22)
+        thin(sp, [(17, 27), (22, 20), (27, 19), (28, 20)])
+        berry(sp, 27, 20)
+        thin(sp, [(17, 28), (20, 24), (22, 23)])
+        berry(sp, 21, 23, ripe=1)
+        thin(sp, [(16, 27), (18, 19), (19, 15)])
+        blossom(sp, 19, 14)
     return sp

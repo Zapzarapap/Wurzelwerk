@@ -357,3 +357,94 @@ def bud(sp, x, y, ramp, calyx="bw_leaf", blue_extra=True):
     for (dx, dy, t) in ((0, -1, LIGHT), (-1, 0, LIGHT), (0, 0, BASE), (1, 0, SHADE)):
         b.px(xi + dx, yi + dy, t)
     return b
+
+
+# --- Stil „Elegant“: saubere, glatte Blüten ---------------------------------------
+def soft_ring(sp, ramp, x, y, R, n, depth=0.16, rot=0.0, ysc=1.0, valley=0.0, outline=True,
+              hl=True, tone_shift=0):
+    """Glatter Blütenkranz: weich gerundete Silhouette (n flache Lappen), nur drei große
+    Tonflächen (Licht oben links, Basis, Schatten unten rechts), kein Rauschen. valley > 0
+    setzt dünne dunkle Blattfugen ab Radius valley*R bis zum Rand."""
+    lay = sp.layer(ramp, outline=outline, shading=False)
+    step = 2 * math.pi / n
+    Ri = int(R) + 2
+    fixed = {}
+    for py in range(int(y - Ri), int(y + Ri) + 1):
+        for px in range(int(x - Ri), int(x + Ri) + 1):
+            dx, dy = px + 0.5 - x, (py + 0.5 - y) / ysc
+            d = math.hypot(dx, dy)
+            th = math.atan2(dy, dx)
+            ph = ((th - rot) / step) % 1.0
+            lobe = 0.5 + 0.5 * math.cos(2 * math.pi * ph)
+            rad = R * (1 - depth * (1 - lobe) ** 1.5)
+            if d > rad:
+                continue
+            s = -(dx + dy) * 0.7071 / R
+            tone = LIGHT if s > 0.18 else (SHADE if s < -0.52 else BASE)
+            if hl and s > 0.62 and d > R - 1.7:
+                tone = HIGHLIGHT
+            if valley and lobe < 0.07 and d > valley * R:
+                tone = max(SHADE, tone - 1) if tone > SHADE else SHADE
+            tone = max(SHADE, min(HIGHLIGHT, tone + tone_shift))
+            fixed[(px, py)] = tone
+    for p, t in fixed.items():
+        lay.px(p[0], p[1], t)
+    return lay
+
+
+def dot(sp, ramp, x, y, r, outline=False):
+    """Kleine runde Blütenmitte mit Licht oben links."""
+    c = sp.layer(ramp, outline=outline, shading=False)
+    for py in range(int(y - r - 2), int(y + r + 3)):
+        for px in range(int(x - r - 2), int(x + r + 3)):
+            dx, dy = px + 0.5 - x, py + 0.5 - y
+            d = math.hypot(dx, dy)
+            if d <= r:
+                s = -(dx + dy)
+                c.px(px, py, LIGHT if s > 0.6 else (SHADE if s < -0.9 else BASE))
+    return c
+
+
+def two_ring_flower(sp, ramp, x, y, R, n=8, n2=6, depth=0.2, ctr=None, ctr_r=1.2, inner=0.6,
+                    rot=None, ysc=1.0, spokes=True, hl=True):
+    """Blüte aus zwei klar getrennten Blütenblatt-Kränzen: weich gelappter äußerer Kranz
+    (Lichthälfte oben links, Basis, schmale Schattenkante), darin ein heller innerer Kranz,
+    der von einer dünnen Schattenlinie umgeben ist; dünne Fugen trennen die äußeren Blätter."""
+    if rot is None:
+        rot = math.pi / n  # Fugen auf den Achsen -> flache, runde Silhouette
+    lay = sp.layer(ramp, outline=True, shading=False)
+    step = 2 * math.pi / n
+    step2 = 2 * math.pi / n2
+    ir = R * inner
+    ix, iy = x - 0.3, y - 0.3
+    Ri = int(R) + 2
+    cells = {}
+    for py in range(int(y - Ri), int(y + Ri) + 1):
+        for px in range(int(x - Ri), int(x + Ri) + 1):
+            dx, dy = px + 0.5 - x, (py + 0.5 - y) / ysc
+            d = math.hypot(dx, dy)
+            th = math.atan2(dy, dx)
+            lobe = 0.5 + 0.5 * math.cos(((th - rot) / step) * 2 * math.pi)
+            rad = R * (1 - depth * (1 - lobe) ** 1.5)
+            if d > rad:
+                continue
+            s_ = -(dx + dy) * 0.7071 / R
+            tone = LIGHT if s_ > 0.38 else (SHADE if s_ < -0.5 else BASE)
+            if spokes and R >= 3.8 and d > ir + 1.2 and lobe < 0.12:
+                tone = SHADE if tone != LIGHT else BASE
+            # innerer Kranz
+            jx, jy = px + 0.5 - ix, (py + 0.5 - iy) / ysc
+            dj = math.hypot(jx, jy)
+            lobe2 = 0.5 + 0.5 * math.cos(((math.atan2(jy, jx) - rot - step / 2) / step2) * 2 * math.pi)
+            r2 = ir * (1 - (depth + 0.1) * (1 - lobe2) ** 1.5)
+            if dj <= r2:
+                s2 = -(jx + jy) * 0.7071 / ir
+                tone = HIGHLIGHT if s2 > 0.3 else (LIGHT if s2 > -0.45 else BASE)
+            elif dj <= r2 + 1.0:
+                tone = SHADE
+            cells[(px, py)] = tone
+    for p_, t in cells.items():
+        lay.px(p_[0], p_[1], t)
+    if ctr:
+        dot(sp, ctr, ix, iy, ctr_r)
+    return lay

@@ -2,7 +2,7 @@
 REGION = "gewaechshaus"
 
 from pixel import Sprite
-from parts_gewaechshaus import greenhouse_ground, chili_pod, stem, eleaf, thin_stem, small_bloom
+from parts_gewaechshaus import greenhouse_ground, chili_pod, stem, eleaf, bleaf, thin_stem, small_bloom
 
 VARIANTS = {
     "rot": None,
@@ -22,16 +22,18 @@ STEMS = {
     5: [(15, 27), (16, 17), (15, 6)],
 }
 
-# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – schlank, lanzettlich, spitz
+# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Bogenhöhe) – lang, schmal, lanzettlich; die
+# Blätter steigen als Bogen an und lassen die Spitze hängen (Chili: schlank und überhängend, im
+# Gegensatz zu den breiten Paprika- und den großen, welligen Aubergine-Blättern)
 LEAVES = {
-    1: [(15, 25, 10, 21, 1.4, 1.0), (16, 25, 21, 21, 1.4, 1.0)],
-    2: [(15, 22, 6, 16, 2.0, 1.5), (16, 19, 25, 14, 2.0, 1.5), (15, 14, 15, 6, 1.7, 0.8)],
-    3: [(15, 22, 4, 18, 2.2, 1.8), (16, 20, 27, 15, 2.2, 1.8), (15, 15, 6, 8, 2.1, 1.5),
-        (15, 12, 24, 6, 2.0, 1.2)],
-    4: [(15, 22, 4, 18, 2.4, 1.8), (16, 20, 28, 15, 2.4, 1.8), (15, 14, 5, 7, 2.3, 1.5),
-        (15, 11, 26, 4, 2.3, 1.5), (15, 9, 14, 1, 1.8, 0.8)],
-    5: [(15, 22, 3, 17, 2.6, 1.8), (16, 19, 29, 14, 2.6, 1.8), (15, 14, 4, 6, 2.4, 1.5),
-        (15, 11, 27, 4, 2.4, 1.5), (15, 8, 13, 1, 1.9, 0.8)],
+    1: [(15, 25, 9, 22, 1.2, 2.0), (16, 25, 22, 22, 1.2, 2.0)],
+    2: [(15, 22, 6, 18, 1.6, 3.0), (16, 18, 25, 14, 1.6, 3.0), (15, 14, 15, 7, 1.4, 0.8)],
+    3: [(15, 23, 4, 19, 1.7, 3.8), (16, 19, 28, 15, 1.7, 3.8), (15, 15, 6, 10, 1.6, 3.2),
+        (15, 12, 25, 7, 1.6, 3.2), (15, 10, 14, 3, 1.3, 0.6)],
+    4: [(15, 23, 3, 19, 1.8, 4.2), (16, 19, 29, 15, 1.8, 4.2), (15, 15, 5, 9, 1.7, 3.6),
+        (15, 12, 26, 6, 1.7, 3.6), (15, 8, 14, 1, 1.4, 0.6)],
+    5: [(15, 23, 2, 18, 1.9, 4.6), (16, 19, 30, 14, 1.9, 4.6), (15, 15, 4, 8, 1.8, 4.0),
+        (15, 12, 27, 5, 1.8, 4.0), (15, 8, 14, 1, 1.5, 0.6)],
 }
 # Schoten: (Stiel-Start x,y, Oberkante x, y, Länge, Biegung, Breite, farbig?)
 # Variantenfarbe ab Stufe 2; dazwischen noch grüne, junge Schoten.
@@ -50,7 +52,7 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     thin_stem(sp, STEMS[stage])
     for (bx, by, ex, ey, W, bend) in LEAVES[stage]:
-        eleaf(sp, LEAF, bx, by, ex, ey, W, bend, prof=0.7)
+        bleaf(sp, LEAF, [(bx, by), ((bx + ex) / 2, (by + ey) / 2 - bend), (ex, ey)], W, prof=0.9)
     for (st, x, y, L, bend, W, col) in PODS.get(stage, []):
         stem(sp, [(st[0], st[1]), (x, y - 1)], tone=2)
         chili_pod(sp, "gh_chili_red" if col else "gh_chili_unripe", x, y, L, bend, W)

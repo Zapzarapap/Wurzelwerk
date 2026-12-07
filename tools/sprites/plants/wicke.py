@@ -94,8 +94,8 @@ def leaflets(sp, x, y, ang, s=1.0):
     a = math.radians(ang)
     ex, ey = x + math.cos(a) * 2 * s, y + math.sin(a) * 2 * s
     stalk(sp, x, y, ex, ey, tone=BASE)
-    for d in (-38, 38):
-        leaf_at(sp, "bw_leaf", ex, ey, ang + d, 5.2 * s, 2.0 * s, power=0.8, base_w=0.3, rib=False, lift=1.0)
+    for d in (-42, 42):
+        leaf_at(sp, "bw_leaf", ex, ey, ang + d, 6.0 * s, 1.9 * s, power=0.8, base_w=0.3, rib=True, lift=1.0, tip_light=True)
 
 
 def tendril(sp, x, y, side=1, n=1):
@@ -122,68 +122,73 @@ def frame(sp, sticks, top):
     vines(sp, top, front=True)
 
 
+def crossbar(sp, y, x0, x1):
+    """Dünne Querlatte oben am Stab (1 px, helles Holz), kleine Bindung in der Mitte."""
+    b = sp.layer("bw_wood", shading=False)
+    for x in range(x0, x1 + 1):
+        b.px(x, y, LIGHT if x < (x0 + x1) // 2 else BASE)
+    t = sp.layer("bw_white", outline=False, shading=False)
+    t.px(PX, y, BASE)
+    t.px(PX + 1, y, SHADE)
+
+
+def hang(sp, x, y, n=2):
+    """Frei hängende Ranke von der Querlatte (luftig, 1 px)."""
+    t = sp.layer("bw_stem", outline=False, shading=False)
+    for i in range(n):
+        t.px(x + (1 if i in (1, 2) else 0), y + i, LIGHT if i == 0 else BASE)
+
+
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     VINES.clear()
-    meadow_ground(sp, w=9 if stage >= 4 else (8 if stage == 3 else 7))
+    meadow_ground(sp, w=8 if stage >= 4 else (8 if stage == 3 else 7))
+    st = [(PX, PX)]
     if stage == 1:
-        st = [(15, 15)]
         vine(sp, st[0], 23, amp=1.4)
         frame(sp, st, 18)
-        leaflets(sp, 15, 26, -150, 0.8)
-        leaflets(sp, 16, 24, -35, 0.8)
+        leaflets(sp, 15, 27, -155, 0.9)
+        leaflets(sp, 16, 25, -30, 0.85)
         cluster(sp, 16, 23, 1, ["S"])
-        return sp
-    if stage == 2:
-        st = [(15, 15)]
+    elif stage == 2:
         vine(sp, st[0], 17, amp=2.0)
-        frame(sp, st, 12)
-        leaflets(sp, 14, 27, -160, 0.9)
-        leaflets(sp, 17, 24, -25, 0.95)
+        frame(sp, st, 11)
+        leaflets(sp, 15, 27, -160, 1.0)
+        leaflets(sp, 16, 24, -25, 1.0)
         cluster(sp, 16, 19, 1, ["M"])
-        cluster(sp, 14, 23, -1, ["S"])
-        return sp
-    if stage == 3:
-        st = [(11, 15), (20, 15)]
-        vine(sp, st[0], 11, amp=1.8)
-        vine(sp, st[1], 15, amp=1.8, phase=2.5)
+        cluster(sp, 15, 23, -1, ["S"])
+    elif stage == 3:
+        vine(sp, st[0], 11, amp=2.0)
         frame(sp, st, 7)
-        leaflets(sp, 10, 27, -165, 1.0)
-        leaflets(sp, 21, 26, -15, 1.0)
-        tendril(sp, 12, 12, -1)
-        tendril(sp, 19, 14, 1, 0)
-        cluster(sp, 19, 19, 1, ["L"])
-        cluster(sp, 12, 17, -1, ["M", "S"])
-        return sp
-    if stage == 4:
-        st = [(9, 15), (22, 16)]
-        vine(sp, st[0], 6, amp=2.0)
-        vine(sp, st[1], 10, amp=2.0, phase=2.5)
+        leaflets(sp, 15, 27, -162, 1.05)
+        leaflets(sp, 16, 23, -22, 1.0)
+        tendril(sp, 12, 11, -1)
+        cluster(sp, 16, 18, 1, ["L"])
+        cluster(sp, 15, 14, -1, ["M", "S"])
+    elif stage == 4:
+        vine(sp, st[0], 7, amp=2.2)
         frame(sp, st, 3)
-        leaflets(sp, 8, 27, -168, 1.05)
-        leaflets(sp, 23, 26, -12, 1.05)
-        leaflets(sp, 11, 20, -40, 0.95)
-        leaflets(sp, 20, 21, -140, 0.95)
-        tendril(sp, 12, 7, -1)
-        tendril(sp, 19, 8, 1, 0)
-        cluster(sp, 20, 13, 1, ["L", "M"])
-        cluster(sp, 11, 17, -1, ["M", "S"])
-        return sp
-    st = [(8, 15), (23, 16)]
-    vine(sp, st[0], 4, amp=2.2)
-    vine(sp, st[1], 6, amp=2.2, phase=2.6)
-    vine(sp, st[0], 16, amp=2.6, phase=4.0)
-    frame(sp, st, 2)
-    leaflets(sp, 7, 27, -170, 1.1)
-    leaflets(sp, 24, 27, -10, 1.1)
-    leaflets(sp, 10, 21, -30, 1.0)
-    leaflets(sp, 21, 22, -150, 1.0)
-    tendril(sp, 12, 5, -1)
-    tendril(sp, 19, 4, 1, 0)
-    tendril(sp, 26, 17, 1)
-    cluster(sp, 20, 9, 1, ["L", "M"])
-    cluster(sp, 12, 10, -1, ["L", "M", "S"])
-    cluster(sp, 23, 19, 1, ["M", "S"])
-    cluster(sp, 9, 21, -1, ["M"])
-    cluster(sp, 15, 17, 1, ["M"])
+        crossbar(sp, 7, 9, 22)
+        leaflets(sp, 15, 27, -165, 1.1)
+        leaflets(sp, 16, 22, -20, 1.0)
+        leaflets(sp, 15, 17, -155, 0.9)
+        tendril(sp, 10, 8, -1)
+        tendril(sp, 22, 9, 1, 0)
+        cluster(sp, 16, 12, 1, ["L", "M"])
+        cluster(sp, 15, 18, -1, ["M", "S"])
+    else:
+        vine(sp, st[0], 4, amp=2.4)
+        vine(sp, st[0], 14, amp=2.0, phase=3.2)
+        frame(sp, st, 1)
+        crossbar(sp, 6, 6, 25)
+        hang(sp, 6, 7, 3)
+        hang(sp, 25, 7, 2)
+        leaflets(sp, 15, 27, -168, 1.15)
+        leaflets(sp, 16, 23, -16, 1.05)
+        leaflets(sp, 15, 18, -150, 0.95)
+        tendril(sp, 12, 5, -1)
+        tendril(sp, 20, 5, 1, 0)
+        cluster(sp, 16, 10, 1, ["L", "M"])
+        cluster(sp, 15, 13, -1, ["L", "S"])
+        cluster(sp, 16, 21, 1, ["M"])
     return sp

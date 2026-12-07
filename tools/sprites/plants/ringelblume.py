@@ -4,7 +4,7 @@ spateligen Blättern; viele mittelgroße, gefüllte Strahlenblüten in leuchtend
 REGION = "blumenwiese"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_blumenwiese import meadow_ground, thin, leaf_at, bloom, bud as _bud
+from parts_blumenwiese import meadow_ground, thin, leaf_at, two_ring_flower, bud as _bud
 
 VARIANTS = {
     "orange": None,
@@ -21,10 +21,8 @@ def leaf(sp, x, y, ang, L, W=2.7):
 
 
 def flower(sp, x, y, size="L"):
-    R = 4.8 if size == "L" else 3.9
-    bloom(sp, "bw_orange", x, y, R, 14, rot=0.1, depth=0.2, valley=False, rim=True, shade_t=-0.9)
-    bloom(sp, "bw_orange", x, y, R * 0.6, 9, rot=0.3, depth=0.26, ctr=("bw_russet", 1.1 if size == "M" else 1.4),
-          rc=1.2, valley=False, rim=True, ctr_outline=False, shade_t=-0.9)
+    R = 4.8 if size == "L" else 4.0
+    two_ring_flower(sp, "bw_orange", x, y, R, 10, 7, depth=0.06, ctr="bw_russet", ctr_r=1.2 if size == "M" else 1.5)
 
 
 def bud(sp, x, y):
@@ -77,11 +75,10 @@ def draw(stage: int) -> Sprite:
         stem(sp, 17, BY, 21, 16, bend=1)
         stem(sp, 16, BY, 17, 11, bend=0.5)
     elif stage == 5:
-        stem(sp, 15, BY, 8, 14, bend=-1.2)
-        stem(sp, 17, BY, 23, 12, bend=1.2)
+        stem(sp, 15, BY, 7, 15, bend=-1.2)
+        stem(sp, 17, BY, 24, 12, bend=1.2)
         stem(sp, 16, BY, 15, 8, bend=0.3)
-        stem(sp, 15, BY, 6, 21, bend=-1)
-        stem(sp, 17, BY, 26, 20, bend=1)
+        stem(sp, 17, BY, 26, 22.5, bend=1)
     for (x, y, ang, L) in TUFT[stage]:
         leaf(sp, x, y, ang, L)
     stem_leaves(sp)
@@ -98,9 +95,8 @@ def draw(stage: int) -> Sprite:
         flower(sp, 21.5, 15, "M")
         flower(sp, 11, 11.5)
     elif stage == 5:
-        bud(sp, 6, 19)
-        flower(sp, 25, 19, "M")
-        flower(sp, 23, 10.5, "M")
-        flower(sp, 8, 12.5, "M")
-        flower(sp, 15.5, 7.5)
+        flower(sp, 25.5, 21, "M")
+        flower(sp, 24, 10.5, "M")
+        flower(sp, 7, 13.5, "M")
+        flower(sp, 15.5, 6.5)
     return sp

@@ -88,10 +88,12 @@ def draw(stage: int) -> Sprite:
     forest_ground(sp, w=(10 if stage >= 4 else 8))
     if stage == 1:
         st = sp.layer("wa_stem", outline=False, shading=False)
-        st.line(15, 27, 15, 24, tone=SHADE)
-        needle_star(sp, 15, 23, L=3)
+        st.line(15, 27, 15, 23, tone=LIGHT)
+        st.line(16, 27, 16, 24, tone=BASE)
+        needle_star(sp, 15, 21, L=5)
         b = sp.layer(N)
-        b.px(15, 22, LIGHT)
+        b.rect(14, 18, 16, 20)
+        b.px(15, 17, HIGHLIGHT)
     elif stage == 2:
         trunk(sp, 15, 25, 28)
         tier(sp, 15.8, 20, 25, 4.6, 3, shade_top=0)

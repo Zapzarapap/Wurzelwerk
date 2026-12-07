@@ -3,7 +3,7 @@ Stufe 5 dunkellila glänzende Früchte mit graugrünem Kelch."""
 REGION = "gewaechshaus"
 
 from pixel import Sprite
-from parts_gewaechshaus import greenhouse_ground, eggplant, star_bloom, stem, eleaf, thin_stem
+from parts_gewaechshaus import greenhouse_ground, eggplant, star_bloom, stem, eleaf, bleaf, thin_stem
 
 LEAF = "gh_eggplant_leaf"
 FRUIT = "gh_aubergine"
@@ -16,16 +16,18 @@ STEMS = {
     5: [(16, 27), (17, 18), (16, 6)],
 }
 
-# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – groß, breit-oval
+# Blätter: (Ansatz x,y, Spitze x,y, halbe Breite, Bogenhöhe) – groß, breit-oval mit weich gewelltem
+# Rand und kräftiger heller Mittelrippe, schwer überhängend (Aubergine: große, wellige Blätter,
+# im Gegensatz zu den schlanken Chili- und den eiförmigen Paprika-Blättern)
 LEAVES = {
-    1: [(16, 25, 11, 21, 1.8, 1.0), (16, 25, 21, 21, 1.8, 1.0)],
-    2: [(16, 22, 6, 17, 2.8, 1.5), (17, 19, 27, 14, 2.8, 1.5), (16, 14, 15, 6, 2.2, 0.8)],
-    3: [(16, 23, 4, 19, 3.3, 2.0), (17, 20, 29, 14, 3.3, 2.0), (16, 15, 5, 8, 3.0, 1.5),
-        (16, 12, 25, 5, 2.8, 1.2)],
-    4: [(16, 23, 3, 19, 3.6, 2.0), (17, 20, 30, 14, 3.6, 2.0), (16, 14, 4, 7, 3.3, 1.5),
-        (16, 11, 28, 4, 3.3, 1.5), (16, 9, 15, 1, 2.4, 0.8)],
-    5: [(16, 23, 2, 19, 3.8, 2.0), (17, 20, 30, 14, 3.8, 2.0), (16, 14, 3, 6, 3.5, 1.5),
-        (16, 11, 29, 4, 3.5, 1.5), (16, 9, 14, 1, 2.6, 0.8)],
+    1: [(16, 25, 11, 22, 1.9, 1.5), (16, 25, 21, 22, 1.9, 1.5)],
+    2: [(16, 22, 6, 19, 3.0, 2.5), (17, 19, 27, 16, 3.0, 2.5), (16, 14, 15, 6, 2.3, 0.8)],
+    3: [(16, 23, 4, 20, 3.6, 3.0), (17, 20, 29, 16, 3.6, 3.0), (16, 15, 5, 9, 3.3, 2.5),
+        (16, 12, 26, 6, 3.1, 2.2)],
+    4: [(16, 23, 3, 20, 4.0, 3.2), (17, 20, 30, 16, 4.0, 3.2), (16, 14, 4, 8, 3.6, 2.6),
+        (16, 11, 28, 5, 3.6, 2.6), (16, 9, 15, 1, 2.6, 0.8)],
+    5: [(16, 23, 2, 20, 4.3, 3.4), (17, 20, 30, 16, 4.3, 3.4), (16, 14, 3, 7, 3.9, 2.8),
+        (16, 11, 29, 4, 3.9, 2.8), (16, 9, 14, 1, 2.8, 0.8)],
 }
 
 # Früchte: (Stiel-Start x,y, Oberkante x,y, Länge, Breite, Biegung)
@@ -42,7 +44,8 @@ def draw(stage: int) -> Sprite:
     greenhouse_ground(sp)
     thin_stem(sp, STEMS[stage])
     for (bx, by, ex, ey, W, bend) in LEAVES[stage]:
-        eleaf(sp, LEAF, bx, by, ex, ey, W, bend, prof=0.7)
+        bleaf(sp, LEAF, [(bx, by), ((bx + ex) / 2, (by + ey) / 2 - bend), (ex, ey)], W, prof=0.8,
+              wave=(0.2, 3.5) if W >= 3.0 else None)
     for (x, y) in BLOOMS.get(stage, []):
         star_bloom(sp, x, y)
     for (st, x, y, L, W, bend) in FRUITS.get(stage, []):

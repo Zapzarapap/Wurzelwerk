@@ -5,7 +5,7 @@ REGION = "blumenwiese"
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_blumenwiese import meadow_ground, thin, leaf_at, bloom, bud as _bud
+from parts_blumenwiese import meadow_ground, thin, leaf_at, two_ring_flower, bud as _bud
 
 BY = 29
 L_ = "bw_leaf"
@@ -29,32 +29,36 @@ def yellow(sp, x, y, size="L"):
     c = sp.layer(L_, shading=False)
     for (dx, t) in ((-2, LIGHT), (-1, BASE), (0, BASE), (1, SHADE), (2, SHADE)):
         c.px(int(x) + dx, int(y + R * 0.8), t)
-    bloom(sp, "bw_yellow", x, y, R, 14, rot=0.1, depth=0.22, valley=False, rim=True, shade_t=-0.9)
-    bloom(sp, "bw_yellow", x, y, R * 0.55, 8, rot=0.3, depth=0.3, outline=True, valley=False, rim=True, shade_t=-0.9)
+    two_ring_flower(sp, "bw_yellow", x, y, R, 10, 7, depth=0.06, ctr="bw_orange", ctr_r=1.0 if size == "M" else 1.3)
 
 
 def puff(sp, x, y, R):
-    """Pusteblume: runde, luftige Samenkugel (warmes Weiß) mit Strahlen aus Schirmchen."""
+    """Pusteblume: glatte, weich gerundete Samenkugel (warmes Weiß, Licht oben links,
+    Schattensichel unten rechts) mit klarer Mitte und feinen Strahlen."""
     lay = sp.layer("bw_white", shading=False)
     ri = int(R) + 2
-    pts = []
+    pix = {}
     for py in range(int(y - ri), int(y + ri) + 1):
         for px in range(int(x - ri), int(x + ri) + 1):
             dx, dy = px + 0.5 - x, py + 0.5 - y
             d = math.hypot(dx, dy)
             if d > R:
                 continue
-            sl = -(dx + dy) / max(d, 0.01) * min(1.0, d / R * 1.2)
-            tone = HIGHLIGHT if sl > 0.6 else (LIGHT if sl > 0.1 else (BASE if sl > -0.55 else SHADE))
-            th = math.atan2(dy, dx)
-            spoke = (th / (2 * math.pi) * 10 + 20) % 1.0
-            if d > 1.5 and (spoke < 0.2 or spoke > 0.8) and d < R - 0.5:
-                tone = SHADE if tone <= BASE else BASE
-            lay.px(px, py, tone)
+            sl = -(dx + dy) * 0.7071 / R
+            tone = HIGHLIGHT if (sl > 0.55 and d > R * 0.45) else (LIGHT if sl > -0.12 else (BASE if sl > -0.6 else SHADE))
+            pix[(px, py)] = tone
+    # feine Strahlen (8) von der Mitte nach außen, eine Tonstufe dunkler
+    for k in range(8):
+        a = k * math.pi / 4 + math.pi / 8
+        for r in [i * 0.5 for i in range(int(2.4 * 2), int(R * 0.78 * 2))]:
+            p = (math.floor(x + math.cos(a) * r), math.floor(y + math.sin(a) * r))
+            if p in pix and pix[p] > SHADE:
+                pix[p] = BASE if pix[p] >= LIGHT else SHADE
+    for p, t in pix.items():
+        lay.px(p[0], p[1], t)
     c = sp.layer("bw_russet", outline=False, shading=False)
-    c.px(int(x - 0.5), int(y - 0.5), SHADE)
-    # kleine Schirmchen am Rand
-    t = sp.layer("bw_white", outline=False, shading=False)
+    for (dx, dy, t) in ((-1, -1, BASE), (0, -1, BASE), (-1, 0, BASE), (0, 0, SHADE)):
+        c.px(int(x) + dx, int(y) + dy, t)
     return lay
 
 

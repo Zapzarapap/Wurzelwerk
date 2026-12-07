@@ -1,39 +1,39 @@
-"""Mais – Gewächshaus. Hoher, kräftiger Halm mit langen, bandförmigen, überhängenden
-Blättern; Stufe 4 Fahne, Stufe 5 Fahne + Kolben mit Seide."""
+"""Mais – Gewächshaus. Aufrechter, kräftiger Halm mit Knoten; daran wechselständig lange,
+schmale Blätter, die erst schräg nach oben ragen und dann bogenförmig nach unten hängen.
+Stufe 3-5 Fahne an der Spitze, Stufe 4-5 klar erkennbare Kolben mit Hüllblättern und Seide."""
 REGION = "gewaechshaus"
 
 import math
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_gewaechshaus import (greenhouse_ground, ribbon_leaf, corn_stalk, corn_tassel,
-                                corn_ear, eleaf, SOIL_Y)
+from parts_gewaechshaus import greenhouse_ground, corn_stalk, corn_tassel, bleaf, SOIL_Y
 
 LEAF = "gh_corn_leaf"
 SX = 15  # Halm (x, x+1)
 
-STALK_TOP = {1: None, 2: 13, 3: 7, 4: 6, 5: 6}
-NODES = {2: (23, 18), 3: (23, 18, 13), 4: (23, 18, 13, 9), 5: (23, 18, 13, 9)}
+STALK_TOP = {1: None, 2: 14, 3: 9, 4: 7, 5: 6}
+NODES = {2: (24, 19), 3: (24, 19, 14), 4: (24, 19, 14, 10), 5: (24, 19, 14, 10, 7)}
 
-# Blätter als Bezier-Kontrollpunkte (vom Halm nach außen), hinten nach vorn
+# Blätter: (Seite, Knoten-y, Reichweite, Anstieg, Hängetiefe, halbe Breite) - hinten nach vorn
 LEAVES = {
-    1: [[(15, 27), (14, 24), (12, 21)], [(16, 27), (17, 24), (19, 22)]],
-    2: [[(15, 24), (9, 19), (6, 18), (4, 21)], [(16, 22), (22, 17), (25, 17), (27, 20)],
-        [(15, 18), (11, 13), (9, 11), (7, 12)], [(16, 15), (19, 11), (21, 9), (22, 10)],
-        [(15, 13), (15, 10), (14, 8)], [(16, 27), (19, 25), (22, 24)]],
-    3: [[(15, 24), (8, 20), (5, 20), (3, 23)], [(16, 22), (23, 18), (26, 18), (28, 21)],
-        [(15, 18), (10, 13), (7, 12), (5, 14)], [(16, 15), (21, 11), (24, 10), (26, 12)],
-        [(15, 12), (12, 8), (10, 7), (9, 8)], [(16, 10), (19, 7), (21, 6), (22, 7)],
-        [(16, 27), (20, 25), (23, 25)]],
-    4: [[(15, 24), (8, 20), (5, 20), (2, 23)], [(16, 23), (23, 19), (26, 19), (29, 22)],
-        [(15, 19), (9, 14), (6, 13), (4, 15)], [(16, 16), (22, 12), (25, 11), (27, 13)],
-        [(15, 13), (11, 9), (9, 8), (7, 9)], [(16, 10), (20, 8), (22, 7), (24, 8)],
-        [(16, 27), (20, 25), (24, 25)], [(15, 27), (12, 25), (9, 26)]],
-    5: [[(15, 24), (8, 20), (5, 20), (2, 23)], [(16, 23), (23, 19), (26, 19), (29, 22)],
-        [(15, 19), (9, 14), (6, 13), (3, 16)], [(16, 16), (22, 12), (25, 11), (28, 14)],
-        [(15, 13), (11, 9), (9, 8), (7, 9)], [(16, 10), (20, 8), (22, 7), (24, 8)],
-        [(16, 27), (20, 25), (25, 25)], [(15, 27), (12, 25), (8, 26)],
-        [(15, 27), (11, 23), (7, 23), (4, 25)]],
+    1: [(-1, 27, 7, 6, 2, 1.0), (1, 27, 8, 7, 1, 1.0)],
+    2: [(-1, 25, 10, 7, 4, 1.3), (1, 20, 10, 7, 4, 1.3), (0, 14, 0, 7, 0, 0.9)],
+    3: [(-1, 26, 13, 8, 8, 1.5), (1, 21, 13, 8, 8, 1.5), (-1, 15, 10, 7, 6, 1.3), (0, 9, 0, 6, 0, 1.0)],
+    4: [(-1, 26, 14, 9, 10, 1.6), (1, 27, 14, 8, 10, 1.6), (-1, 13, 11, 8, 7, 1.4)],
+    5: [(-1, 26, 14, 10, 11, 1.7), (1, 27, 14, 9, 11, 1.7), (-1, 15, 12, 8, 8, 1.5), (1, 11, 10, 6, 6, 1.3)],
 }
+
+
+def corn_leaf(sp, side, ny, reach, rise, drop, W):
+    """Ein Maisblatt als Bogen: Ansatz am Halm, steigt an, hängt zur Spitze durch."""
+    if side == 0:   # Herzblatt: aufrecht, nur leicht geneigt
+        sx = SX + 1
+        ctrl = [(sx, ny + 2), (sx, ny - rise * 0.5), (sx - 1, ny - rise)]
+        return bleaf(sp, LEAF, ctrl, W, prof=0.6)
+    sx = SX if side < 0 else SX + 1
+    ctrl = [(sx, ny), (sx + side * reach * 0.38, ny - rise * 1.15), (sx + side * reach * 0.8, ny - rise * 1.25),
+            (sx + side * reach, ny - rise + drop)]
+    return bleaf(sp, LEAF, ctrl, W, prof=0.45)
 
 
 def ear(sp, x, y_bot, H=8, lean=1):
@@ -87,27 +87,18 @@ def draw(stage: int) -> Sprite:
     top = STALK_TOP[stage]
     if top is not None:
         corn_stalk(sp, SX, top, nodes=NODES.get(stage, ()))
-    if stage == 2:
-        corn_tassel(sp, SX + 1, 9, branches=((-1, 2), (1, 2)), spike=3)
+    for lf in LEAVES[stage]:
+        corn_leaf(sp, *lf)
     if stage == 3:
-        corn_tassel(sp, SX + 1, 3, branches=((-2, 2), (2, 2)), spike=3)
+        pass
     if stage == 4:
-        corn_tassel(sp, SX + 1, 2, branches=((-3, 3), (3, 3), (-2, 4)), spike=5)
+        corn_tassel(sp, SX + 1, 2, branches=((-3, 3), (3, 3)), spike=5)
     if stage == 5:
-        corn_tassel(sp, SX + 1, 1, branches=((-4, 3), (4, 3), (-3, 5), (3, 5)), spike=6)
-    W = {1: 1.0, 2: 1.2}.get(stage, 1.5)
-    for pts in [l for l in LEAVES[stage] if stage == 1 or l[0][1] < 27]:
-        p0, pe = pts[0], pts[-1]
-        ln = math.hypot(pe[0] - p0[0], pe[1] - p0[1])
-        eleaf(sp, LEAF, p0[0], p0[1], pe[0], pe[1], W, min(6.0, ln * 0.5), prof=0.5)
-    # Kolben nach den Blättern zeichnen, damit sie nicht im Laub verschwinden
-    if stage == 2:
-        ear(sp, SX + 2, 22, H=5, lean=1)
-    if stage == 3:
-        ear(sp, SX + 2, 22, H=7, lean=1)
+        corn_tassel(sp, SX + 1, 0, branches=((-4, 3), (4, 3), (-3, 5), (3, 5)), spike=6)
+    # Kolben nach den Blättern zeichnen, damit sie klar vor dem Laub stehen
     if stage == 4:
         ear(sp, SX + 2, 22, H=9, lean=1)
     if stage == 5:
-        ear(sp, SX + 2, 23, H=11, lean=1)
-        ear(sp, SX - 1, 18, H=9, lean=-1)
+        ear(sp, SX + 2, 23, H=10, lean=1)
+        ear(sp, SX - 1, 20, H=8, lean=-1)
     return sp

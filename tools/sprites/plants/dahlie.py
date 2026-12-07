@@ -1,9 +1,9 @@
 """Dahlie – Blumenwiese. Kräftiger, buschiger Strauch mit dunkelgrünem, gefiedertem Laub,
-darüber große, kugelige Pompon-Blüten aus schuppig versetzten Röhrenblütenblättern."""
+darüber große, klar gerundete Blüten aus zwei Blütenblatt-Kränzen."""
 REGION = "blumenwiese"
 
 from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
-from parts_blumenwiese import meadow_ground, thin, stem2, leaf_at, bloom
+from parts_blumenwiese import meadow_ground, thin, stem2, leaf_at, two_ring_flower
 
 VARIANTS = {
     "rot": None,
@@ -26,9 +26,8 @@ def leaf3(sp, x, y, ang, s=1.0):
 
 
 def head(sp, x, y, r):
-    """Pompon: drei ineinander liegende Kränze aus Röhrenblättern (jeder mit eigener Kontur)."""
-    bloom(sp, "bw_red", x, y, r, 10, rot=0.2, depth=0.2, valley=False, rim=True, shade_t=-0.8)
-    bloom(sp, "bw_red", x + 0.2, y + 0.2, r * 0.6, 7, rot=0.5, depth=0.25, valley=False, rim=True, shade_t=-0.8)
+    """Klare, gerundete Blüte aus zwei Blütenblatt-Kränzen (außen 8, innen 6)."""
+    two_ring_flower(sp, "bw_red", x, y, r, 8, 6, depth=0.05)
 
 
 def bud(sp, x, y, r=2.0):
@@ -79,16 +78,16 @@ def draw(stage: int) -> Sprite:
         head(sp, 12, 9, 5.2)
         head(sp, 22, 14, 4.2)
     else:
-        stem2(sp, [(13, BY), (10, 18), (10, 11)], ramp=LF)
-        stem2(sp, [(17, BY), (17, 18), (17, 8)], ramp=LF)
-        stem2(sp, [(19, BY), (24, 22), (25, 17)], ramp=LF)
+        stem2(sp, [(13, BY), (9, 18), (8, 12)], ramp=LF)
+        stem2(sp, [(17, BY), (17, 18), (19, 9)], ramp=LF)
+        stem2(sp, [(19, BY), (24, 23), (26, 18)], ramp=LF)
         thin(sp, [(15, BY), (7, 25), (5, 22)], ramp=LF, tone=BASE)
         leaf3(sp, 12, 27, -160, 1.15)
         leaf3(sp, 20, 27, -20, 1.15)
         leaf3(sp, 14, 23, -118, 1.0)
         leaf3(sp, 19, 23, -62, 1.0)
         bud(sp, 5, 21, 1.8)
-        head(sp, 10, 8, 5.4)
-        head(sp, 18, 5.5, 4.8)
-        head(sp, 25, 13, 4.2)
+        head(sp, 8, 9, 5.4)
+        head(sp, 19.5, 5.5, 4.8)
+        head(sp, 26, 14, 4.2)
     return sp

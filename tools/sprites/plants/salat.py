@@ -2,8 +2,10 @@
 Mittelrippe; ab Stufe 4 schließt sich das hellere Herz, Stufe 5 voller Kopf."""
 REGION = "gewaechshaus"
 
-from pixel import Sprite
-from parts_gewaechshaus import greenhouse_ground, eleaf, shaded, ell
+import math
+
+from pixel import Sprite, SHADE, BASE, LIGHT, HIGHLIGHT
+from parts_gewaechshaus import greenhouse_ground, eleaf, shaded, ell, ruffled_leaf
 
 VARIANTS = {
     "gruen": None,
@@ -13,28 +15,67 @@ VARIANTS = {
 OUTER = "gh_lettuce"
 HEART = "gh_lettuce_heart"
 
-# Außenblätter: (Ansatz x,y, Spitze x,y, halbe Breite, Wölbung) – hinten nach vorn
-LEAVES = {
-    1: [(15, 26, 10, 21, 1.8, 1.0), (17, 26, 22, 21, 1.8, 1.0)],
-    2: [(16, 26, 12, 16, 2.4, 0.6), (16, 26, 21, 17, 2.4, -0.6), (15, 27, 6, 22, 2.6, 1.2),
-        (17, 27, 26, 22, 2.6, 1.2)],
-    3: [(16, 26, 10, 14, 3.2, 1.0), (16, 26, 23, 14, 3.2, -1.0), (15, 27, 4, 20, 3.4, 1.6),
-        (17, 27, 28, 20, 3.4, 1.6), (16, 27, 8, 26, 2.2, 0.6), (16, 27, 24, 26, 2.2, 0.6)],
-    4: [(16, 26, 8, 12, 3.8, 1.2), (16, 26, 24, 12, 3.8, -1.2), (15, 27, 2, 19, 4.0, 1.8),
-        (17, 27, 30, 19, 4.0, 1.8), (16, 27, 6, 26, 2.6, 0.6), (16, 27, 26, 26, 2.6, 0.6)],
-    5: [(16, 26, 6, 10, 4.2, 1.4), (16, 26, 26, 10, 4.2, -1.4), (15, 27, 1, 18, 4.4, 1.8),
-        (17, 27, 31, 18, 4.4, 1.8), (16, 27, 5, 26, 2.8, 0.6), (16, 27, 27, 26, 2.8, 0.6)],
+# Blätter als weiche, rundliche Ovale mit nur sanft gewelltem Rand:
+# (Mitte x,y, rx, ry, Winkel) – Winkel zeigt vom Herz nach außen (180+ = links oben)
+BACK = {
+    1: [],
+    2: [(10.5, 22.5, 4.2, 3.0, 215), (21.5, 22.5, 4.2, 3.0, -35)],
+    3: [(8.5, 20.5, 5.4, 3.8, 220), (23.5, 20.5, 5.4, 3.8, -40)],
+    4: [(8.0, 18.8, 6.2, 4.3, 225), (24.0, 18.8, 6.2, 4.3, -45)],
+    5: [(7.5, 17.2, 6.8, 4.8, 228), (24.5, 17.2, 6.8, 4.8, -48)],
+}
+FRONT = {
+    1: [(13, 25.0, 3.4, 2.4, 205), (19, 25.0, 3.4, 2.4, -25)],
+    2: [(12.0, 25.0, 3.8, 2.5, 190), (20.0, 25.0, 3.8, 2.5, -10)],
+    3: [(10.5, 24.8, 4.6, 2.7, 192), (21.5, 24.8, 4.6, 2.7, -12)],
+    4: [(9.5, 24.5, 5.2, 2.9, 194), (22.5, 24.5, 5.2, 2.9, -14)],
+    5: [(9.0, 24.2, 5.8, 3.1, 195), (23.0, 24.2, 5.8, 3.1, -15)],
 }
 
 # Kopf (hell, rund): (Mitte x,y, rx, ry)
-HEADS = {2: (16, 24, 2.2, 2.0), 3: (16, 22.5, 3.4, 3.2), 4: (16, 20.5, 5.0, 4.6), 5: (16, 18.5, 6.6, 6.4)}
+HEADS = {2: (16, 24, 2.4, 2.2), 3: (16, 22.0, 4.0, 4.0), 4: (16, 20.2, 5.6, 5.6), 5: (16, 18.6, 6.8, 6.8)}
+
+
+def soft_leaf(sp, cx, cy, rx, ry, ang, waves=7, amp=0.05):
+    """Rundes, weiches Salatblatt: Oval mit sanft gewelltem Rand, Mittelrippe, zwei Tonhälften
+    (obere/linke Hälfte hell), dunkler Saum unten rechts."""
+    a = math.radians(ang)
+    ca, sa = math.cos(a), math.sin(a)
+    R = int(max(rx, ry) + 3)
+    pts = {}
+    for y in range(int(cy - R), int(cy + R) + 1):
+        for x in range(int(cx - R), int(cx + R) + 1):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            u = dx * ca + dy * sa
+            v = -dx * sa + dy * ca
+            th = math.atan2(v / ry, u / rx)
+            r = math.hypot(u / rx, v / ry)
+            lim = 1 + amp * math.cos(waves * th) * max(0.0, math.cos(th) * 0.6 + 0.4)
+            if r <= lim:
+                pts[(x, y)] = (u, v)
+    lay = sp.layer(OUTER, shading=False)
+    for (x, y), (u, v) in pts.items():
+        tone = BASE
+        # Lichtseite: Normalenrichtung (nach oben links)
+        nx, ny = -sa, ca            # Einheitsnormale der v-Achse
+        side = (-nx - ny) * v       # > 0: Richtung Licht
+        if side > 0.35:
+            tone = LIGHT
+        if (x, y + 1) not in pts or (x + 1, y) not in pts:
+            tone = SHADE if side < 0.35 else BASE
+        lay.px(x, y, tone)
+    # Mittelrippe
+    for i in range(int(rx * 1.7)):
+        p = (math.floor(cx - ca * rx * 0.8 + ca * i + 0.5), math.floor(cy - sa * rx * 0.8 + sa * i + 0.5))
+        if p in pts and i < rx * 1.5 and rx >= 3.0:
+            lay.px(p[0], p[1], HIGHLIGHT if i < rx * 0.9 else LIGHT)
 
 
 def draw(stage: int) -> Sprite:
     sp = Sprite()
     greenhouse_ground(sp)
-    for (bx, by, ex, ey, W, bend) in LEAVES[stage]:
-        eleaf(sp, OUTER, bx, by, ex, ey, W, bend, prof=0.95)
+    for lf in BACK[stage]:
+        soft_leaf(sp, *lf)
     hd = HEADS.get(stage)
     if hd:
         cx, cy, rx, ry = hd
@@ -48,4 +89,6 @@ def draw(stage: int) -> Sprite:
             for p in list(cr.pixels):
                 if p not in pts or p[1] >= cy + ry - 1 or p[1] <= cy - ry:
                     cr.erase(*p)
+    for lf in FRONT[stage]:
+        soft_leaf(sp, *lf)
     return sp
