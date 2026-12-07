@@ -22,12 +22,12 @@ def rosette(sp, n, L):
     spec = [(-3, -122, 1.0, -1.6), (3, -58, 1.0, 1.6), (0, -92, 1.18, 0.5)] + \
            ([(-1.5, -106, 0.85, -1.0)] if n >= 5 else []) + ([(1.5, -76, 0.85, 1.0)] if n >= 7 else [])
     for (dx, a, f, bend) in spec:
-        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f * 1.15, 2.0, power=0.85, base_w=0.25, rib=True, lift=1.0,
+        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f * 1.15, 1.5, power=0.85, base_w=0.25, rib=True, lift=1.0,
                 bend=bend, tip_light=True)
 
 
 def head(sp, x, y, R):
-    bloom(sp, "bw_red", x, y, R, 10, rot=0.1, depth=0.3, valley=R >= 5, rim=False)
+    bloom(sp, "bw_red", x, y, R, 12, rot=0.1, depth=0.1, valley=False, rim=False)
     rr = 1.6 if R < 5 else 2.1
     ring = sp.layer("bw_gold", outline=False, shading=False)
     ctr = sp.layer("bw_dark", outline=False, shading=False)

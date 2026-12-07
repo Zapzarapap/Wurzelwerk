@@ -551,7 +551,9 @@ function frameTrees(C, R, vx0, vx1, vy0, vy1) {
         const [kind, v] = pickPiece(rnd, j > 0);
         const jx = int(rnd, -6, 6), base = y + int(rnd, -6, 6), fl = rnd() < 0.5, gap = rnd();
         // Lücken mit Blick auf Wiese und Hügel: innere Reihe oft leer, äußere Reihe seltener
-        if (gap < (j === 0 ? 0.3 : j === 1 ? 0.2 : 0.08)) continue;
+        // linker Rand bei großem Garten etwas dichter; bei kleinem Garten auf breitem Bildschirm sparsamer
+        const gp = (j === 0 ? 0.3 : j === 1 ? 0.2 : 0.08) + (side < 0 && C >= 4 ? -0.12 : 0) + (C <= 2 && vx1 - vx0 > x1 - x0 + 80 ? 0.16 : 0);
+        if (gap < Math.max(0, gp)) continue;
         // die innere Reihe nimmt nur Büsche und kleine Bäume (hoher Baum erst weiter außen)
         if (j === 0 && (kind === 'oak' || kind === 'autumn' || kind === 'poplar') && rnd() < 0.6) continue;
         if (base < vy0 - 10 || base - 110 > vy1) continue;

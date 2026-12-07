@@ -8,7 +8,7 @@ from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem, uv_to_xy
 
 
-def cut_slits(lay, cells, geom, L, W, ts, depth=0.8, slope=0.22):
+def cut_slits(lay, cells, geom, L, W, ts, depth=0.85, slope=0.3):
     """Monstera-Schlitze als dunkle Linien vom Blattrand Richtung Mittelrippe.
 
     ts: Positionen (Anteil von L) an der Mittelrippe; jeder Schlitz läuft schräg
@@ -29,8 +29,10 @@ def cut_slits(lay, cells, geom, L, W, ts, depth=0.8, slope=0.22):
                 c = cells.get(q)
                 if c is None or c.t > 0.93:
                     continue
-                if c.vn > 0.74:
+                if c.vn > 0.5:
                     lay.erase(*q)
+                    if c.vn > 0.7:   # Einschnitt am Rand zwei Pixel breit
+                        lay.erase(q[0], q[1] + 1)
                 else:
                     lay.px(*q, OUTLINE)
 

@@ -82,6 +82,9 @@ export function cellType(c, r) {
   return TYPES[(((2 * c + 3 * r + 1) % 6) + 6) % 6];
 }
 
+/** Fichte: die blaugrüne Variante (3) nur selten (~10 %), sonst 0..2. Ein einziger rng-Zug. */
+const spruceV = (rnd) => { const u = rnd(); return u < 0.1 ? 3 : Math.floor((u - 0.1) / 0.3); };
+
 const treeCache = new Map();
 /** Bäume einer Zelle (lokal): {kind, v, x, base, w, h, tw, giant} */
 export function treesOf(c, r) {
@@ -102,14 +105,14 @@ export function treesOf(c, r) {
   const mk = (kind, v, x, base) => { const { w, h } = treeDims(kind, v); return { kind, v, x, base, w, h, tw: TRUNK_W[kind], giant: kind === 'giant' }; };
   if (type === 'altbaum') {
     let x = 70 + int(rr, 0, 12);
-    for (let k = 0; k < 8 && wet(x, 88, 94); k++) x += x < 76 ? -9 : 9;
-    out.push(mk('giant', 0, Math.min(CW - 46, Math.max(46, x)), 94));
+    for (let k = 0; k < 8 && wet(x, 88, 80); k++) x += x < 76 ? -9 : 9;
+    out.push(mk('giant', 0, Math.min(CW - 46, Math.max(46, x)), 80)); // Fuß vor dem Weg (Krone ragt nicht über den Pfad)
   } else {
     const n = type === 'lichtung' ? (rr() < 0.5 ? 1 : 0) : type === 'huette' ? 1 : 1 + (rr() < 0.5 ? 1 : 0);
     for (let k = 0, tries = 0; k < n && tries < 24; tries++) {
       const roll = rr();
       const kind = roll < 0.56 ? 'spruce' : roll < 0.8 ? 'oak' : 'autumn';
-      const v = kind === 'spruce' ? int(rr, 0, 3) : kind === 'oak' ? int(rr, 0, 3) : int(rr, 0, 1);
+      const v = kind === 'spruce' ? spruceV(rr) : kind === 'oak' ? int(rr, 0, 3) : int(rr, 0, 1);
       const { w } = treeDims(kind, v);
       let x = int(rr, Math.ceil(w / 2) + 3, CW - Math.ceil(w / 2) - 3);
       if (type === 'lichtung') x = rr() < 0.5 ? Math.ceil(w / 2) + 3 + int(rr, 0, 6) : CW - Math.ceil(w / 2) - 3 - int(rr, 0, 6);
@@ -216,8 +219,8 @@ export function cellData(c, r) {
   if (type === 'huette') {
     const hut = place('hut', 50, 84, 0, { path: false });
     if (hut) keep.push({ x0: hut.x - 46, x1: hut.x + 46, y0: hut.y - 78, y1: hut.y - 14 });
-    place('well', 122, 72, 0, { path: false });
-    place('woodpile', 112, 98, 1, { path: false });
+    place('well', 134, 62, 0, { path: false });
+    place('woodpile', 104, 116, 1, { path: false });
     place('washline', 26, 121, 0, { path: false });
     place('fire', 90, 118, 0, { path: false });
     place('barrel', 141, 92, 0, { path: false });
@@ -284,13 +287,14 @@ export function cellData(c, r) {
   return d;
 }
 
-const TARGET = { huette: 7, lichtung: 11, altbaum: 10, totholz: 10, felsen: 10, pilzhain: 10, rastplatz: 10 };
+const TARGET = { huette: 8, lichtung: 11, altbaum: 10, totholz: 10, felsen: 10, pilzhain: 10, rastplatz: 10 };
 const plantBoxAt = (x, y) => ({ x0: x - 13, x1: x + 13, y0: y - 29, y1: y + 1 });
 
 function makeSpots(c, r, d, raised, water, onPath) {
   const rr = rng(`wald:spots:${c}:${r}`);
   const spots = [];
-  const clash = (x, y) => spots.some((p) => Math.abs(p.x - x) <= 17 && Math.abs(p.y - y) <= 22);
+  const [cx, cy] = d.type === 'huette' ? [14, 16] : [17, 22]; // Hof der Hütte ist eng: etwas dichter
+  const clash = (x, y) => spots.some((p) => Math.abs(p.x - x) <= cx && Math.abs(p.y - y) <= cy);
   const visible = (x, y, z) => {
     const pb = plantBoxAt(x, y);
     for (const o of d.occ) if (o.z > z && overlaps(o.box, pb)) return false;
@@ -456,7 +460,7 @@ function frameTrees(C, R, vx0, vx1, vy0, vy1) {
   const x0 = -PAD.left, x1 = C * CW + PAD.right;
   const pickTree = (rnd, inner) => {
     const roll = rnd();
-    if (roll < 0.58) return ['spruce', int(rnd, 0, 3)];
+    if (roll < 0.58) return ['spruce', spruceV(rnd)];
     if (roll < 0.82 && !inner) return ['oak', int(rnd, 0, 3)];
     return roll < 0.9 ? ['autumn', int(rnd, 0, 1)] : ['spruce', int(rnd, 0, 2)];
   };

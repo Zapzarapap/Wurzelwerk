@@ -29,7 +29,7 @@ STAGES = {
     5: [(15.5, 21, -90, 13, 3.2, 3, MID),
         (14.5, 23, -145, 12.5, 3.2, -20, OUT), (16.5, 23, -35, 12.5, 3.2, 20, OUT),
         (15, 22.5, -118, 10.5, 2.9, -6, MID), (16, 22.5, -62, 10.5, 2.9, 6, MID),
-        (14.5, 23, -172, 8, 2.5, -14, OUT), (17, 23, -8, 8, 2.5, 14, OUT)],
+        (14.5, 23, -172, 8, 2.5, -14, OUT), (17, 23, -12, 7, 2.5, 14, OUT)],
 }
 
 
@@ -54,8 +54,8 @@ def pup(sp, x, y):
 def draw(stage: int) -> Sprite:
     sp = PSprite()
     pot(sp, "ph_pot_cream")
+    if stage >= 4:   # Ableger hinter der Mutterrosette, rechts am Topfrand
+        pup(sp, 27 if stage == 4 else 28, 23.5)
     for (bx, by, ang, L, W, bend, ramp) in STAGES[stage]:
         blade(sp, bx, by, ang, L, W, bend, ramp)
-    if stage >= 4:
-        pup(sp, 25 if stage == 4 else 26, 23.5)
     return sp

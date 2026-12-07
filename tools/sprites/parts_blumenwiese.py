@@ -406,7 +406,7 @@ def dot(sp, ramp, x, y, r, outline=False):
 
 
 def two_ring_flower(sp, ramp, x, y, R, n=8, n2=6, depth=0.2, ctr=None, ctr_r=1.2, inner=0.6,
-                    rot=None, ysc=1.0, spokes=True, hl=True):
+                    rot=None, ysc=1.0, spokes=True, hl=True, rim=False):
     """Blüte aus zwei klar getrennten Blütenblatt-Kränzen: weich gelappter äußerer Kranz
     (Lichthälfte oben links, Basis, schmale Schattenkante), darin ein heller innerer Kranz,
     der von einer dünnen Schattenlinie umgeben ist; dünne Fugen trennen die äußeren Blätter."""
@@ -430,6 +430,8 @@ def two_ring_flower(sp, ramp, x, y, R, n=8, n2=6, depth=0.2, ctr=None, ctr_r=1.2
                 continue
             s_ = -(dx + dy) * 0.7071 / R
             tone = LIGHT if s_ > 0.38 else (SHADE if s_ < -0.5 else BASE)
+            if rim:
+                tone = LIGHT if s_ > 0.55 else (SHADE if s_ < -0.35 else BASE)
             if spokes and R >= 3.8 and d > ir + 1.2 and lobe < 0.12:
                 tone = SHADE if tone != LIGHT else BASE
             # innerer Kranz
@@ -439,9 +441,14 @@ def two_ring_flower(sp, ramp, x, y, R, n=8, n2=6, depth=0.2, ctr=None, ctr_r=1.2
             r2 = ir * (1 - (depth + 0.1) * (1 - lobe2) ** 1.5)
             if dj <= r2:
                 s2 = -(jx + jy) * 0.7071 / ir
-                tone = HIGHLIGHT if s2 > 0.3 else (LIGHT if s2 > -0.45 else BASE)
-            elif dj <= r2 + 1.0:
+                if rim:
+                    tone = HIGHLIGHT if s2 > 0.55 else (LIGHT if s2 > -0.1 else BASE)
+                else:
+                    tone = HIGHLIGHT if s2 > 0.3 else (LIGHT if s2 > -0.45 else BASE)
+            elif dj <= r2 + (1.25 if rim else 1.0):
                 tone = SHADE
+            elif rim and d > rad - 1.3 and s_ > 0.3:
+                tone = HIGHLIGHT   # Lichtkante des äußeren Kranzes
             cells[(px, py)] = tone
     for p_, t in cells.items():
         lay.px(p_[0], p_[1], t)

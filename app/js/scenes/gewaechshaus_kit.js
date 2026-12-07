@@ -23,6 +23,7 @@ export const G = {
   brickC: hx(['#2e3448', '#56627c', '#7e8ea2', '#a2b2c0', '#cad6de']), // blaugrauer Klinker
   walnut: hx(['#382a34', '#684a4a', '#8c6a58', '#b08e70', '#d6bc98']), // gedecktes Nussholz für Beete
   panel: hx(['#2c4044', '#4a7a70', '#78a894', '#a2cbb0', '#d2eacc']), // salbeigrüne Wandpaneele
+  timber: hx(['#33283a', '#665056', '#8c7266', '#b09484', '#d4bca8']), // gedecktes, kühles Holz für Möbel
   plank: hx(['#4a3844', '#8c7468', '#bca68a', '#d6c4a4', '#eee2c4']), // helle Eiche
   tile: hx(['#444e50', '#86a096', '#b6cbb8', '#d4e2cc', '#eef4e0']), // Creme/Grün-Grau
   soil: hx(['#2a1a24', '#4a2e2c', '#6a4232', '#865a40', '#a67852']),

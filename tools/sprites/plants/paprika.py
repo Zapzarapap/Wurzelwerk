@@ -45,9 +45,8 @@ FRUITS = {
     2: [((11, 20), (8, 21), PEPPER_SMALL, 1, True)],
     3: [((10, 16), (7, 17), PEPPER_SMALL, 1, True), ((22, 15), (20, 16), PEPPER_SMALL, -1, False)],
     4: [((10, 15), (6, 16), PEPPER_MID, 1, True), ((23, 14), (20, 15), PEPPER_MID, -1, True),
-        ((15, 20), (13, 21), PEPPER_SMALL, 1, False)],
-    5: [((10, 14), (4, 15), PEPPER_BIG, 1, True), ((22, 13), (20, 14), PEPPER_BIG, -1, True),
-        ((15, 20), (12, 20), PEPPER_MID, 1, True)],
+        ],
+    5: [((10, 14), (4, 15), PEPPER_BIG, 1, True), ((22, 13), (20, 14), PEPPER_BIG, -1, True)],
 }
 
 

@@ -18,12 +18,12 @@ EXTRA = {
     "gh_zucchini_leaf":  ["#2f6a60", "#4a9a74", "#74c488", "#a0e49a", "#d2f8b6"],
     "gh_pea":            ["#2f6a58", "#459a68", "#6cc07a", "#98e090", "#cff6b8"],
     "gh_carrot_leaf":    ["#336e52", "#4aa058", "#7acc5a", "#a8e66a", "#d8f89a"],
-    "gh_lettuce":        ["#3a7a52", "#62ae56", "#92d85a", "#bcee72", "#e8ffa8"],
-    "gh_lettuce_heart":  ["#4a8a58", "#74c058", "#b0e868", "#d8f898", "#fbffc8"],
+    "gh_lettuce":        ["#2f6c52", "#4f9a56", "#7cc454", "#a4de66", "#d0f598"],
+    "gh_lettuce_heart":  ["#6a8e48", "#b0c864", "#e4ee8c", "#f6fcb4", "#ffffe0"],
     "gh_lettuce_red":    ["#7a2e60", "#a8487a", "#d06c8c", "#ee98ac", "#ffc8d4"],
     "gh_corn_leaf":      ["#336e52", "#4a9e58", "#78cc5a", "#a4e66a", "#d4f89a"],
     "gh_corn_husk":      ["#3a7a52", "#5aaa58", "#86d05a", "#b2e870", "#e0ffa8"],
-    "gh_rosemary":       ["#3a6a5a", "#4f8a6c", "#70ac82", "#98cc98", "#c8e8bc"],
+    "gh_rosemary":       ["#24483e", "#356650", "#58906c", "#86b88a", "#bcdcae"],
     "gh_rosemary_wood":  ["#3a2430", "#6e3d2e", "#96593a", "#b87a4c", "#d9a066"],
 
     # Blüten

@@ -58,7 +58,7 @@ def sprig(sp, x0, x1, y1, bend, flowers):
         for sd in (side, -side) if f > 0.0 else (side,):
             for k in range(1, L + 1):
                 px_, py_ = x + sd * k, y - (k // 2) - (0 if sd == side else 1)
-                tone = (SHADE, BASE, LIGHT, LIGHT)[k - 1] if sd > 0 else (BASE, LIGHT, HIGHLIGHT, HIGHLIGHT)[k - 1]
+                tone = (OUTLINE, SHADE, BASE, LIGHT)[k - 1] if sd > 0 else (SHADE, BASE, LIGHT, LIGHT)[k - 1]
                 nd.px(px_, py_, tone)
         side = -side
     x, y = pts[-1]

@@ -1,7 +1,7 @@
 """Alocasia Dragon Scale – Pflanzenhandlung. Silbrige, dicke Blätter mit dunkelgrünen eingeprägten Adern, sehr kompakt."""
 REGION = "pflanzenhandlung"
 
-from pixel import Sprite, LIGHT, BASE, SHADE
+from pixel import Sprite, LIGHT, BASE, SHADE, OUTLINE
 from parts_pflanzenhandlung import pot, soil_strip, SOIL_Y, PSprite
 from parts_pflanzenhandlung import leaf, stem, veins, herringbone, uv_to_xy
 
@@ -31,8 +31,8 @@ def draw(stage: int) -> Sprite:
         stem(sp, sx, SOIL_Y, bx, by, bend=sb, thick=2 if L >= 7 else 1)
         ramp = "ph_dragon_young" if young else "ph_silver"
         lay, cells = leaf(sp, ramp, bx, by, ang, L, W, "heart", bend=bend)
-        n = 0 if W < 4.2 else (1 if W < 5.4 else 2)
+        n = 0 if W < 3.5 else (1 if W < 4.6 else (2 if W < 5.8 else 3))
         veins(sp, "ph_silver_vein", cells,
               herringbone(L, W, n=n, t0=0.24, t1=0.55, slope=0.9, reach=0.74, gap=0.9),
-              tone=SHADE if not young else BASE, geom=uv_to_xy(bx, by, ang, L, bend))
+              tone=OUTLINE if not young else SHADE, geom=uv_to_xy(bx, by, ang, L, bend))
     return sp

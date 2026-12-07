@@ -423,7 +423,7 @@ function paintAll(scene) {
     { side: 'bottom', size: 22, rgb: [40, 40, 80], a: 0.2, aNight: 0.16 },
   ];
   return {
-    canvas, glow, indoor, indoorWarm: [226, 178, 128], halos, beams, edges,
+    canvas, glow, indoor, indoorWarm: [226, 178, 128], indoorSoft: 0.55, halos, beams, edges,
     fx: { fireflies: fireflies.filter((f) => f.y < H - 4), critters, glints: [], motes: [], leaves: [], smoke, flicker: [], anim: [] },
     outside: [70, 130, 70],
   };
@@ -648,7 +648,7 @@ function paintGarden(b, scene, g, critters) {
         if (v === lastBed) v = (v + 3) % 8;
         lastBed = v;
         const h = [18, 20, 22][Math.floor(noise(idx, 5, 826) * 3)];
-        const dy = Math.floor(noise(idx, 6, 827) * 4) - 1;
+        const dy = Math.floor(noise(idx, 6, 827) * 6) - 1; // -1..4: Außenreihe gestaffelt (Tiefe)
         shade(b, X(x + w / 2 + 3), Y(GY + dy + h + 1), w / 2 + 2, 3);
         stamp(b, OBJ.outbed(w, v, h), X(x), Y(GY + dy));
         // kleine Zugabe an der Beetkante (am Boden): Gießkanne, Stiefel, Sack oder Blümchen

@@ -61,7 +61,7 @@ def arch(sp, x, y, ang, L, W, bend, back=False, depth=None):
     n = len(pts) - 1
     ctrl = [pts[0], pts[n // 3], pts[2 * n // 3], pts[n]]
     d = depth if depth is not None else (1 if back else 0)
-    pinnate_frond(sp, D if d else R, ctrl, W * 0.95, depth=d, bare=0.12, spacing=2.2, fwd=1.1)
+    pinnate_frond(sp, D if d else R, ctrl, W * 0.95, depth=d, bare=0.12, spacing=2.2, fwd=1.1, edge=True)
 
 
 def draw(stage: int) -> Sprite:

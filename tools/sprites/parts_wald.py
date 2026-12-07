@@ -203,7 +203,7 @@ def _at(path, seg, s):
 
 
 def pinnate_frond(sp, ramp, ctrl, W, depth=0, curl_r=0.0, direction=1, bare=0.16,
-                  spacing=2.8, fwd=0.8, sag=0.0):
+                  spacing=2.8, fwd=0.8, sag=0.0, edge=False):
     """Gefiederter Farnwedel: 1-px-Mittelrippe + einzelne Fiederblättchen als kurze
     schräge Striche (zur Spitze hin geneigt), beidseitig um 1 px versetzt, Lücken
     dazwischen, keine durchgehende Outline. Länge der Fiedern lanzettlich: an Basis
@@ -251,7 +251,11 @@ def pinnate_frond(sp, ramp, ctrl, W, depth=0, curl_r=0.0, direction=1, bare=0.16
                     u, v = ux * dx + uy * dy, -ux * dy + uy * dx
                     if (u / hl) ** 2 + (v / hw) ** 2 <= 1.0:
                         tip = u > hl - 1.0 and ln >= 3.5 and lit
-                        put((xx, yy), tip_t if tip else base_t)
+                        tone_ = tip_t if tip else base_t
+                        if edge and not tip and ln >= 2.2 and (u / hl) ** 2 + (v / hw) ** 2 > 0.5 \
+                                and (not lit or (ux + uy) > 0):
+                            tone_ = SHADE if depth == 0 else OUTLINE   # dunklere Fiederkante
+                        put((xx, yy), tone_)
             s += spacing
     for i in range(len(path)):
         put((round(path[i][0]), round(path[i][1])), rib_t, force=True)

@@ -273,11 +273,9 @@ function contactPieces(scene, out) {
       if (u < 0.42) out.push({ kind: 'mat', v: w, x: sp.x, y: sp.y + 1, z: sp.z - 0.07, flip: false });
       else {
         out.push({ kind: 'cfloor', v: 0, x: sp.x, y: sp.y, z: sp.z - 0.05, flip: false, spot: sp.key });
-        if (u < 0.7) out.push({ kind: 'saucer', v: w, x: sp.x, y: sp.y, z: sp.z - 0.03, flip: false });
       }
     } else {
       out.push({ kind: 'cshelf', v: 0, x: sp.x, y: sp.y, z: sp.z - 0.05, flip: false, spot: sp.key });
-      if (u < 0.55) out.push({ kind: 'saucer', v: w, x: sp.x, y: sp.y, z: sp.z - 0.03, flip: false });
     }
   }
 }
@@ -744,8 +742,19 @@ function paintOuterWalls(b, scene, groundY, ex) {
       for (let j = 0; j < 7; j++) { b.set(a + (d > 0 ? j : w - 4 - j), yy + 3 + j * 2, K.balken[2]); b.set(a + (d > 0 ? j : w - 4 - j), yy + 4 + j * 2, K.balken[0]); }
     }
     b.vline(x - 1, y0, groundY - 1, K.balken[0]); b.vline(x + w, y0, groundY - 1, K.balken[0]);
-    // Efeu: am Sockel verwurzelt, rankt hoch
-    ivyClimb(b, x + (w >> 1), groundY - 5, Math.max(y0 + 14, groundY - 150 - Math.round(h01(side + 3, 2, 5) * 50)), w, side < 0 ? 17 : 29);
+    // Obergeschoss: kleines Fenster mit Läden, Blumenkasten und Wandlaterne (Fachwerkfeld unter dem ersten Riegel)
+    const wy = y0 + 7, wx = x + (w >> 1) - 2;
+    box(b, wx - 1, wy - 1, 6, 8, K.creme, { tone: () => 3 });
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) { b.set(wx + i, wy + j, j < 2 ? K.glas[3] : K.glas[2]); b.glow(wx + i, wy + j, j < 3 ? K.lampe[3] : K.lampe[2], false); }
+    b.vline(wx + 2, wy, wy + 5, K.creme[3]);
+    box(b, wx - 3, wy, 2, 6, K.salbei); box(b, wx + 5, wy, 2, 6, K.salbei);
+    flowerBox(b, wx - 2, wy + 8, 8, side + 2, ['rosa', 'rot', 'weiss']);
+    ex.halos.push({ x: wx + 2, y: wy + 3, r: 10, rgb: [255, 196, 110], a: 0.25 });
+    const lx = side < 0 ? x + 3 : x + w - 4, ly = y0 + RH / 2 + 8;
+    b.set(lx, ly, K.eisen[2]); b.set(lx, ly + 1, K.lampe[2]); b.set(lx, ly + 2, K.lampe[3]); b.glow(lx, ly + 1, K.lampe[3], false);
+    ex.halos.push({ x: lx, y: ly + 1, r: 10, rgb: [255, 200, 120], a: 0.25 });
+    // Efeu: am Sockel verwurzelt, rankt bis zum Obergeschoss
+    ivyClimb(b, side < 0 ? x + 3 : x + w - 4, groundY - 5, y0 + 18, 6, side < 0 ? 17 : 29);
   }
   // Sockel unter dem ganzen Haus
   const xa = first.x - OUTER - 2, xb = last.x + RW + OUTER + 1;

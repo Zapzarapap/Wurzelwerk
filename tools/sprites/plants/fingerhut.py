@@ -37,7 +37,7 @@ def rosette(sp, n, L):
     spec = [(-4, -124, 1.0, -1.8), (4, -56, 1.0, 1.8), (0, -94, 1.1, 0.6)] + \
            ([(-2, -108, 0.85, -1.0)] if n >= 5 else []) + ([(2, -74, 0.85, 1.0)] if n >= 7 else [])
     for (dx, a, f, bend) in spec:
-        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f * 1.15, 2.3, power=0.85, base_w=0.25, rib=True, lift=1.0,
+        leaf_at(sp, L_, 15.5 + dx, BY - 1, a, L * f * 1.15, 1.7, power=0.85, base_w=0.25, rib=True, lift=1.0,
                 bend=bend, tip_light=True)
 
 

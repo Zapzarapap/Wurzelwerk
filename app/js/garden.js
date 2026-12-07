@@ -143,7 +143,9 @@ export class GardenRenderer {
     // 0 + 1) Himmel, Hintergrund
     if (bg.sky) paintSky(c, W, H, L, bg.skySeed || 7);
     const zones = bg.indoor || null;
-    const inMult = zones ? indoorMult(L, bg.indoorWarm) : null;
+    let inMult = zones ? indoorMult(L, bg.indoorWarm) : null;
+    // Glashaus streut das Licht: Morgen-/Abendtönung innen abschwächen (nur tags, nachts unverändert)
+    if (inMult && bg.indoorSoft) { const k = bg.indoorSoft * (1 - Math.min(1, L.glow * 1.5)); inMult = inMult.map((v) => Math.round(v + (255 - v) * k)); }
     drawGraded(c, bg.canvas, L, this.tmp, zones, inMult);
 
     // 2) Teile und Pflanzen nach z

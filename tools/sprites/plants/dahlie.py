@@ -27,7 +27,7 @@ def leaf3(sp, x, y, ang, s=1.0):
 
 def head(sp, x, y, r):
     """Klare, gerundete Blüte aus zwei Blütenblatt-Kränzen (außen 8, innen 6)."""
-    two_ring_flower(sp, "bw_red", x, y, r, 8, 6, depth=0.05)
+    two_ring_flower(sp, "bw_red", x, y, r, 8, 6, depth=0.05, inner=0.5, rim=True)
 
 
 def bud(sp, x, y, r=2.0):

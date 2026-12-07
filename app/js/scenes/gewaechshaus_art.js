@@ -40,7 +40,7 @@ function soilFill(sp, M, seed, { furrow = 7 } = {}) {
 }
 
 /** Holzbrett (Draufsicht-Fläche + Vorderkante), Licht oben links. */
-function board(sp, x, y, w, depth, front, ramp = P.holz, joints = 0) {
+function board(sp, x, y, w, depth, front, ramp = G.timber, joints = 0) {
   const M = new Mask(sp.w, sp.h).rect(x, y, w, depth + front);
   paint(sp, M, ramp, (px, py) => {
     if (py < y + depth) {
@@ -54,7 +54,7 @@ function board(sp, x, y, w, depth, front, ramp = P.holz, joints = 0) {
 }
 
 /** Senkrechter Pfosten/Bein. */
-function post(sp, x, y0, y1, w = 3, ramp = P.holz) {
+function post(sp, x, y0, y1, w = 3, ramp = G.timber) {
   const M = new Mask(sp.w, sp.h).rect(x, y0, w, y1 - y0 + 1);
   paint(sp, M, ramp, (px) => (px === x ? 3 : px === x + w - 1 ? 1 : 2));
 }
@@ -206,7 +206,7 @@ OBJ.trellis = (w, h) => obj(`trellis|${w}|${h}`, () => {
   for (let k = -h; k < w + h; k += 12) { M.line(1 + k, h, 1 + k + h, 1, 0.5); M.line(1 + k, 1, 1 + k + h, h, 0.5); }
   M.each((x, y) => { if (x < 2 || x > w - 1 || y < 2 || y > h) M.del(x, y); });
   M.rect(1, 1, 3, h).rect(w - 2, 1, 3, h).rect(1, 1, w, 2);
-  paint(sp, M, P.holz, (x, y, m) => (x <= 3 || x >= w - 2 ? (x === 1 || x === w - 2 ? 3 : 2) : y <= 2 ? (y === 1 ? 4 : 2) : !m.has(x - 1, y - 1) ? 4 : 3));
+  paint(sp, M, G.timber, (x, y, m) => (x <= 3 || x >= w - 2 ? (x === 1 || x === w - 2 ? 3 : 2) : y <= 2 ? (y === 1 ? 4 : 2) : !m.has(x - 1, y - 1) ? 4 : 3));
   return ret(sp, 1, h + 1);
 });
 
@@ -216,27 +216,27 @@ OBJ.bench = (w, trays = true) => obj(`bench|${w}|${trays}`, () => {
   const TOP = 16; // Arbeitsfläche (Oberkante)
   // Rückwand mit Werkzeug
   const back = new Mask(sp.w, sp.h).rect(3, 2, w - 4, TOP - 2);
-  paint(sp, back, P.holz, (x, y) => (y === 2 ? 4 : (y - 2) % 5 === 4 ? 1 : x < 6 ? 3 : 2));
+  paint(sp, back, G.timber, (x, y) => (y === 2 ? 4 : (y - 2) % 5 === 4 ? 1 : x < 6 ? 3 : 2));
   // Werkzeug an Haken: Schaufel, Rechen, Schere
   const tools = new Mask(sp.w, sp.h);
   tools.rect(12, 4, 1, 7).rect(11, 10, 3, 4);
   tools.rect(24, 4, 1, 8).rect(21, 11, 7, 1);
   paint(sp, tools, G.zinc, (x, y) => (y < 9 ? 2 : 3));
   for (let x = 21; x <= 27; x += 2) sp.put(x, 12, G.zinc[1]);
-  sp.put(12, 4, P.holz[3]); sp.put(12, 5, P.holz[3]); sp.put(12, 6, P.holz[2]); sp.put(24, 5, P.holz[3]); sp.put(24, 6, P.holz[2]); sp.put(24, 7, P.holz[2]);
+  sp.put(12, 4, G.timber[3]); sp.put(12, 5, G.timber[3]); sp.put(12, 6, G.timber[2]); sp.put(24, 5, G.timber[3]); sp.put(24, 6, G.timber[2]); sp.put(24, 7, G.timber[2]);
   // kleines Bord mit Gläsern
   const shelf = new Mask(sp.w, sp.h).rect(w - 34, 7, 26, 2);
-  paint(sp, shelf, P.holz, (x, y) => (y === 7 ? 4 : 1));
+  paint(sp, shelf, G.timber, (x, y) => (y === 7 ? 4 : 1));
   for (const [x, c] of [[w - 31, P.gelb], [w - 25, P.rot], [w - 19, P.lila], [w - 14, P.gelb]]) {
     const j = new Mask(sp.w, sp.h).rect(x, 3, 4, 4);
     paint(sp, j, G.glass, (xx, yy) => (yy === 3 ? 4 : xx === x ? 3 : 2));
     sp.put(x + 1, 5, c[2]); sp.put(x + 2, 5, c[2]); sp.put(x + 1, 6, c[1]); sp.put(x + 2, 6, c[1]);
   }
   // Beine
-  for (const x of [3, w - 4]) post(sp, x, TOP + 5, H - 2, 3, P.holz);
-  for (const x of [8, w - 9]) post(sp, x, TOP + 5, H - 4, 2, P.holz);
+  for (const x of [3, w - 4]) post(sp, x, TOP + 5, H - 2, 3, G.timber);
+  for (const x of [8, w - 9]) post(sp, x, TOP + 5, H - 4, 2, G.timber);
   // unteres Brett mit Töpfen und Sack
-  board(sp, 4, H - 11, w - 6, 3, 2, P.holz);
+  board(sp, 4, H - 11, w - 6, 3, 2, G.timber);
   const sack = new Mask(sp.w, sp.h).poly([[10, H - 11], [11, H - 21], [14, H - 23], [21, H - 22], [23, H - 11]]);
   paint(sp, sack, P.leinen, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : x > 19 ? 2 : 3));
   for (let x = 13; x <= 19; x++) sp.put(x, H - 16, P.gras[2]);
@@ -244,7 +244,7 @@ OBJ.bench = (w, trays = true) => obj(`bench|${w}|${trays}`, () => {
   miniPot(sp, 38, H - 15, 6, 4);
   miniPot(sp, 38, H - 18, 6, 3);
   // Arbeitsfläche
-  board(sp, 1, TOP, w, 5, 3, P.holz, 14);
+  board(sp, 1, TOP, w, 5, 3, G.timber, 14);
   // Saatschalen mit Keimlingen
   if (trays) for (const tx of w > 110 ? [w - 50, w - 27] : [w - 27]) {
     const T = new Mask(sp.w, sp.h).rect(tx, TOP - 2, 22, 6);
@@ -263,14 +263,14 @@ OBJ.bench = (w, trays = true) => obj(`bench|${w}|${trays}`, () => {
 OBJ.stand = (w) => obj(`stand|${w}`, () => {
   const H = 62, sp = new Sp(w + 2, H);
   // hintere Pfosten
-  for (const x of [3, w - 4]) post(sp, x, 0, 50, 2, P.holz);
+  for (const x of [3, w - 4]) post(sp, x, 0, 50, 2, G.timber);
   for (let k = 0; k < 3; k++) {
     const y = 4 + k * 22;
-    if (k > 0) for (const x of [1, w - 3]) post(sp, x, y - 2, y + 16, 3, P.holz);
-    board(sp, 1, y, w, 4, 2, P.holz, 18);
+    if (k > 0) for (const x of [1, w - 3]) post(sp, x, y - 2, y + 16, 3, G.timber);
+    board(sp, 1, y, w, 4, 2, G.timber, 18);
   }
   // vordere Beine
-  for (const x of [1, w - 3]) post(sp, x, 54, H - 2, 3, P.holz);
+  for (const x of [1, w - 3]) post(sp, x, 54, H - 2, 3, G.timber);
   return ret(sp, 1, 4);
 });
 
@@ -279,7 +279,7 @@ OBJ.barrel = (v = 0) => obj(`barrel|${v}`, () => {
   const W = 24, H = 28, sp = new Sp(W, H), cx = 12;
   const body = new Mask(W, H);
   for (let y = 4; y < H - 1; y++) { const t = (y - 4) / (H - 6), hw = 9 + Math.sin(t * Math.PI) * 1.5; body.rect(Math.round(cx - hw), y, Math.round(hw * 2), 1); }
-  paint(sp, body, P.holz, (x, y) => {
+  paint(sp, body, G.timber, (x, y) => {
     const u = (x - 2) / 20;
     if ((x - 1) % 4 === 0) return u < 0.3 ? 2 : 1; // Dauben-Fugen
     return u < 0.28 ? 3 : u < 0.66 ? 2 : 1;
@@ -287,9 +287,9 @@ OBJ.barrel = (v = 0) => obj(`barrel|${v}`, () => {
   for (const y of [8, H - 7]) for (let x = 1; x < W - 1; x++) if (body.has(x, y)) { sp.put(x, y, x < 8 ? G.zinc[3] : G.zinc[2]); sp.put(x, y + 1, G.zinc[1]); }
   // Oberkante + Wasser
   const top = new Mask(W, H).ell(cx, 4.5, 10, 3.2);
-  paint(sp, top, P.holz, () => 3);
+  paint(sp, top, G.timber, () => 3);
   const water = new Mask(W, H).ell(cx, 4.8, 8, 2.2);
-  paint(sp, water, P.wasser, (x, y) => (y <= 4 && x < cx ? 3 : 2), { outline: P.holz[1] });
+  paint(sp, water, P.wasser, (x, y) => (y <= 4 && x < cx ? 3 : 2), { outline: G.timber[1] });
   sp.put(cx - 3, 4, P.wasser[4]); sp.put(cx - 2, 4, P.wasser[4]); sp.put(cx + 3, 5, P.wasser[3]);
   // Zapfhahn
   if (v === 1) { sp.put(cx + 6, 18, G.zinc[3]); sp.put(cx + 7, 18, G.zinc[2]); sp.put(cx + 8, 19, G.zinc[1]); }
@@ -347,7 +347,7 @@ OBJ.cozy = () => obj('cozy', () => {
   // Front
   const fr = new Mask(W, H).rect(7, 26, 18, 6);
   paint(sp, fr, ch, (x, y) => (y === 26 ? 3 : 1));
-  for (const x of [3, 28]) { sp.put(x, 33, P.holz[1]); sp.put(x, 34, P.holz[0]); }
+  for (const x of [3, 28]) { sp.put(x, 33, G.timber[1]); sp.put(x, 34, G.timber[0]); }
   // Katze, eingerollt auf dem Kissen
   const cat = new Mask(W, H).ell(16, 19, 7.5, 4).ell(10.5, 17.5, 3.4, 3);
   paint(sp, cat, G.tabby, (x, y, m) => {
@@ -362,9 +362,9 @@ OBJ.cozy = () => obj('cozy', () => {
   sp.put(9, 21, G.tabby[2]); sp.put(10, 21, G.tabby[3]);
   // Beistelltisch
   const leg = new Mask(W, H).rect(40, 22, 2, 12).rect(37, 33, 8, 1);
-  paint(sp, leg, P.holz, (x) => (x === 40 ? 3 : 1));
+  paint(sp, leg, G.timber, (x) => (x === 40 ? 3 : 1));
   const top = new Mask(W, H).ell(41, 21, 8, 3);
-  paint(sp, top, P.holz, (x, y) => (y <= 19 ? 4 : y >= 23 ? 1 : 3));
+  paint(sp, top, G.timber, (x, y) => (y <= 19 ? 4 : y >= 23 ? 1 : 3));
   // Teekanne
   const pot = new Mask(W, H).ell(38, 16.5, 3.4, 2.8).rect(41, 16, 2, 1);
   paint(sp, pot, P.blau, (x, y, m) => (!m.has(x - 1, y - 1) ? 4 : x > 39 ? 2 : 3));
@@ -372,7 +372,7 @@ OBJ.cozy = () => obj('cozy', () => {
   // Tasse
   const cup = new Mask(W, H).rect(44, 17, 3, 3);
   paint(sp, cup, P.weiss, (x, y) => (y === 17 ? 3 : 2));
-  sp.put(45, 17, P.holz[1]); sp.put(47, 18, P.weiss[1]);
+  sp.put(45, 17, G.timber[1]); sp.put(47, 18, P.weiss[1]);
   // Windlicht (Kerze im Glas) – Lichtquelle
   const lan = new Mask(W, H).rect(42, 12, 3, 5);
   paint(sp, lan, G.glass, () => 3);
